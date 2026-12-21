@@ -364,24 +364,43 @@ public class FullBackupService {
         });
     }
 
+    /**
+     * Removes a folder. What cannot be removed (a file held open, say) stays with the folders that hold it, and the rest
+     * goes all the same: what is left never depends on the order in which the disk lists the files.
+     */
     public static void deleteTree(Path root) {
         if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) return;
+        List<IOException> problems = new ArrayList<>();
         try {
             Files.walkFileTree(root, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
-                    Files.delete(file);
+                private FileVisitResult delete(Path path) {
+                    try {
+                        Files.delete(path);
+                    } catch (IOException e) {
+                        problems.add(e);
+                    }
                     return FileVisitResult.CONTINUE;
                 }
 
                 @Override
-                public FileVisitResult postVisitDirectory(Path dir, IOException error) throws IOException {
-                    Files.delete(dir);
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+                    return delete(file);
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException error) {
+                    problems.add(error);
                     return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult postVisitDirectory(Path dir, IOException error) {
+                    return delete(dir);
                 }
             });
         } catch (IOException e) {
-            log.warn("Could not remove {}: {}", root, e.getMessage());
+            problems.add(e);
         }
+        if (!problems.isEmpty()) log.warn("Could not remove {}: {}", root, problems.get(0).toString());
     }
 }

@@ -26,6 +26,10 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew clean build
 
+      - name: Show failed backend tests
+        if: failure()
+        run: python3 .github/scripts/annotate_failures.py junit build/test-results/test
+
       - name: Upload backend test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -151,7 +155,13 @@ jobs:
 
       - name: Verify release infrastructure
         working-directory: ./desktop
-        run: npm test
+        shell: bash
+        run: npm test 2>&1 | tee "$RUNNER_TEMP/node-tests.log"
+
+      - name: Show failed Node tests
+        if: failure()
+        shell: bash
+        run: if [ -f "$RUNNER_TEMP/node-tests.log" ]; then python3 .github/scripts/annotate_failures.py tap "$RUNNER_TEMP/node-tests.log"; fi
 
       - name: Build & Package Electron App
         working-directory: ./desktop

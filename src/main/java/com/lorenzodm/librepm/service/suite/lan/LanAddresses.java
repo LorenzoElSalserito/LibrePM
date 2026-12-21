@@ -92,7 +92,6 @@ public class LanAddresses {
     /** The private addresses of this computer's network interfaces that are up, to listen on. */
     public List<String> candidates() {
         List<String> out = new ArrayList<>();
-        if (loopback) out.add("127.0.0.1");
         try {
             for (NetworkInterface face : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!face.isUp() || face.isLoopback()) continue;
@@ -104,6 +103,8 @@ public class LanAddresses {
             return List.of();
         }
         Collections.sort(out);
+        // First whatever the others are: sorted as text it would come after 10.x.
+        if (loopback) out.add(0, "127.0.0.1");
         return out;
     }
 
