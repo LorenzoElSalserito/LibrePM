@@ -440,7 +440,7 @@ kbd {
    Animation
    ======================================== */
 
-/* The one fadeIn of the app: the confirmation layer (modal.css) and .fade-in use it. */
+/* The one fadeIn of the app: the confirmation layer (modal.css) uses it. */
 @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -451,8 +451,13 @@ kbd {
     to { transform: translateY(0); opacity: 1; }
 }
 
+/* Page content moves in fully opaque: its text keeps its contrast from the first frame. */
+@keyframes lp-content-enter {
+    from { transform: translateY(calc(-1 * var(--motion-distance))); }
+}
+
 .fade-in {
-    animation: fadeIn 0.2s ease;
+    animation: lp-content-enter var(--motion-menu) var(--ease-enter);
 }
 
 .slide-in {
