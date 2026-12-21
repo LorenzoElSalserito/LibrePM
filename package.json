@@ -1,0 +1,17 @@
+{
+  "name": "librepm-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix desktop run dev --",
+    "check": "npm --prefix desktop run check",
+    "lint": "npm --prefix desktop run lint",
+    "typecheck": "npm --prefix desktop run typecheck",
+    "format": "npm --prefix desktop run format",
+    "format:check": "npm --prefix desktop run format:check",
+    "dev:reset": "npm --prefix desktop run dev:reset",
+    "test": "npm --prefix desktop test",
+    "certify": "node desktop/scripts/certify-sprint00.cjs",
+    "certify:sprint00": "node desktop/scripts/certify-sprint00.cjs",
+    "certify:sprint00A": "node desktop/scripts/certify-sprint00.cjs --sprint=00A"
+  }
+}

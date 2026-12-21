@@ -16,5 +16,7 @@ public record ConflictRecordResponse(
         String resolution,
         LocalDateTime resolvedAt,
         String resolvedBy,
-        Instant createdAt
+        Instant createdAt,
+        /** Whether the other version can be written back, or only the current one kept. */
+        boolean writable
 ) {}

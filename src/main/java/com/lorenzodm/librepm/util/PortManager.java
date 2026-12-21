@@ -17,15 +17,15 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Gestisce la porta dinamica del backend per comunicazione con Electron
+ * Manages the backend's dynamic port, shared with Electron.
  *
- * Funzionalità:
- * - Trova porta libera nel range configurato
- * - Salva porta su file JSON per lettura da Electron
- * - Include timestamp e PID per debugging
+ * Features:
+ * - Finds a free port in the configured range
+ * - Saves the port to a JSON file for Electron to read
+ * - Includes timestamp and PID for debugging
  *
- * File generato: data/config/backend.port (JSON)
- * Formato: { "port": 8234, "timestamp": "2025-01-27T...", "pid": 12345 }
+ * Generated file: data/config/backend.port (JSON)
+ * Format: { "port": 8234, "timestamp": "2025-01-27T...", "pid": 12345 }
  *
  * @author Lorenzo DM
  * @since 1.0.0
@@ -52,17 +52,16 @@ public class PortManager {
     }
 
     /**
-     * Trova una porta libera nel range configurato
+     * Finds a free port in the configured range.
      *
-     * @return porta libera trovata
-     * @throws IOException se nessuna porta disponibile
+     * @return the free port found
+     * @throws IOException if no port is available
      */
     public int findAvailablePort() throws IOException {
-        // Strategia: prova prima con port 0 (OS sceglie), poi range specifico
+        // Strategy: try port 0 first (the OS picks one), then the configured range
         try (ServerSocket socket = new ServerSocket(0)) {
             int port = socket.getLocalPort();
 
-            // Verifica se è nel range desiderato
             if (port >= minPort && port <= maxPort) {
                 log.debug("✅ Porta dinamica trovata: {}", port);
                 return port;
@@ -71,7 +70,6 @@ public class PortManager {
             log.warn("⚠️ Impossibile usare porta dinamica OS, provo range specifico");
         }
 
-        // Fallback: cerca nel range specificato
         for (int port = minPort; port <= maxPort; port++) {
             if (isPortAvailable(port)) {
                 log.debug("✅ Porta disponibile trovata: {}", port);
@@ -82,9 +80,6 @@ public class PortManager {
         throw new IOException("❌ Nessuna porta disponibile nel range " + minPort + "-" + maxPort);
     }
 
-    /**
-     * Verifica se una porta è disponibile
-     */
     private boolean isPortAvailable(int port) {
         try (ServerSocket socket = new ServerSocket(port)) {
             socket.setReuseAddress(true);
@@ -95,25 +90,22 @@ public class PortManager {
     }
 
     /**
-     * Salva la porta su file JSON per comunicazione con Electron
+     * Writes the port to a JSON file that Electron reads.
      *
-     * @param port porta da salvare
-     * @throws IOException se errore scrittura file
+     * @param port port to save
+     * @throws IOException if the file cannot be written
      */
     public void savePortToFile(int port) throws IOException {
         Path configPath = Paths.get(portConfigFile);
 
-        // Assicurati che la directory esista
         Files.createDirectories(configPath.getParent());
 
-        // Prepara dati JSON
         Map<String, Object> config = new HashMap<>();
         config.put("port", port);
         config.put("timestamp", Instant.now().toString());
         config.put("pid", ProcessHandle.current().pid());
         config.put("status", "running");
 
-        // Scrivi file
         objectMapper.writeValue(configPath.toFile(), config);
 
         log.info("✅ Configurazione porta salvata: {}", configPath.toAbsolutePath());
@@ -121,10 +113,10 @@ public class PortManager {
     }
 
     /**
-     * Legge la porta dal file config
-     * Utile per testing o diagnostics
+     * Reads the port from the config file.
+     * Useful for testing or diagnostics.
      *
-     * @return porta salvata o -1 se file non esiste
+     * @return the saved port, or -1 if the file does not exist
      */
     public int readPortFromFile() {
         try {
@@ -147,20 +139,21 @@ public class PortManager {
     }
 
     /**
-     * Cancella il file config porta
-     * Chiamato durante shutdown graceful
+     * Removes the port file at a graceful stop, so programs that read it (the MCP server, scripts of the local API)
+     * do not send a token to a port this backend no longer holds. Only the file this process wrote: another start may
+     * already have replaced it.
      */
     public void cleanupPortFile() {
+        Path configPath = Paths.get(portConfigFile);
         try {
-            Path configPath = Paths.get(portConfigFile);
-
-            if (Files.exists(configPath)) {
-                Files.delete(configPath);
-                log.info("🧹 File config porta eliminato");
+            if (!Files.exists(configPath)) return;
+            Object pid = objectMapper.readValue(configPath.toFile(), Map.class).get("pid");
+            if (pid instanceof Number n && n.longValue() == ProcessHandle.current().pid()) {
+                Files.deleteIfExists(configPath);
+                log.info("Port file removed at shutdown");
             }
-
         } catch (Exception e) {
-            log.warn("⚠️ Impossibile eliminare file porta", e);
+            log.warn("Could not remove the port file: {}", e.getMessage());
         }
     }
 }

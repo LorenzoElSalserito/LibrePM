@@ -9,5 +9,4 @@ import java.util.List;
 @Repository
 public interface DsrRequestRepository extends JpaRepository<DsrRequest, String> {
     List<DsrRequest> findByUserIdOrderByRequestedAtDesc(String userId);
-    List<DsrRequest> findByStatus(String status);
 }

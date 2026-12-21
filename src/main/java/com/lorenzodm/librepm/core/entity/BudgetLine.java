@@ -50,6 +50,17 @@ public class BudgetLine {
     @Column(name = "sort_order")
     private int sortOrder;
 
+    /** In a revision, the line of the approved budget this one was copied from: its costs follow it on approval. */
+    @Column(name = "source_line_id")
+    private String sourceLineId;
+
+    /** Planned as quantity times unit cost, when both are given. */
+    @Column(name = "quantity")
+    private Double quantity;
+
+    @Column(name = "unit_cost")
+    private Double unitCost;
+
     public BudgetLine() {
         this.id = UUID.randomUUID().toString();
     }
@@ -164,5 +175,29 @@ public class BudgetLine {
 
     public void setSortOrder(int sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public String getSourceLineId() {
+        return sourceLineId;
+    }
+
+    public void setSourceLineId(String sourceLineId) {
+        this.sourceLineId = sourceLineId;
+    }
+
+    public Double getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(Double quantity) {
+        this.quantity = quantity;
+    }
+
+    public Double getUnitCost() {
+        return unitCost;
+    }
+
+    public void setUnitCost(Double unitCost) {
+        this.unitCost = unitCost;
     }
 }

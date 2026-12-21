@@ -57,6 +57,10 @@ public class User extends BaseSyncEntity {
     @Column(name = "workspace_profile_id", length = 36)
     private String workspaceProfileId = "wp-personal";
 
+    /** Modules the user has switched on, as JSON ({"finance":false,...}); null means every module. */
+    @Column(name = "modules_json", columnDefinition = "TEXT")
+    private String modulesJson;
+
     /* Status & Flags */
 
     @Column(nullable = false)
@@ -68,6 +72,10 @@ public class User extends BaseSyncEntity {
      */
     @Column(nullable = false)
     private boolean isGhost = false;
+
+    /** Imported as «to be activated»: a profile without credentials that cannot be entered until activated. */
+    @Column(name = "activation_pending", nullable = false)
+    private boolean activationPending = false;
 
     /* Audit */
 
@@ -135,10 +143,14 @@ public class User extends BaseSyncEntity {
     public void setAvatarPath(String avatarPath) { this.avatarPath = avatarPath; }
     public String getWorkspaceProfileId() { return workspaceProfileId; }
     public void setWorkspaceProfileId(String workspaceProfileId) { this.workspaceProfileId = workspaceProfileId; }
+    public String getModulesJson() { return modulesJson; }
+    public void setModulesJson(String modulesJson) { this.modulesJson = modulesJson; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public boolean isGhost() { return isGhost; }
     public void setGhost(boolean ghost) { isGhost = ghost; }
+    public boolean isActivationPending() { return activationPending; }
+    public void setActivationPending(boolean activationPending) { this.activationPending = activationPending; }
     public User getCreatedBy() { return createdBy; }
     public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
     public Instant getLastLoginAt() { return lastLoginAt; }

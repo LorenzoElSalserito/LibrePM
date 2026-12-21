@@ -1,0 +1,95 @@
+/* Grants: calls with their eligibility, submissions and project, obligations and reporting. Tokens only (tokens.css). */
+
+/* The space left by the side panels decides the columns, not the window. */
+.project-tab-body { container-type: inline-size; }
+/* Hidden column labels stay inside the scrolling table instead of widening the page. */
+.project-tab-body .table-responsive { position: relative; }
+.grant-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@container (min-width: 52rem) { .grant-layout { grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); } }
+
+.grant-list { display: grid; gap: var(--space-3); padding: var(--space-3); border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md); background: var(--card-bg); }
+.grant-list .fin-section-title { margin: 0; }
+.grant-new { display: flex; gap: var(--space-2); }
+.grant-new .btn, .grant-add .btn { white-space: nowrap; }
+.grant-calls { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.grant-call { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); align-items: center;
+  inline-size: 100%; padding: var(--space-2) var(--space-3); text-align: start; color: var(--text-color);
+  border: var(--border-width) solid transparent; border-radius: var(--radius-sm); background: transparent;
+  transition: background-color var(--motion-fast) var(--ease-enter), border-color var(--motion-fast) var(--ease-enter); }
+.grant-call:hover { background: var(--surface-muted); }
+.grant-call:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.grant-call.is-selected { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 8%, var(--card-bg)); }
+.grant-call-title { font-weight: 600; overflow-wrap: anywhere; }
+.grant-meta { grid-column: 1 / -1; font-size: var(--font-size-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.fin-head .grant-meta { grid-column: auto; }
+
+.grant-detail { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.grant-empty { padding: var(--space-6) var(--space-4); text-align: center; border: var(--border-width) dashed var(--border-color); border-radius: var(--radius-md); }
+
+.grant-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.grant-field-wide { grid-column: 1 / -1; }
+.grant-form .form-label, .grant-add .form-label { font-size: var(--font-size-xs); font-weight: 600; color: var(--text-muted); margin-block-end: var(--space-1); }
+
+.grant-add { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.grant-add > div { min-inline-size: 9rem; }
+.grant-add-wide { flex: 1 1 16rem; }
+.grant-add-full { flex: 1 1 100%; }
+.grant-days { inline-size: 5.5rem; }
+
+.grant-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.grant-checklist > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: start;
+  padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-sm); }
+.grant-checklist > li > .form-check-input { margin-block-start: 0.45rem; }
+.grant-checklist-body { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.grant-checklist-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.grant-checklist-meta .form-select { inline-size: auto; }
+.grant-checklist-meta .form-check { margin: 0; }
+.grant-evidence { flex: 1 1 12rem; }
+
+.grant-submissions { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
+.grant-submissions > li { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-sm); }
+.grant-submission-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.grant-submission-head .grant-meta { grid-column: auto; }
+.grant-started { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+@media (prefers-reduced-motion: reduce) { .grant-call { transition: none; } }
+
+/* Stakeholders: the influence/interest matrix as a table, and sponsor and donor cards. */
+.stk-matrix { inline-size: 100%; min-inline-size: 30rem; border-collapse: separate; border-spacing: var(--space-1); table-layout: fixed; }
+.stk-matrix th { font-size: var(--font-size-xs); font-weight: 600; color: var(--text-muted); text-align: center; padding: var(--space-1); }
+.stk-matrix tbody th { text-align: end; inline-size: 7rem; }
+.stk-axis { font-size: var(--font-size-xs); color: var(--text-muted); inline-size: 7rem; }
+.stk-cell { block-size: 4.5rem; vertical-align: top; padding: var(--space-2); border-radius: var(--radius-sm);
+  border: var(--border-width) solid var(--border-color); }
+.stk-cell.is-manage, .stk-swatch.is-manage { background: color-mix(in srgb, var(--danger-color) 10%, var(--card-bg)); }
+.stk-cell.is-satisfy, .stk-swatch.is-satisfy { background: color-mix(in srgb, var(--warning-color) 12%, var(--card-bg)); }
+.stk-cell.is-inform, .stk-swatch.is-inform { background: color-mix(in srgb, var(--primary-color) 10%, var(--card-bg)); }
+.stk-cell.is-monitor, .stk-swatch.is-monitor { background: var(--surface-muted); }
+.stk-person { display: inline-block; margin: 0 var(--space-1) var(--space-1) 0; padding: 0 var(--space-2); max-inline-size: 100%;
+  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-full); background: var(--card-bg); color: var(--text-color);
+  font-size: var(--font-size-xs); line-height: 1.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: border-color var(--motion-fast) var(--ease-enter); }
+.stk-person:hover { border-color: var(--primary-color); }
+.stk-person:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.stk-row:focus, .stk-row:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.stk-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); list-style: none; margin: var(--space-3) 0 0; padding: 0; font-size: var(--font-size-xs); color: var(--text-muted); }
+.stk-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.stk-swatch { inline-size: 0.9rem; block-size: 0.9rem; border-radius: var(--radius-sm); border: var(--border-width) solid var(--border-color); }
+.stk-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-2); }
+
+.stk-card { display: grid; gap: var(--space-3); }
+.stk-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.stk-card-head .form-select { inline-size: auto; }
+.stk-card-name { flex: 1 1 14rem; font-weight: 600; }
+.stk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-2); }
+.stk-subtitle { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-muted); margin: 0; }
+
+@media (prefers-reduced-motion: reduce) { .stk-person { transition: none; } }
+
+/* Settings › Suite › Local network: the certificate as label and value, fingerprints wrapping by groups. */
+.suite-lan-certificate { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); }
+.suite-lan-certificate dt { font-weight: 600; color: var(--text-muted); }
+.suite-lan-certificate dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 36rem) { .suite-lan-certificate { grid-template-columns: minmax(0, 1fr); } }

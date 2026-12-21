@@ -10,6 +10,7 @@ import com.lorenzodm.librepm.repository.ProjectMemberRepository;
 import com.lorenzodm.librepm.repository.ResourceAllocationRepository;
 import com.lorenzodm.librepm.repository.UserRepository;
 import com.lorenzodm.librepm.service.CapacityEngine;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import com.lorenzodm.librepm.service.WorkloadService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -34,17 +36,20 @@ public class WorkloadServiceImpl implements WorkloadService {
     private final ProjectMemberRepository projectMemberRepository;
     private final UserRepository userRepository;
     private final CapacityEngine capacityEngine;
+    private final PermissionChecker permissions;
 
     public WorkloadServiceImpl(ResourceAllocationRepository allocationRepository,
                                AssignmentRepository assignmentRepository,
                                ProjectMemberRepository projectMemberRepository,
                                UserRepository userRepository,
-                               CapacityEngine capacityEngine) {
+                               CapacityEngine capacityEngine,
+                               PermissionChecker permissions) {
         this.allocationRepository = allocationRepository;
         this.assignmentRepository = assignmentRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.userRepository = userRepository;
         this.capacityEngine = capacityEngine;
+        this.permissions = permissions;
     }
 
     @Override
@@ -82,10 +87,12 @@ public class WorkloadServiceImpl implements WorkloadService {
                 .sum();
 
         // Assigned effort: sum of estimatedEffort from assignments in this period
+        // Across projects (the person's own workload) only projects they still read: the slices name the tasks.
+        Set<String> readable = projectId == null ? permissions.readableProjects(user.getId()) : Set.of(projectId);
         List<Assignment> assignments = assignmentRepository.findByUserId(user.getId());
         List<Assignment> periodAssignments = assignments.stream()
                 .filter(a -> isTaskInPeriod(a.getTask(), periodStart, periodEnd))
-                .filter(a -> projectId == null || a.getTask().getProject().getId().equals(projectId))
+                .filter(a -> readable.contains(a.getTask().getProject().getId()))
                 .collect(Collectors.toList());
 
         int assignedEffort = periodAssignments.stream()

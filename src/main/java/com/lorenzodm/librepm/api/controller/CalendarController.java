@@ -1,6 +1,8 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.security.CurrentUser;
 import com.lorenzodm.librepm.service.CalendarService;
+import com.lorenzodm.librepm.service.ProjectAccess;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -13,9 +15,11 @@ import java.util.Map;
 public class CalendarController {
 
     private final CalendarService calendarService;
+    private final ProjectAccess access;
 
-    public CalendarController(CalendarService calendarService) {
+    public CalendarController(CalendarService calendarService, ProjectAccess access) {
         this.calendarService = calendarService;
+        this.access = access;
     }
 
     @GetMapping(value = "/{userId}/feed.ics", produces = "text/calendar")
@@ -29,7 +33,9 @@ public class CalendarController {
     }
 
     @PostMapping("/{userId}/rotate-token")
-    public ResponseEntity<Map<String, String>> rotateToken(@PathVariable String userId) {
+    public ResponseEntity<Map<String, String>> rotateToken(@CurrentUser String actor, @PathVariable String userId) {
+        // The new token is returned: only its own person may create it.
+        access.requireSelf(actor, userId);
         String newToken = calendarService.rotateToken(userId);
         return ResponseEntity.ok(Map.of("token", newToken));
     }

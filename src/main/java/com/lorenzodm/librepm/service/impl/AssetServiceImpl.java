@@ -18,10 +18,12 @@ import com.lorenzodm.librepm.repository.ProjectRepository;
 import com.lorenzodm.librepm.repository.TaskRepository;
 import com.lorenzodm.librepm.repository.UserRepository;
 import com.lorenzodm.librepm.service.AssetContentStore;
+import com.lorenzodm.librepm.service.AssetVault;
 import com.lorenzodm.librepm.service.AssetService;
 import com.lorenzodm.librepm.service.FileStorageService;
 import com.lorenzodm.librepm.service.NotificationService;
 import com.lorenzodm.librepm.service.PermissionChecker;
+import com.lorenzodm.librepm.service.IdempotentOperationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
@@ -47,6 +49,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Arrays;
+import java.util.Objects;
 import java.util.List;
 import java.util.Map;
 
@@ -68,6 +72,7 @@ public class AssetServiceImpl implements AssetService {
 
     private static final Logger log = LoggerFactory.getLogger(AssetServiceImpl.class);
 
+    private final IdempotentOperationService idempotency;
     private final AssetRepository assetRepository;
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
@@ -79,11 +84,16 @@ public class AssetServiceImpl implements AssetService {
     private final NotificationService notificationService;
     private final TransactionTemplate transactions;
 
+    private final AssetVault vault;
+
     public AssetServiceImpl(AssetRepository assetRepository, UserRepository userRepository, TaskRepository taskRepository,
                             ProjectRepository projectRepository, ProjectMemberRepository projectMemberRepository,
                             FileStorageService fileStorageService, AssetContentStore contentStore,
                             PermissionChecker permissionChecker, NotificationService notificationService,
-                            PlatformTransactionManager transactionManager) {
+                            PlatformTransactionManager transactionManager, IdempotentOperationService idempotency,
+                            AssetVault vault) {
+        this.vault = vault;
+        this.idempotency = idempotency;
         this.assetRepository = assetRepository;
         this.userRepository = userRepository;
         this.taskRepository = taskRepository;
@@ -129,6 +139,11 @@ public class AssetServiceImpl implements AssetService {
 
     @Override
     public Asset uploadToProject(String userId, String projectId, String taskId, MultipartFile file, String description) {
+        return uploadToProject(userId, projectId, taskId, file, description, null);
+    }
+
+    @Override
+    public Asset uploadToProject(String userId, String projectId, String taskId, MultipartFile file, String description, String idempotencyKey) {
         User uploader = requireUser(userId);
         Task task = null;
         if (taskId != null && !taskId.isBlank()) {
@@ -146,11 +161,48 @@ public class AssetServiceImpl implements AssetService {
         String targetProject = projectId;
         Project project = projectRepository.findById(targetProject)
                 .orElseThrow(() -> new ResourceNotFoundException("Progetto non trovato: " + targetProject));
-        permissionChecker.requirePermission(userId, targetProject, "PROJECT_WRITE");
+        permissionChecker.requirePermission(userId, targetProject, task != null ? "TASK_WRITE" : "PROJECT_WRITE");
 
-        Asset saved = store(uploader, file, description, targetProject, task);
-        notifyMembers(saved, uploader, project, task);
-        return saved;
+        Task targetTask = task;
+        String targetTaskId = task != null ? task.getId() : null;
+        String fingerprint = idempotencyKey != null ? uploadFingerprint(file, description) : "";
+        return idempotency.execute(userId, "ASSET_UPLOAD", targetProject + "/" + Objects.toString(targetTaskId, ""),
+                idempotencyKey, fingerprint, () -> {
+                    Asset saved = store(uploader, file, description, targetProject, targetTask);
+                    notifyMembers(saved, uploader, project, targetTask);
+                    return saved;
+                }, id -> {
+                    Asset asset = requireAsset(id);
+                    String assetTaskId = asset.getTask() != null ? asset.getTask().getId() : null;
+                    if (!userId.equals(asset.getOwner().getId()) || !targetProject.equals(asset.getProjectId())
+                            || !Objects.equals(targetTaskId, assetTaskId)) {
+                        throw new ResourceNotFoundException("Allegato non disponibile nel contesto richiesto");
+                    }
+                    return asset;
+                }, Asset::getId);
+    }
+
+    private String uploadFingerprint(MultipartFile file, String description) {
+        if (file == null || file.isEmpty()) throw new BadRequestException("File vuoto");
+        long limit = fileStorageService.maxFileSize();
+        if (limit > 0 && file.getSize() > limit) throw new BadRequestException("File troppo grande");
+        try (var input = file.getInputStream()) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            long count = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                count += read;
+                if (limit > 0 && count > limit) throw new BadRequestException("File troppo grande");
+                digest.update(buffer, 0, read);
+            }
+            return idempotency.hash(Arrays.asList(file.getOriginalFilename(), file.getContentType(), description,
+                    count, HexFormat.of().formatHex(digest.digest())));
+        } catch (IOException error) {
+            throw new BadRequestException("Impossibile leggere il file");
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private Asset store(User owner, MultipartFile file, String description, String projectId, Task task) {
@@ -186,9 +238,11 @@ public class AssetServiceImpl implements AssetService {
         String refType = task != null ? "TASK" : "PROJECT";
         String refId = task != null ? task.getId() : project.getId();
         for (ProjectMember member : projectMemberRepository.findByProjectId(project.getId())) {
-            if (member.getUser() != null && !member.getUser().getId().equals(uploader.getId())) {
+            // Only who reads the project hears of its files: the message names the file and the task.
+            if (member.getUser() != null && !member.getUser().getId().equals(uploader.getId())
+                    && permissionChecker.hasPermission(member.getUser().getId(), project.getId(), "PROJECT_READ")) {
                 notificationService.create(member.getUser(), uploader, Notification.NotificationType.FILE_ADDED,
-                        message, refType, refId);
+                        message, refType, refId, project.getId(), asset.getFileName());
             }
         }
     }
@@ -307,7 +361,7 @@ public class AssetServiceImpl implements AssetService {
 
     @Override
     public Asset update(String userId, String assetId, UpdateAssetRequest req) {
-        Asset a = getOwned(userId, assetId);
+        Asset a = getChangeable(userId, assetId);
 
         if (req.description() != null) a.setDescription(req.description());
         if (req.deleted() != null) {
@@ -319,7 +373,7 @@ public class AssetServiceImpl implements AssetService {
 
     @Override
     public Asset setDeleted(String userId, String assetId, boolean deleted) {
-        Asset a = getOwned(userId, assetId);
+        Asset a = getChangeable(userId, assetId);
         applyDeleted(a, deleted);
         return assetRepository.save(a);
     }
@@ -329,6 +383,7 @@ public class AssetServiceImpl implements AssetService {
         if (deleted) {
             // Deleted assets are no longer reachable: free the shared database and the local cache.
             contentStore.delete(a.getId());
+            vault.forget(a.getId());
             try {
                 deleteQuietly(fileStorageService.resolveLocal(a.getFilePath()));
             } catch (RuntimeException ignored) {
@@ -363,6 +418,17 @@ public class AssetServiceImpl implements AssetService {
             }
         }
         return copied;
+    }
+
+    /**
+     * The uploader's own attachment, while they may still write where it lives: someone lowered to viewer keeps
+     * reading it but no longer changes or deletes it, as for notes.
+     */
+    private Asset getChangeable(String userId, String assetId) {
+        Asset a = getOwned(userId, assetId);
+        String projectId = projectIdOf(a);
+        if (projectId != null) permissionChecker.requirePermission(userId, projectId, a.getTask() != null ? "TASK_WRITE" : "PROJECT_WRITE");
+        return a;
     }
 
     private String projectIdOf(Asset a) {

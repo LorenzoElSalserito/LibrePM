@@ -14,6 +14,8 @@
  *   transfer:importDb              validate + stage .db, restart backend (SQLite only)
  *   transfer:exportEncrypted(pw)   AES-256-GCM encrypted .db backup      (SQLite only)
  *   transfer:importEncrypted(pw)   decrypt + stage, restart backend      (SQLite only)
+ *   transfer:exportBackup          full backup .zip: database + attachments, manifest of SHA-256 (SQLite only)
+ *   transfer:restoreBackup         backup checked file by file, staged, restart backend      (SQLite only)
  *
  * Restoring a database needs a backend restart (the backend keeps the SQLite file open): the
  * backend stages the validated file, and on the next start PendingDbImportRunListener backs up the
@@ -60,7 +62,8 @@ function errorFromBody(status, text) {
     } catch {
         // plain text body
     }
-    const code = status === 409 ? "FILE_TRANSFER_UNSUPPORTED" : "BACKEND_ERROR";
+    // A refused full backup names the first difference (BACKUP_CHECKSUM, BACKUP_NO_SPACE, ...).
+    const code = /^BACKUP_[A-Z_]+$/.test(message) ? message : status === 409 ? "FILE_TRANSFER_UNSUPPORTED" : "BACKEND_ERROR";
     return new TransferError(code, message || `HTTP ${status}`);
 }
 
@@ -291,6 +294,28 @@ function createDataTransfer(options) {
                 timeoutMs: 600000,
             });
             return { filePath, ...(await applyStagedImport(result)) };
+        },
+
+        async exportBackup() {
+            await requireFileTransfer();
+            const filePath = await askSavePath("LibrePM - Full backup", `LibrePM-backup-${stamp()}.zip`,
+                [{ name: "LibrePM full backup", extensions: ["zip"] }]);
+            if (!filePath) return { canceled: true };
+            await writeAtomically(filePath, (tmp) => request("GET", "/db/export?format=zip&includeAssets=true", { toFile: tmp, timeoutMs: 1800000 }));
+            return { filePath };
+        },
+
+        async restoreBackup() {
+            await requireFileTransfer();
+            const filePath = await askOpenPath("LibrePM - Restore a full backup",
+                [{ name: "LibrePM full backup", extensions: ["zip"] }]);
+            if (!filePath) return { canceled: true };
+            const result = await request("POST", "/db/restore", {
+                bodyStream: fs.createReadStream(filePath),
+                contentType: "application/octet-stream",
+                timeoutMs: 1800000,
+            });
+            return { filePath, summary: { files: result?.files ?? 0, includesAssets: result?.includesAssets === true }, ...(await applyStagedImport(result)) };
         },
 
         async exportEncrypted(passphrase) {

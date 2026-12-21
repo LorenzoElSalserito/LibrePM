@@ -1,22 +1,34 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.api.exception.ConflictException;
 import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.*;
+import com.lorenzodm.librepm.core.entity.GrantVocabulary.*;
 import com.lorenzodm.librepm.repository.*;
+import com.lorenzodm.librepm.security.ChecksOwnPermissions;
+import com.lorenzodm.librepm.security.CurrentUser;
+import com.lorenzodm.librepm.service.ProjectAccess;
+import com.lorenzodm.librepm.util.RequestValues;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
 /**
- * Stakeholder REST controller (Phase 19 / PRD-19).
- * Manages stakeholders, sponsors, commitments, donors, donations, and partners.
+ * Stakeholders, sponsors with their commitments, donors with their donations, and partner organisations of a project.
+ * A sponsor or donor registered by another project is listed when this project records a commitment or donation of
+ * theirs, and can be changed only by the project that registered it.
  */
 @RestController
+@Transactional
+@ChecksOwnPermissions(reads = true)
 @RequestMapping("/api/projects/{projectId}/stakeholders")
 public class StakeholderController {
+
+    private static final String STAKEHOLDER_READ = "STAKEHOLDER_READ";
+    private static final String STAKEHOLDER_WRITE = "STAKEHOLDER_WRITE";
 
     private final StakeholderRepository stakeholderRepo;
     private final SponsorRepository sponsorRepo;
@@ -24,283 +36,339 @@ public class StakeholderController {
     private final DonorRepository donorRepo;
     private final DonationRepository donationRepo;
     private final PartnerOrganisationRepository partnerRepo;
+    private final ProjectAccess access;
 
-    public StakeholderController(StakeholderRepository stakeholderRepo,
-                                 SponsorRepository sponsorRepo,
-                                 SponsorCommitmentRepository commitRepo,
-                                 DonorRepository donorRepo,
-                                 DonationRepository donationRepo,
-                                 PartnerOrganisationRepository partnerRepo) {
+    public StakeholderController(StakeholderRepository stakeholderRepo, SponsorRepository sponsorRepo,
+                                 SponsorCommitmentRepository commitRepo, DonorRepository donorRepo,
+                                 DonationRepository donationRepo, PartnerOrganisationRepository partnerRepo,
+                                 ProjectAccess access) {
         this.stakeholderRepo = stakeholderRepo;
         this.sponsorRepo = sponsorRepo;
         this.commitRepo = commitRepo;
         this.donorRepo = donorRepo;
         this.donationRepo = donationRepo;
         this.partnerRepo = partnerRepo;
+        this.access = access;
+    }
+
+    private String visibleSponsor(String projectId, String sponsorId) {
+        return sponsorRepo.findVisibleInProject(projectId).stream().map(Sponsor::getId).filter(id -> id.equals(sponsorId)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Sponsor not found in project"));
+    }
+
+    private String visibleDonor(String projectId, String donorId) {
+        return donorRepo.findVisibleInProject(projectId).stream().map(Donor::getId).filter(id -> id.equals(donorId)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Donor not found in project"));
+    }
+
+    private static String name(Object value) {
+        return RequestValues.text(value, "name");
+    }
+
+    private static String text(Map<String, Object> body, String field) {
+        return RequestValues.optionalText(body.get(field), field);
+    }
+
+    /** An empty date field clears the date. */
+    private static LocalDate date(Object value) {
+        return value instanceof String text && text.isBlank() ? null : RequestValues.optionalDate(value);
     }
 
     // =========== STAKEHOLDERS ===========
 
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> listStakeholders(@PathVariable String projectId) {
+    public ResponseEntity<List<Map<String, Object>>> listStakeholders(@CurrentUser String actor, @PathVariable String projectId) {
+        access.require(actor, projectId, STAKEHOLDER_READ);
         return ResponseEntity.ok(stakeholderRepo.findByProjectIdOrderByNameAsc(projectId)
                 .stream().map(this::stakeholderToMap).toList());
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createStakeholder(
+    public ResponseEntity<Map<String, Object>> createStakeholder(@CurrentUser String actor,
             @PathVariable String projectId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
         Stakeholder s = new Stakeholder();
         s.setProjectId(projectId);
-        s.setName((String) body.getOrDefault("name", ""));
-        s.setOrganization((String) body.get("organization"));
-        s.setRoleDescription((String) body.get("roleDescription"));
-        s.setInfluenceLevel((String) body.getOrDefault("influenceLevel", "MEDIUM"));
-        s.setInterestLevel((String) body.getOrDefault("interestLevel", "MEDIUM"));
-        s.setEngagementStrategy((String) body.get("engagementStrategy"));
-        s.setChannel((String) body.get("channel"));
-        s.setNotes((String) body.get("notes"));
+        s.setName(name(body.get("name")));
+        s.setInfluenceLevel(InfluenceLevel.MEDIUM.name());
+        s.setInterestLevel(InterestLevel.MEDIUM.name());
+        applyStakeholder(s, body);
         return ResponseEntity.ok(stakeholderToMap(stakeholderRepo.save(s)));
     }
 
     @PutMapping("/{stakeholderId}")
-    public ResponseEntity<Map<String, Object>> updateStakeholder(
-            @PathVariable String projectId, @PathVariable String stakeholderId,
-            @RequestBody Map<String, Object> body) {
-        Stakeholder s = stakeholderRepo.findById(stakeholderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Stakeholder not found: " + stakeholderId));
-        if (body.containsKey("name")) s.setName((String) body.get("name"));
-        if (body.containsKey("organization")) s.setOrganization((String) body.get("organization"));
-        if (body.containsKey("roleDescription")) s.setRoleDescription((String) body.get("roleDescription"));
-        if (body.containsKey("influenceLevel")) s.setInfluenceLevel((String) body.get("influenceLevel"));
-        if (body.containsKey("interestLevel")) s.setInterestLevel((String) body.get("interestLevel"));
-        if (body.containsKey("engagementStrategy")) s.setEngagementStrategy((String) body.get("engagementStrategy"));
-        if (body.containsKey("channel")) s.setChannel((String) body.get("channel"));
-        if (body.containsKey("notes")) s.setNotes((String) body.get("notes"));
+    public ResponseEntity<Map<String, Object>> updateStakeholder(@CurrentUser String actor,
+            @PathVariable String projectId, @PathVariable String stakeholderId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        Stakeholder s = access.owned(stakeholderRepo.findById(stakeholderId), Stakeholder::getProjectId, projectId, "Stakeholder");
+        if (body.containsKey("name")) s.setName(name(body.get("name")));
+        applyStakeholder(s, body);
         return ResponseEntity.ok(stakeholderToMap(stakeholderRepo.save(s)));
     }
 
+    private static void applyStakeholder(Stakeholder s, Map<String, Object> body) {
+        if (body.containsKey("organization")) s.setOrganization(text(body, "organization"));
+        if (body.containsKey("roleDescription")) s.setRoleDescription(text(body, "roleDescription"));
+        if (body.containsKey("influenceLevel")) s.setInfluenceLevel(RequestValues.choice(InfluenceLevel.class, body.get("influenceLevel")).name());
+        if (body.containsKey("interestLevel")) s.setInterestLevel(RequestValues.choice(InterestLevel.class, body.get("interestLevel")).name());
+        if (body.containsKey("engagementStrategy")) s.setEngagementStrategy(text(body, "engagementStrategy"));
+        if (body.containsKey("channel")) s.setChannel(RequestValues.optionalChoice(Channel.class, body.get("channel")));
+        if (body.containsKey("notes")) s.setNotes(text(body, "notes"));
+    }
+
     @DeleteMapping("/{stakeholderId}")
-    public ResponseEntity<Void> deleteStakeholder(@PathVariable String projectId, @PathVariable String stakeholderId) {
-        stakeholderRepo.deleteById(stakeholderId);
+    public ResponseEntity<Void> deleteStakeholder(@CurrentUser String actor, @PathVariable String projectId, @PathVariable String stakeholderId) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        stakeholderRepo.delete(access.owned(stakeholderRepo.findById(stakeholderId), Stakeholder::getProjectId, projectId, "Stakeholder"));
         return ResponseEntity.noContent().build();
     }
 
-    // =========== SPONSORS (global, not project-scoped) ===========
+    // =========== SPONSORS ===========
 
     @GetMapping("/sponsors")
-    public ResponseEntity<List<Map<String, Object>>> listSponsors(@PathVariable String projectId) {
-        return ResponseEntity.ok(sponsorRepo.findAllByOrderByNameAsc()
-                .stream().map(this::sponsorToMap).toList());
+    public ResponseEntity<List<Map<String, Object>>> listSponsors(@CurrentUser String actor, @PathVariable String projectId) {
+        access.require(actor, projectId, STAKEHOLDER_READ);
+        return ResponseEntity.ok(sponsorRepo.findVisibleInProject(projectId)
+                .stream().map(s -> sponsorToMap(s, projectId)).toList());
     }
 
     @PostMapping("/sponsors")
-    public ResponseEntity<Map<String, Object>> createSponsor(
+    public ResponseEntity<Map<String, Object>> createSponsor(@CurrentUser String actor,
             @PathVariable String projectId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
         Sponsor s = new Sponsor();
-        s.setName((String) body.getOrDefault("name", ""));
-        s.setOrganization((String) body.get("organization"));
-        s.setEmail((String) body.get("email"));
-        s.setContactPerson((String) body.get("contactPerson"));
-        s.setType((String) body.getOrDefault("type", "CORPORATE"));
-        s.setNotes((String) body.get("notes"));
-        return ResponseEntity.ok(sponsorToMap(sponsorRepo.save(s)));
+        s.setProjectId(projectId);
+        s.setName(name(body.get("name")));
+        s.setType(SupporterType.CORPORATE.name());
+        applySponsor(s, body);
+        return ResponseEntity.ok(sponsorToMap(sponsorRepo.save(s), projectId));
     }
 
     @PutMapping("/sponsors/{sponsorId}")
-    public ResponseEntity<Map<String, Object>> updateSponsor(
-            @PathVariable String projectId, @PathVariable String sponsorId,
-            @RequestBody Map<String, Object> body) {
-        Sponsor s = sponsorRepo.findById(sponsorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Sponsor not found: " + sponsorId));
-        if (body.containsKey("name")) s.setName((String) body.get("name"));
-        if (body.containsKey("organization")) s.setOrganization((String) body.get("organization"));
-        if (body.containsKey("email")) s.setEmail((String) body.get("email"));
-        if (body.containsKey("contactPerson")) s.setContactPerson((String) body.get("contactPerson"));
-        if (body.containsKey("type")) s.setType((String) body.get("type"));
-        if (body.containsKey("notes")) s.setNotes((String) body.get("notes"));
-        return ResponseEntity.ok(sponsorToMap(sponsorRepo.save(s)));
+    public ResponseEntity<Map<String, Object>> updateSponsor(@CurrentUser String actor,
+            @PathVariable String projectId, @PathVariable String sponsorId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        Sponsor s = access.owned(sponsorRepo.findById(sponsorId), Sponsor::getProjectId, projectId, "Sponsor");
+        if (body.containsKey("name")) s.setName(name(body.get("name")));
+        applySponsor(s, body);
+        return ResponseEntity.ok(sponsorToMap(sponsorRepo.save(s), projectId));
     }
 
+    private static void applySponsor(Sponsor s, Map<String, Object> body) {
+        if (body.containsKey("organization")) s.setOrganization(text(body, "organization"));
+        if (body.containsKey("email")) s.setEmail(text(body, "email"));
+        if (body.containsKey("contactPerson")) s.setContactPerson(text(body, "contactPerson"));
+        if (body.containsKey("type")) s.setType(RequestValues.choice(SupporterType.class, body.get("type")).name());
+        if (body.containsKey("notes")) s.setNotes(text(body, "notes"));
+    }
+
+    /** A sponsor goes with its commitments to this project; one that also supports other projects stays. */
     @DeleteMapping("/sponsors/{sponsorId}")
-    public ResponseEntity<Void> deleteSponsor(@PathVariable String projectId, @PathVariable String sponsorId) {
-        sponsorRepo.deleteById(sponsorId);
+    public ResponseEntity<Void> deleteSponsor(@CurrentUser String actor, @PathVariable String projectId, @PathVariable String sponsorId) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        Sponsor s = access.owned(sponsorRepo.findById(sponsorId), Sponsor::getProjectId, projectId, "Sponsor");
+        List<SponsorCommitment> commitments = commitRepo.findBySponsorId(s.getId());
+        if (commitments.stream().anyMatch(c -> !projectId.equals(c.getProjectId()))) {
+            throw new ConflictException("This sponsor also has commitments in other projects");
+        }
+        commitRepo.deleteAll(commitments);
+        sponsorRepo.delete(s);
         return ResponseEntity.noContent().build();
     }
 
     // =========== SPONSOR COMMITMENTS ===========
 
     @GetMapping("/commitments")
-    public ResponseEntity<List<Map<String, Object>>> listCommitments(@PathVariable String projectId) {
+    public ResponseEntity<List<Map<String, Object>>> listCommitments(@CurrentUser String actor, @PathVariable String projectId) {
+        access.require(actor, projectId, STAKEHOLDER_READ);
         return ResponseEntity.ok(commitRepo.findByProjectIdOrderBySponsorIdAsc(projectId)
                 .stream().map(this::commitToMap).toList());
     }
 
     @PostMapping("/commitments")
-    public ResponseEntity<Map<String, Object>> createCommitment(
+    public ResponseEntity<Map<String, Object>> createCommitment(@CurrentUser String actor,
             @PathVariable String projectId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
         SponsorCommitment c = new SponsorCommitment();
-        c.setSponsorId((String) body.get("sponsorId"));
+        c.setSponsorId(visibleSponsor(projectId, RequestValues.text(body.get("sponsorId"), "sponsorId")));
         c.setProjectId(projectId);
-        c.setDescription((String) body.get("description"));
-        if (body.get("committedAmount") != null) c.setCommittedAmount(((Number) body.get("committedAmount")).doubleValue());
-        c.setCurrency((String) body.getOrDefault("currency", "EUR"));
-        c.setStatus((String) body.getOrDefault("status", "PROPOSED"));
-        if (body.get("agreementDate") != null) c.setAgreementDate(LocalDate.parse((String) body.get("agreementDate")));
+        c.setCurrency("EUR");
+        c.setStatus(CommitmentStatus.PROPOSED.name());
+        applyCommitment(c, body, projectId);
         return ResponseEntity.ok(commitToMap(commitRepo.save(c)));
     }
 
     @PutMapping("/commitments/{commitId}")
-    public ResponseEntity<Map<String, Object>> updateCommitment(
-            @PathVariable String projectId, @PathVariable String commitId,
-            @RequestBody Map<String, Object> body) {
-        SponsorCommitment c = commitRepo.findById(commitId)
-                .orElseThrow(() -> new ResourceNotFoundException("SponsorCommitment not found: " + commitId));
-        if (body.containsKey("description")) c.setDescription((String) body.get("description"));
-        if (body.containsKey("committedAmount") && body.get("committedAmount") != null) c.setCommittedAmount(((Number) body.get("committedAmount")).doubleValue());
-        if (body.containsKey("currency")) c.setCurrency((String) body.get("currency"));
-        if (body.containsKey("status")) c.setStatus((String) body.get("status"));
-        if (body.containsKey("agreementDate")) c.setAgreementDate(body.get("agreementDate") != null ? LocalDate.parse((String) body.get("agreementDate")) : null);
-        if (body.containsKey("agreementAssetId")) c.setAgreementAssetId((String) body.get("agreementAssetId"));
+    public ResponseEntity<Map<String, Object>> updateCommitment(@CurrentUser String actor,
+            @PathVariable String projectId, @PathVariable String commitId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        SponsorCommitment c = access.owned(commitRepo.findById(commitId), SponsorCommitment::getProjectId, projectId, "Commitment");
+        applyCommitment(c, body, projectId);
         return ResponseEntity.ok(commitToMap(commitRepo.save(c)));
     }
 
+    private void applyCommitment(SponsorCommitment c, Map<String, Object> body, String projectId) {
+        if (body.containsKey("description")) c.setDescription(text(body, "description"));
+        if (body.containsKey("committedAmount")) c.setCommittedAmount(RequestValues.optionalAmount(body.get("committedAmount")));
+        if (body.containsKey("currency")) c.setCurrency(RequestValues.currency(body.get("currency")));
+        if (body.containsKey("status")) c.setStatus(RequestValues.choice(CommitmentStatus.class, body.get("status")).name());
+        if (body.containsKey("agreementDate")) c.setAgreementDate(date(body.get("agreementDate")));
+        if (body.containsKey("agreementAssetId")) c.setAgreementAssetId(access.assetId(body.get("agreementAssetId"), projectId));
+    }
+
     @DeleteMapping("/commitments/{commitId}")
-    public ResponseEntity<Void> deleteCommitment(@PathVariable String projectId, @PathVariable String commitId) {
-        commitRepo.deleteById(commitId);
+    public ResponseEntity<Void> deleteCommitment(@CurrentUser String actor, @PathVariable String projectId, @PathVariable String commitId) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        commitRepo.delete(access.owned(commitRepo.findById(commitId), SponsorCommitment::getProjectId, projectId, "Commitment"));
         return ResponseEntity.noContent().build();
     }
 
-    // =========== DONORS (global) ===========
+    // =========== DONORS ===========
 
     @GetMapping("/donors")
-    public ResponseEntity<List<Map<String, Object>>> listDonors(@PathVariable String projectId) {
-        return ResponseEntity.ok(donorRepo.findAllByOrderByNameAsc()
-                .stream().map(this::donorToMap).toList());
+    public ResponseEntity<List<Map<String, Object>>> listDonors(@CurrentUser String actor, @PathVariable String projectId) {
+        access.require(actor, projectId, STAKEHOLDER_READ);
+        return ResponseEntity.ok(donorRepo.findVisibleInProject(projectId)
+                .stream().map(d -> donorToMap(d, projectId)).toList());
     }
 
     @PostMapping("/donors")
-    public ResponseEntity<Map<String, Object>> createDonor(
+    public ResponseEntity<Map<String, Object>> createDonor(@CurrentUser String actor,
             @PathVariable String projectId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
         Donor d = new Donor();
-        d.setName((String) body.getOrDefault("name", ""));
-        d.setOrganization((String) body.get("organization"));
-        d.setEmail((String) body.get("email"));
-        d.setPhone((String) body.get("phone"));
-        d.setType((String) body.getOrDefault("type", "INDIVIDUAL"));
-        d.setNotes((String) body.get("notes"));
-        return ResponseEntity.ok(donorToMap(donorRepo.save(d)));
+        d.setProjectId(projectId);
+        d.setName(name(body.get("name")));
+        d.setType(SupporterType.INDIVIDUAL.name());
+        applyDonor(d, body);
+        return ResponseEntity.ok(donorToMap(donorRepo.save(d), projectId));
     }
 
     @PutMapping("/donors/{donorId}")
-    public ResponseEntity<Map<String, Object>> updateDonor(
-            @PathVariable String projectId, @PathVariable String donorId,
-            @RequestBody Map<String, Object> body) {
-        Donor d = donorRepo.findById(donorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Donor not found: " + donorId));
-        if (body.containsKey("name")) d.setName((String) body.get("name"));
-        if (body.containsKey("organization")) d.setOrganization((String) body.get("organization"));
-        if (body.containsKey("email")) d.setEmail((String) body.get("email"));
-        if (body.containsKey("phone")) d.setPhone((String) body.get("phone"));
-        if (body.containsKey("type")) d.setType((String) body.get("type"));
-        if (body.containsKey("notes")) d.setNotes((String) body.get("notes"));
-        return ResponseEntity.ok(donorToMap(donorRepo.save(d)));
+    public ResponseEntity<Map<String, Object>> updateDonor(@CurrentUser String actor,
+            @PathVariable String projectId, @PathVariable String donorId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        Donor d = access.owned(donorRepo.findById(donorId), Donor::getProjectId, projectId, "Donor");
+        if (body.containsKey("name")) d.setName(name(body.get("name")));
+        applyDonor(d, body);
+        return ResponseEntity.ok(donorToMap(donorRepo.save(d), projectId));
     }
 
+    private static void applyDonor(Donor d, Map<String, Object> body) {
+        if (body.containsKey("organization")) d.setOrganization(text(body, "organization"));
+        if (body.containsKey("email")) d.setEmail(text(body, "email"));
+        if (body.containsKey("phone")) d.setPhone(text(body, "phone"));
+        if (body.containsKey("type")) d.setType(RequestValues.choice(SupporterType.class, body.get("type")).name());
+        if (body.containsKey("notes")) d.setNotes(text(body, "notes"));
+    }
+
+    /** A donor goes with their donations to this project; one who also gave to other projects stays. */
     @DeleteMapping("/donors/{donorId}")
-    public ResponseEntity<Void> deleteDonor(@PathVariable String projectId, @PathVariable String donorId) {
-        donorRepo.deleteById(donorId);
+    public ResponseEntity<Void> deleteDonor(@CurrentUser String actor, @PathVariable String projectId, @PathVariable String donorId) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        Donor d = access.owned(donorRepo.findById(donorId), Donor::getProjectId, projectId, "Donor");
+        List<Donation> donations = donationRepo.findByDonorId(d.getId());
+        if (donations.stream().anyMatch(x -> x.getProjectId() != null && !projectId.equals(x.getProjectId()))) {
+            throw new ConflictException("This donor also gave to other projects");
+        }
+        donationRepo.deleteAll(donations);
+        donorRepo.delete(d);
         return ResponseEntity.noContent().build();
     }
 
     // =========== DONATIONS ===========
 
     @GetMapping("/donations")
-    public ResponseEntity<List<Map<String, Object>>> listDonations(@PathVariable String projectId) {
+    public ResponseEntity<List<Map<String, Object>>> listDonations(@CurrentUser String actor, @PathVariable String projectId) {
+        access.require(actor, projectId, STAKEHOLDER_READ);
         return ResponseEntity.ok(donationRepo.findByProjectIdOrderByDonationDateDesc(projectId)
                 .stream().map(this::donationToMap).toList());
     }
 
     @PostMapping("/donations")
-    public ResponseEntity<Map<String, Object>> createDonation(
+    public ResponseEntity<Map<String, Object>> createDonation(@CurrentUser String actor,
             @PathVariable String projectId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
         Donation d = new Donation();
-        d.setDonorId((String) body.get("donorId"));
+        d.setDonorId(visibleDonor(projectId, RequestValues.text(body.get("donorId"), "donorId")));
         d.setProjectId(projectId);
-        d.setAmount(((Number) body.get("amount")).doubleValue());
-        d.setCurrency((String) body.getOrDefault("currency", "EUR"));
-        if (body.get("donationDate") != null) d.setDonationDate(LocalDate.parse((String) body.get("donationDate")));
-        d.setIsRestricted(body.get("isRestricted") != null && (Boolean) body.get("isRestricted"));
-        d.setRestrictionDescription((String) body.get("restrictionDescription"));
-        d.setReceiptAssetId((String) body.get("receiptAssetId"));
-        d.setNotes((String) body.get("notes"));
+        d.setAmount(RequestValues.amount(body.get("amount")));
+        d.setCurrency("EUR");
+        d.setIsRestricted(false);
+        applyDonation(d, body, projectId);
         return ResponseEntity.ok(donationToMap(donationRepo.save(d)));
     }
 
     @PutMapping("/donations/{donationId}")
-    public ResponseEntity<Map<String, Object>> updateDonation(
-            @PathVariable String projectId, @PathVariable String donationId,
-            @RequestBody Map<String, Object> body) {
-        Donation d = donationRepo.findById(donationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Donation not found: " + donationId));
-        if (body.containsKey("amount") && body.get("amount") != null) d.setAmount(((Number) body.get("amount")).doubleValue());
-        if (body.containsKey("currency")) d.setCurrency((String) body.get("currency"));
-        if (body.containsKey("donationDate")) d.setDonationDate(body.get("donationDate") != null ? LocalDate.parse((String) body.get("donationDate")) : null);
-        if (body.containsKey("isRestricted")) d.setIsRestricted(body.get("isRestricted") != null && (Boolean) body.get("isRestricted"));
-        if (body.containsKey("restrictionDescription")) d.setRestrictionDescription((String) body.get("restrictionDescription"));
-        if (body.containsKey("receiptAssetId")) d.setReceiptAssetId((String) body.get("receiptAssetId"));
-        if (body.containsKey("notes")) d.setNotes((String) body.get("notes"));
+    public ResponseEntity<Map<String, Object>> updateDonation(@CurrentUser String actor,
+            @PathVariable String projectId, @PathVariable String donationId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        Donation d = access.owned(donationRepo.findById(donationId), Donation::getProjectId, projectId, "Donation");
+        if (body.containsKey("amount")) d.setAmount(RequestValues.amount(body.get("amount")));
+        applyDonation(d, body, projectId);
         return ResponseEntity.ok(donationToMap(donationRepo.save(d)));
     }
 
+    private void applyDonation(Donation d, Map<String, Object> body, String projectId) {
+        if (body.containsKey("currency")) d.setCurrency(RequestValues.currency(body.get("currency")));
+        if (body.containsKey("donationDate")) d.setDonationDate(date(body.get("donationDate")));
+        if (body.containsKey("isRestricted")) d.setIsRestricted(RequestValues.flag(body.get("isRestricted"), "isRestricted"));
+        if (body.containsKey("restrictionDescription")) d.setRestrictionDescription(text(body, "restrictionDescription"));
+        if (body.containsKey("receiptAssetId")) d.setReceiptAssetId(access.assetId(body.get("receiptAssetId"), projectId));
+        if (body.containsKey("notes")) d.setNotes(text(body, "notes"));
+    }
+
     @DeleteMapping("/donations/{donationId}")
-    public ResponseEntity<Void> deleteDonation(@PathVariable String projectId, @PathVariable String donationId) {
-        donationRepo.deleteById(donationId);
+    public ResponseEntity<Void> deleteDonation(@CurrentUser String actor, @PathVariable String projectId, @PathVariable String donationId) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        donationRepo.delete(access.owned(donationRepo.findById(donationId), Donation::getProjectId, projectId, "Donation"));
         return ResponseEntity.noContent().build();
     }
 
     // =========== PARTNERS ===========
 
     @GetMapping("/partners")
-    public ResponseEntity<List<Map<String, Object>>> listPartners(@PathVariable String projectId) {
+    public ResponseEntity<List<Map<String, Object>>> listPartners(@CurrentUser String actor, @PathVariable String projectId) {
+        access.require(actor, projectId, STAKEHOLDER_READ);
         return ResponseEntity.ok(partnerRepo.findByProjectIdOrderByNameAsc(projectId)
                 .stream().map(this::partnerToMap).toList());
     }
 
     @PostMapping("/partners")
-    public ResponseEntity<Map<String, Object>> createPartner(
+    public ResponseEntity<Map<String, Object>> createPartner(@CurrentUser String actor,
             @PathVariable String projectId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
         PartnerOrganisation p = new PartnerOrganisation();
         p.setProjectId(projectId);
-        p.setName((String) body.getOrDefault("name", ""));
-        p.setCountry((String) body.get("country"));
-        p.setRoleInProject((String) body.getOrDefault("roleInProject", "PARTNER"));
-        p.setContactPerson((String) body.get("contactPerson"));
-        p.setContactEmail((String) body.get("contactEmail"));
-        if (body.get("budgetShare") != null) p.setBudgetShare(((Number) body.get("budgetShare")).doubleValue());
-        p.setNotes((String) body.get("notes"));
+        p.setName(name(body.get("name")));
+        p.setRoleInProject(PartnerRole.PARTNER.name());
+        applyPartner(p, body);
         return ResponseEntity.ok(partnerToMap(partnerRepo.save(p)));
     }
 
     @PutMapping("/partners/{partnerId}")
-    public ResponseEntity<Map<String, Object>> updatePartner(
-            @PathVariable String projectId, @PathVariable String partnerId,
-            @RequestBody Map<String, Object> body) {
-        PartnerOrganisation p = partnerRepo.findById(partnerId)
-                .orElseThrow(() -> new ResourceNotFoundException("PartnerOrganisation not found: " + partnerId));
-        if (body.containsKey("name")) p.setName((String) body.get("name"));
-        if (body.containsKey("country")) p.setCountry((String) body.get("country"));
-        if (body.containsKey("roleInProject")) p.setRoleInProject((String) body.get("roleInProject"));
-        if (body.containsKey("contactPerson")) p.setContactPerson((String) body.get("contactPerson"));
-        if (body.containsKey("contactEmail")) p.setContactEmail((String) body.get("contactEmail"));
-        if (body.containsKey("budgetShare") && body.get("budgetShare") != null) p.setBudgetShare(((Number) body.get("budgetShare")).doubleValue());
-        if (body.containsKey("notes")) p.setNotes((String) body.get("notes"));
+    public ResponseEntity<Map<String, Object>> updatePartner(@CurrentUser String actor,
+            @PathVariable String projectId, @PathVariable String partnerId, @RequestBody Map<String, Object> body) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        PartnerOrganisation p = access.owned(partnerRepo.findById(partnerId), PartnerOrganisation::getProjectId, projectId, "Partner");
+        if (body.containsKey("name")) p.setName(name(body.get("name")));
+        applyPartner(p, body);
         return ResponseEntity.ok(partnerToMap(partnerRepo.save(p)));
     }
 
+    private static void applyPartner(PartnerOrganisation p, Map<String, Object> body) {
+        if (body.containsKey("country")) p.setCountry(text(body, "country"));
+        if (body.containsKey("roleInProject")) p.setRoleInProject(RequestValues.choice(PartnerRole.class, body.get("roleInProject")).name());
+        if (body.containsKey("contactPerson")) p.setContactPerson(text(body, "contactPerson"));
+        if (body.containsKey("contactEmail")) p.setContactEmail(text(body, "contactEmail"));
+        if (body.containsKey("budgetShare")) p.setBudgetShare(RequestValues.optionalAmount(body.get("budgetShare")));
+        if (body.containsKey("notes")) p.setNotes(text(body, "notes"));
+    }
+
     @DeleteMapping("/partners/{partnerId}")
-    public ResponseEntity<Void> deletePartner(@PathVariable String projectId, @PathVariable String partnerId) {
-        partnerRepo.deleteById(partnerId);
+    public ResponseEntity<Void> deletePartner(@CurrentUser String actor, @PathVariable String projectId, @PathVariable String partnerId) {
+        access.require(actor, projectId, STAKEHOLDER_WRITE);
+        partnerRepo.delete(access.owned(partnerRepo.findById(partnerId), PartnerOrganisation::getProjectId, projectId, "Partner"));
         return ResponseEntity.noContent().build();
     }
 
@@ -322,9 +390,10 @@ public class StakeholderController {
         return m;
     }
 
-    private Map<String, Object> sponsorToMap(Sponsor s) {
+    private Map<String, Object> sponsorToMap(Sponsor s, String projectId) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", s.getId());
+        m.put("registeredHere", projectId.equals(s.getProjectId()));
         m.put("name", s.getName());
         m.put("organization", s.getOrganization());
         m.put("email", s.getEmail());
@@ -349,9 +418,10 @@ public class StakeholderController {
         return m;
     }
 
-    private Map<String, Object> donorToMap(Donor d) {
+    private Map<String, Object> donorToMap(Donor d, String projectId) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", d.getId());
+        m.put("registeredHere", projectId.equals(d.getProjectId()));
         m.put("name", d.getName());
         m.put("organization", d.getOrganization());
         m.put("email", d.getEmail());
@@ -370,7 +440,7 @@ public class StakeholderController {
         m.put("amount", d.getAmount());
         m.put("currency", d.getCurrency());
         m.put("donationDate", d.getDonationDate());
-        m.put("isRestricted", d.getIsRestricted());
+        m.put("isRestricted", Boolean.TRUE.equals(d.getIsRestricted()));
         m.put("restrictionDescription", d.getRestrictionDescription());
         m.put("receiptAssetId", d.getReceiptAssetId());
         m.put("notes", d.getNotes());

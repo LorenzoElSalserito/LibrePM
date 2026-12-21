@@ -12,8 +12,4 @@ public interface ConflictRecordRepository extends JpaRepository<ConflictRecord, 
     List<ConflictRecord> findByResolvedFalseOrderByDetectedAtDesc();
 
     List<ConflictRecord> findByEntityTypeAndEntityIdOrderByDetectedAtDesc(String entityType, String entityId);
-
-    List<ConflictRecord> findByResolvedFalseAndEntityTypeOrderByDetectedAtDesc(String entityType);
-
-    long countByResolvedFalse();
 }

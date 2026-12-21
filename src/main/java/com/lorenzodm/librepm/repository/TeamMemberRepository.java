@@ -10,5 +10,4 @@ import java.util.List;
 @Repository
 public interface TeamMemberRepository extends JpaRepository<TeamMember, TeamMemberId> {
     List<TeamMember> findByUserId(String userId);
-    List<TeamMember> findByTeamId(String teamId);
 }

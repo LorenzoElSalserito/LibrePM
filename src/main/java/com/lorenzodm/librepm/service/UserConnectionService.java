@@ -15,7 +15,7 @@ public interface UserConnectionService {
     List<UserConnection> listPendingIncoming(String userId);
     List<UserConnection> listPendingOutgoing(String userId);
     
-    // Ricerca solo tra gli amici
+    // Searches among friends only
     List<User> searchFriends(String userId, String query);
 
     // Ghost users globali

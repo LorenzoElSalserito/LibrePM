@@ -38,7 +38,7 @@ public class UserMapper {
     }
 
     /**
-     * Versione light senza conteggio progetti (per liste)
+     * Light version without the project count (for lists)
      */
     public UserResponse toResponseLight(User user) {
         return new UserResponse(

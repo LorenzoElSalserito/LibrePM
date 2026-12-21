@@ -26,10 +26,12 @@ import java.util.Set;
         @Index(name = "idx_project_owner", columnList = "owner_id"),
         @Index(name = "idx_project_team", columnList = "team_id"),
         @Index(name = "idx_project_archived", columnList = "archived"),
+        @Index(name = "idx_project_parent", columnList = "parent_project_id"),
         @Index(name = "idx_project_created", columnList = "created_at")
 })
 @SQLDelete(sql = "UPDATE projects SET deleted_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?", verify = org.hibernate.jdbc.Expectation.RowCount.class)
 @Where(clause = "deleted_at IS NULL")
+@jakarta.persistence.EntityListeners(com.lorenzodm.librepm.core.reference.ReferenceNumberListener.class)
 public class Project extends BaseSyncEntity {
 
     /**
@@ -50,7 +52,39 @@ public class Project extends BaseSyncEntity {
         CRITICAL
     }
 
+    /** Health from the number of overdue open tasks: none is OK, up to the threshold a warning, beyond it critical. */
+    public static Health healthFor(long overdueCount, int warningThreshold) {
+        if (overdueCount == 0) return Health.OK;
+        return overdueCount <= warningThreshold ? Health.WARNING : Health.CRITICAL;
+    }
+
+    /** Status reported by the project manager (PRD-01). Archiving stays the separate {@code archived} flag. */
+    public enum Status {
+        ON_TRACK,
+        AT_RISK,
+        OFF_TRACK,
+        PAUSED,
+        CLOSED
+    }
+
+    /** Lifecycle stage (PRD-02). Archiving stays the separate {@code archived} flag. */
+    public enum LifecycleStage {
+        CONCEPT,
+        INITIATION,
+        PLANNING,
+        EXECUTION,
+        MONITORING,
+        CLOSING
+    }
+
     /* Core Project Information */
+
+    /** Register code LPM-year-number, assigned once at creation (ReferenceNumberListener). */
+    @Column(name = "reference_year", updatable = false)
+    private Integer referenceYear;
+
+    @Column(name = "reference_number", updatable = false)
+    private Integer referenceNumber;
 
     @NotBlank(message = "Nome progetto obbligatorio")
     @Size(min = 1, max = 200, message = "Nome deve essere tra 1 e 200 caratteri")
@@ -64,6 +98,10 @@ public class Project extends BaseSyncEntity {
 
     @Column(length = 7)
     private String color; // Hex color: #RRGGBB
+
+    /** Task types the project offers, comma separated; none means every type. */
+    @Column(name = "enabled_task_types", columnDefinition = "TEXT")
+    private String enabledTaskTypes;
 
     @Column(length = 50)
     private String icon; // Icon name or emoji
@@ -83,6 +121,15 @@ public class Project extends BaseSyncEntity {
 
     @Column(nullable = false)
     private int overdueCount = 0;
+
+    /** Null until someone sets it: existing projects get no invented status. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Status status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lifecycle_stage", length = 20)
+    private LifecycleStage lifecycleStage;
 
     @Column(nullable = false)
     private boolean archived = false;
@@ -118,6 +165,11 @@ public class Project extends BaseSyncEntity {
     @JoinColumn(name = "team_id")
     private Team team;
 
+    /** Parent in the project hierarchy; null for a top-level project. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_project_id")
+    private Project parent;
+
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<Task> tasks = new HashSet<>();
 
@@ -151,6 +203,8 @@ public class Project extends BaseSyncEntity {
     public void setName(String name) { this.name = name; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getEnabledTaskTypes() { return enabledTaskTypes; }
+    public void setEnabledTaskTypes(String enabledTaskTypes) { this.enabledTaskTypes = enabledTaskTypes; }
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }
     public String getIcon() { return icon; }
@@ -163,6 +217,12 @@ public class Project extends BaseSyncEntity {
     public void setOverdueWarningThreshold(int overdueWarningThreshold) { this.overdueWarningThreshold = overdueWarningThreshold; }
     public int getOverdueCount() { return overdueCount; }
     public void setOverdueCount(int overdueCount) { this.overdueCount = overdueCount; }
+    public Status getStatus() { return status; }
+    public void setStatus(Status status) { this.status = status; }
+    public LifecycleStage getLifecycleStage() { return lifecycleStage; }
+    public void setLifecycleStage(LifecycleStage lifecycleStage) { this.lifecycleStage = lifecycleStage; }
+    public Project getParent() { return parent; }
+    public void setParent(Project parent) { this.parent = parent; }
     public boolean isArchived() { return archived; }
     public void setArchived(boolean archived) { this.archived = archived; }
     public boolean isFavorite() { return favorite; }
@@ -258,4 +318,9 @@ public class Project extends BaseSyncEntity {
                 ", tasksCount=" + tasks.size() +
                 '}';
     }
+
+    public Integer getReferenceYear() { return referenceYear; }
+    public void setReferenceYear(Integer referenceYear) { this.referenceYear = referenceYear; }
+    public Integer getReferenceNumber() { return referenceNumber; }
+    public void setReferenceNumber(Integer referenceNumber) { this.referenceNumber = referenceNumber; }
 }

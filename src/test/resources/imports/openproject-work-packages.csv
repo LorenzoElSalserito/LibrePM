@@ -1,0 +1,7 @@
+ID,Type,Subject,Status,Priority,Assignee,Parent,Start date,Finish date,Work,Description
+1,Phase,Preparazione,In progress,High,,,2026-12-01,2026-12-20,16 h,"Fase iniziale
+su due righe"
+2,Task,Prenotare la sala,Closed,Normal,Marta Bianchi,Phase #1: Preparazione,2026-12-02,2026-12-03,1d 4h,
+3,Milestone,Apertura iscrizioni,Scheduled,Immediate,,,,31/12/2026,,
+4,Risk,Rischio meteo,Valutato,Bassissima,Sconosciuto,#99,domani,,tanto,
+5,Task,,New,Normal,,,,,,

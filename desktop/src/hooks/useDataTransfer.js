@@ -3,6 +3,18 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { librepm } from '@api/librepm.js';
 import { useModal } from './useModal.js';
+import { labelled } from '../utils/format.js';
+
+/** The code a refused full backup (or a backup that cannot be written) names, as the person reads it. */
+const BACKUP_ERRORS = {
+    BACKUP_CHECKSUM: 'A file of the backup differs from its fingerprint: the backup is damaged or was changed. Nothing was restored.',
+    BACKUP_MISSING_FILE: 'The backup is incomplete: a file it lists is missing. Nothing was restored.',
+    BACKUP_EXTRA_FILE: 'The backup contains a file it does not list: it was changed. Nothing was restored.',
+    BACKUP_NEWER: 'The backup was created by a newer LibrePM version. Update LibrePM first.',
+    BACKUP_DATABASE: 'The database in the backup is not a LibrePM database this version can open. Nothing was restored.',
+    BACKUP_NO_SPACE: 'There is not enough free space on the disk to check the backup. Nothing was restored.',
+    BACKUP_ASSET_NAME: 'A file in the attachments folder has a name a backup cannot hold. No backup was saved.',
+};
 
 /**
  * Shared export/import logic for Settings, Integrations and the profile menu.
@@ -28,6 +40,8 @@ export function useDataTransfer() {
     const describeError = useCallback((e) => {
         const code = e?.data?.code || e?.data?.error;
         const message = e?.message || String(e);
+        const backup = [code, e?.data?.message, message].find((value) => /^BACKUP_[A-Z_]+$/.test(value || ''));
+        if (backup) return BACKUP_ERRORS[backup] ? t(BACKUP_ERRORS[backup]) : t('The file is not a LibrePM full backup.');
         if (code === 'FILE_TRANSFER_UNSUPPORTED') return t('Database file backups are not available with the shared database.');
         if (code === 'BUSY') return t('Another export or import is already running.');
         if (/Decryption failed|wrong passphrase/i.test(message)) return t('Wrong passphrase or damaged backup file.');
@@ -44,18 +58,22 @@ export function useDataTransfer() {
         }
         busyRef.current = true;
         setBusy(key);
+        let reloading = false;
         try {
             const result = await action();
             if (result?.canceled) return result;
             onSuccess?.(result);
+            reloading = result?.restarted === true;
             return result;
         } catch (e) {
             console.error(`[DataTransfer] ${key} failed`, e);
-            toast.error(`${errorTitle}: ${describeError(e)}`);
+            toast.error(labelled(errorTitle, describeError(e)));
             return null;
         } finally {
-            busyRef.current = false;
-            setBusy(null);
+            if (!reloading) {
+                busyRef.current = false;
+                setBusy(null);
+            }
         }
     }, [t, describeError]);
 
@@ -64,7 +82,7 @@ export function useDataTransfer() {
     const afterRestore = useCallback((result) => {
         if (result?.restarted) {
             toast.success(t('Database restored. Reloading LibrePM...'));
-            setTimeout(() => window.location.reload(), 1500);
+            window.location.reload();
         } else {
             toast.success(t('Import accepted: restart the LibrePM backend to apply it. A backup of the current database is kept.'));
         }
@@ -107,6 +125,22 @@ export function useDataTransfer() {
         return run('importDb', librepm.transferImportDb, afterRestore, t('Import error'));
     }, [run, t, confirmRestore, afterRestore]);
 
+    const exportBackup = useCallback(() => run('exportBackup', librepm.transferExportBackup, (r) => {
+        toast.success(`${t('Full backup saved: database and attachments, with the fingerprint of every file.')}${savedTo(r)}`);
+    }, t('Export error')), [run, t, savedTo]);
+
+    const restoreBackup = useCallback(async () => {
+        const confirmed = await modal.confirm({
+            title: t('Restore a full backup'),
+            message: t('Restoring replaces ALL current data and attachments with those of the backup. Every file is checked first; the current database and attachments are set aside and LibrePM restarts the backend. Continue?'),
+        });
+        if (!confirmed) return null;
+        return run('restoreBackup', librepm.transferRestoreBackup, (r) => {
+            toast.info(t('Backup checked: every file matches its fingerprint. Files: {{files}}.', { files: r?.summary?.files ?? 0 }));
+            afterRestore(r);
+        }, t('Import error'));
+    }, [run, t, modal, afterRestore]);
+
     const exportEncrypted = useCallback((passphrase) => {
         if (!passphrase || passphrase.length < 4) {
             toast.error(t('Passphrase must be at least 4 characters'));
@@ -129,7 +163,7 @@ export function useDataTransfer() {
     return {
         busy,
         caps,
-        restoring: busy === 'importDb' || busy === 'importEncrypted',
+        restoring: busy === 'importDb' || busy === 'importEncrypted' || busy === 'restoreBackup',
         exportJson,
         importJson,
         exportCsv,
@@ -138,5 +172,7 @@ export function useDataTransfer() {
         importDb,
         exportEncrypted,
         importEncrypted,
+        exportBackup,
+        restoreBackup,
     };
 }

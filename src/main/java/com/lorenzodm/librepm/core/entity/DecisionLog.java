@@ -39,6 +39,13 @@ public class DecisionLog {
     @Column(name = "impact_summary", columnDefinition = "TEXT")
     private String impactSummary;
 
+    /** The meeting, and its agenda item, the decision was taken in; none for a decision of change control alone. */
+    @Column(name = "meeting_id")
+    private String meetingId;
+
+    @Column(name = "agenda_item_id")
+    private String agendaItemId;
+
     public DecisionLog() {
         this.id = UUID.randomUUID().toString();
         this.decidedAt = Instant.now();
@@ -123,4 +130,9 @@ public class DecisionLog {
     public void setImpactSummary(String impactSummary) {
         this.impactSummary = impactSummary;
     }
+
+    public String getMeetingId() { return meetingId; }
+    public void setMeetingId(String meetingId) { this.meetingId = meetingId; }
+    public String getAgendaItemId() { return agendaItemId; }
+    public void setAgendaItemId(String agendaItemId) { this.agendaItemId = agendaItemId; }
 }

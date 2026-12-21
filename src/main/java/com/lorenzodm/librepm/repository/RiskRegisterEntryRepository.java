@@ -10,6 +10,4 @@ import java.util.List;
 public interface RiskRegisterEntryRepository extends JpaRepository<RiskRegisterEntry, String> {
 
     List<RiskRegisterEntry> findByProjectId(String projectId);
-
-    List<RiskRegisterEntry> findByProjectIdAndImpact(String projectId, RiskRegisterEntry.RiskLevel impact);
 }

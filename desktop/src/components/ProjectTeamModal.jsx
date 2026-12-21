@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import PortalModal from "./PortalModal.jsx";
 import { useTranslation } from 'react-i18next';
 import { useModal } from "../hooks/useModal.js";
+import { labelled } from "../utils/format.js";
 
 export default function ProjectTeamModal({ project, onClose }) {
     const { t } = useTranslation();
@@ -26,9 +27,21 @@ export default function ProjectTeamModal({ project, onClose }) {
     const [localName, setLocalName] = useState("");
     const [localUsername, setLocalUsername] = useState("");
 
+    const loadMembers = useCallback(async () => {
+        try {
+            setLoading(true);
+            const list = await librepm.projectMembersList(project.id);
+            setMembers(list || []);
+        } catch (e) {
+            toast.error(labelled(t("Error loading"), e.message));
+        } finally {
+            setLoading(false);
+        }
+    }, [project.id, t]);
+
     useEffect(() => {
         loadMembers();
-    }, [project.id]);
+    }, [loadMembers]);
 
     // Debounce search
     useEffect(() => {
@@ -54,18 +67,6 @@ export default function ProjectTeamModal({ project, onClose }) {
         return () => clearTimeout(timer);
     }, [searchQuery, isRealUser, members]);
 
-    const loadMembers = async () => {
-        try {
-            setLoading(true);
-            const list = await librepm.projectMembersList(project.id);
-            setMembers(list || []);
-        } catch (e) {
-            toast.error(t("Error loading") + ": " + e.message);
-        } finally {
-            setLoading(false);
-        }
-    };
-
     const handleAddMember = async () => {
         try {
             if (isRealUser) {
@@ -85,7 +86,7 @@ export default function ProjectTeamModal({ project, onClose }) {
             setLocalName("");
             setLocalUsername("");
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -100,17 +101,17 @@ export default function ProjectTeamModal({ project, onClose }) {
             toast.success(t("Deleted successfully"));
             loadMembers();
         } catch (e) {
-            toast.error(t("Deletion error") + ": " + e.message);
+            toast.error(labelled(t("Deletion error"), e.message));
         }
     };
 
     return (
-        <PortalModal onClick={onClose}>
+        <PortalModal labelledBy="project-team-title" onClick={onClose}>
             {/* NOTE: PortalModal already provides modal-dialog and modal-content,
                 so here we only pass the inner content */}
             <div className="modal-header">
-                <h5 className="modal-title">{t("Team Management:")} {project.name}</h5>
-                <button type="button" className="btn-close" onClick={onClose}></button>
+                <h5 id="project-team-title" className="modal-title">{t("Team Management:")} {project.name}</h5>
+                <button type="button" className="btn-close" aria-label={t("Close")} onClick={onClose}></button>
             </div>
             <div className="modal-body">
                 <ul className="nav nav-tabs mb-3">
@@ -135,15 +136,15 @@ export default function ProjectTeamModal({ project, onClose }) {
                                         <div className="fw-bold d-flex align-items-center gap-2">
                                             {m.user.displayName || m.user.username}
                                             {m.user.ghost ? (
-                                                <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style={{fontSize: '0.6rem'}}>{t("LOCAL")}</span>
+                                                <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style={{fontSize: '0.75rem'}}>{t("LOCAL")}</span>
                                             ) : (
-                                                <span className="badge bg-primary-subtle text-primary border border-primary-subtle" style={{fontSize: '0.6rem'}}>{t("LIBREPM")}</span>
+                                                <span className="badge bg-primary-subtle text-primary border border-primary-subtle" style={{fontSize: '0.75rem'}}>{t("LIBREPM")}</span>
                                             )}
                                         </div>
                                         <small className="text-muted">{m.role}</small>
                                     </div>
                                     {m.role !== "OWNER" && (
-                                        <button className="btn btn-sm btn-outline-danger" onClick={() => handleRemoveMember(m.user.id)}>
+                                        <button aria-label={t("Remove")} title={t("Remove")} className="btn btn-sm btn-outline-danger" onClick={() => handleRemoveMember(m.user.id)}>
                                             <i className="bi bi-trash"></i>
                                         </button>
                                     )}
@@ -172,7 +173,7 @@ export default function ProjectTeamModal({ project, onClose }) {
                             <>
                                 <div className="position-relative">
                                     <label className="form-label">{t("Search User")}</label>
-                                    <input
+                                    <input aria-label={t("Search User")}
                                         type="text"
                                         className="form-control"
                                         placeholder={t("Name, username or email...")}
@@ -183,14 +184,14 @@ export default function ProjectTeamModal({ project, onClose }) {
                                         }}
                                     />
                                     {isSearching && (
-                                        <div className="position-absolute top-50 end-0 translate-middle-y me-2" style={{marginTop: 12}}>
+                                        <div className="position-absolute top-50 end-0 translate-middle-y me-2" style={{marginTop: "0.75rem"}}>
                                             <div className="spinner-border spinner-border-sm text-secondary"></div>
                                         </div>
                                     )}
 
                                     {/* Search Results Dropdown */}
                                     {searchResults.length > 0 && !selectedRealUser && (
-                                        <div className="list-group position-absolute w-100 mt-1 shadow-sm" style={{ zIndex: 1060, maxHeight: 200, overflowY: 'auto' }}>
+                                        <div className="list-group position-absolute w-100 mt-1 shadow-sm" style={{ zIndex: 1060, maxHeight: "12.5rem", overflowY: 'auto' }}>
                                             {searchResults.map(u => (
                                                 <button
                                                     key={u.id}
@@ -219,18 +220,18 @@ export default function ProjectTeamModal({ project, onClose }) {
                             <>
                                 <div>
                                     <label className="form-label">{t("Display Name")}</label>
-                                    <input type="text" className="form-control" value={localName} onChange={(e) => setLocalName(e.target.value)} placeholder={t("Ex. John Doe (External)")} />
+                                    <input aria-label={t("Display Name")} type="text" className="form-control" value={localName} onChange={(e) => setLocalName(e.target.value)} placeholder={t("Ex. John Doe (External)")} />
                                 </div>
                                 <div>
                                     <label className="form-label">{t("Username (unique)")}</label>
-                                    <input type="text" className="form-control" value={localUsername} onChange={(e) => setLocalUsername(e.target.value)} placeholder={t("john.doe.local")} />
+                                    <input aria-label={t("Username (unique)")} type="text" className="form-control" value={localUsername} onChange={(e) => setLocalUsername(e.target.value)} placeholder={t("john.doe.local")} />
                                 </div>
                             </>
                         )}
 
                         <div>
                             <label className="form-label">{t("Role")}</label>
-                            <select className="form-select" value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
+                            <select aria-label={t("Role")} className="form-select" value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
                                 <option value="EDITOR">{t("Editor")}</option>
                                 <option value="VIEWER">{t("Viewer")}</option>
                             </select>

@@ -6,8 +6,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Response DTO per Task (v0.5.0)
- *
  * @author Lorenzo DM
  * @since 0.2.0
  * @version 0.5.0
@@ -49,7 +47,6 @@ public record TaskResponse(
         List<TagResponse> tags,
         List<AssetResponse> assets,
         List<TaskChecklistItemResponse> checklistItems,
-        Long totalFocusTimeMs,
         Boolean isOverdue,
 
         // v0.6.0
@@ -76,5 +73,10 @@ public record TaskResponse(
         String actualStart,
         String actualEnd,
         Double estimatedEffortHours,
-        Double actualEffortHours
+        Double actualEffortHours,
+        Integer referenceNumber,
+        String schedulingMode,
+        String sprintId,
+        String versionId,
+        Integer progress
 ) {}

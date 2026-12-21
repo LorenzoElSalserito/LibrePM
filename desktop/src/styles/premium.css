@@ -1,66 +1,57 @@
-/* Shared brand system. Local fonts and assets keep installed clients offline-ready. */
-:root {
-    --jl-primary: #1a62a2;
-    --jl-primary-dark: #124a7c;
-    --jl-accent: #1a919a;
-    --jl-sidebar-bg: linear-gradient(165deg, #102d48, #102638 75%);
-    --jl-bg-primary: #f2f6fa;
-    --jl-text-primary: #172e43;
-    --jl-text-secondary: #53667b;
-    --jl-text-muted: #586c80;
-    --jl-border-color: #dce5ed;
-    --bs-primary: #1a62a2;
-    --bs-primary-rgb: 26, 98, 162;
-    --bs-link-color: #1a62a2;
-    --bs-border-radius: 0.65rem;
+/* Shared suite components. Palette, typography and dimensions live in tokens.css. */
+.jl-root { font-family: var(--font-family-sans); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .jl-page { padding: var(--space-6); min-width: 0; scrollbar-gutter: stable; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card { background: var(--card-bg); color: var(--text-color); border: 0; border-radius: var(--radius-md); box-shadow: var(--card-shadow); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card.border-primary { border: 1px solid var(--primary-color); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card-header { background: transparent; padding: var(--space-4) var(--space-6); font-weight: 600; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card-header h2 { font-size: 1rem; margin: 0; font-weight: 600; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card-body { padding: var(--space-6); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-primary { --bs-btn-color: var(--text-on-brand); --bs-btn-bg: var(--brand-primary); --bs-btn-border-color: var(--brand-primary); --bs-btn-hover-color: var(--text-on-brand); --bs-btn-hover-bg: var(--brand-hover); --bs-btn-hover-border-color: var(--brand-hover); --bs-btn-active-bg: var(--brand-hover); --bs-btn-disabled-bg: var(--brand-primary); --bs-btn-disabled-border-color: var(--brand-primary); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-primary { --bs-btn-color: var(--primary-color); --bs-btn-border-color: var(--primary-color); --bs-btn-hover-color: var(--text-on-brand); --bs-btn-hover-bg: var(--brand-primary); --bs-btn-hover-border-color: var(--brand-primary); }
+/* Outline text and its filled states use paired colors in each theme. */
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-secondary { --outline-color: var(--text-muted); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-success { --outline-color: var(--success-color); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-danger { --outline-color: var(--danger-color); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-warning { --outline-color: var(--warning-color); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-info { --outline-color: var(--info-color); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) :is(.btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info) {
+    --bs-btn-color: var(--outline-color); --bs-btn-border-color: var(--outline-color);
+    --bs-btn-hover-color: var(--text-on-semantic); --bs-btn-hover-bg: var(--outline-color); --bs-btn-hover-border-color: var(--outline-color);
+    --bs-btn-active-color: var(--text-on-semantic); --bs-btn-active-bg: var(--outline-color); --bs-btn-active-border-color: var(--outline-color);
+    --bs-btn-disabled-color: var(--outline-color); --bs-btn-disabled-border-color: var(--outline-color);
 }
-[data-theme="dark"], .jl-root.dark-theme {
-    --jl-bg-primary: #0d1926;
-    --jl-bg-secondary: #142434;
-    --jl-bg-card: #192c3e;
-    --jl-text-primary: #edf4fb;
-    --jl-text-secondary: #bacbdb;
-    --jl-text-muted: #a9bfd2;
-    --jl-border-color: #324b61;
-    --jl-input-bg: #132638;
-    --jl-input-border: #466077;
-    --bs-body-color: #edf4fb;
-    --bs-body-bg: #142434;
-}
-.jl-root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
-.jl-root .jl-header { min-height: 76px; gap: 16px; flex-wrap: wrap; box-shadow: 0 1px 10px #102d4806; }
-.jl-header-title h1 { letter-spacing: -.025em; }
-.jl-header-actions { flex-wrap: wrap; min-width: 0; }
-.jl-root .jl-page { padding: 24px; min-width: 0; scrollbar-gutter: stable; }
-.jl-root .jl-sidebar-header { padding-block: 24px; }
-.jl-root .jl-nav-link { min-height: 40px; border-radius: 8px; margin-block: 2px; }
-.jl-root .jl-nav-link.active { background: #1a919a33; color: #fff; box-shadow: inset 3px 0 #56d5dc; }
-.jl-root .jl-nav-link:hover { background: #ffffff12; }
-.jl-root .card { background: var(--jl-bg-card); color: var(--jl-text-primary); border: 1px solid var(--jl-border-color); border-radius: 14px; box-shadow: 0 4px 20px #102d4806; }
-.jl-root .card-header { background: transparent; border-color: var(--jl-border-color); padding: 16px 20px; font-weight: 600; }
-.jl-root .btn-primary { --bs-btn-bg: #1a62a2; --bs-btn-border-color: #1a62a2; --bs-btn-hover-bg: #124a7c; --bs-btn-hover-border-color: #124a7c; --bs-btn-active-bg: #124a7c; --bs-btn-disabled-bg: #1a62a2; --bs-btn-disabled-border-color: #1a62a2; }
-.jl-root .btn-outline-primary { --bs-btn-color: #1a62a2; --bs-btn-border-color: #1a62a2; --bs-btn-hover-bg: #1a62a2; --bs-btn-hover-border-color: #1a62a2; }
-.jl-root .btn { min-height: 34px; font-weight: 500; }
-.jl-root .form-control, .jl-root .form-select { background-color: var(--jl-input-bg); color: var(--jl-text-primary); border-color: var(--jl-input-border); }
-.jl-root .table { --bs-table-color: var(--jl-text-primary); --bs-table-bg: var(--jl-bg-card); --bs-table-border-color: var(--jl-border-color); --bs-table-striped-bg: var(--jl-table-stripe); }
-.jl-root .table thead th { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; padding-block: 14px; color: var(--jl-text-secondary); }
-.jl-root :is(button, a, input, select, textarea):focus-visible { outline: 3px solid var(--jl-accent); outline-offset: 3px; box-shadow: none; }
-.jl-root .text-muted { color: var(--jl-text-muted) !important; }
-[data-theme="dark"] .jl-root .text-dark { color: var(--jl-text-primary) !important; }
-[data-theme="dark"] .jl-root .btn-outline-primary { --bs-btn-color: #8ac8ff; --bs-btn-border-color: #8ac8ff; }
-.jl-root .gantt-outer { background: var(--jl-bg-card); border-color: var(--jl-border-color); border-radius: 14px; }
-.jl-root .gantt-container { --gantt-body-background: var(--jl-bg-card); --gantt-header-background: var(--jl-bg-secondary); --gantt-border-color: var(--jl-border-color); }
-.jl-root .gantt .lower-text, .jl-root .gantt .upper-text { fill: var(--jl-text-primary); }
-.jl-root .gantt .bar { fill: var(--jl-primary); }
-.jl-root .gantt .bar-progress { fill: var(--jl-accent); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn { transition: box-shadow var(--motion-fast) var(--ease-enter); min-height: 2.25rem; border-radius: var(--radius-sm); padding: .55rem 1rem; font-weight: 600; font-size: .875rem; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-sm { min-height: 2rem; padding: .35rem .65rem; font-size: .8125rem; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-lg { min-height: 2.75rem; padding: .75rem 1.25rem; font-size: 1rem; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-control, :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-select, :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .input-group-text { background-color: var(--input-bg); color: var(--text-color); border-color: var(--control-border); border-radius: var(--radius-sm); padding: .6rem .8rem; font-size: .9375rem; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-control-sm, :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-select-sm { padding: .35rem .65rem; font-size: .8125rem; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) :is(.form-control, .form-select)::placeholder { color: var(--text-muted); opacity: 1; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .table { --bs-table-color: var(--text-color); --bs-table-bg: var(--card-bg); --bs-table-border-color: var(--border-color); --bs-table-striped-bg: var(--table-stripe); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .table thead th { font-size: .8125rem; font-weight: 600; padding: .85rem 1rem; color: var(--text-muted); background: var(--surface-muted); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .table td { padding: .85rem 1rem; vertical-align: middle; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: var(--focus-offset); box-shadow: none; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .text-primary { color: var(--primary-color) !important; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) :is(.text-muted, .text-secondary) { color: var(--text-muted) !important; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .text-success { color: var(--success-color) !important; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .text-danger { color: var(--danger-color) !important; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .text-warning { color: var(--warning-color) !important; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .text-info { color: var(--info-color) !important; }
+[data-theme="dark"] :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .text-dark { color: var(--text-color) !important; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .gantt-outer { background: var(--card-bg); border-color: var(--border-color); border-radius: var(--radius-md); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .gantt-container { --gantt-body-background: var(--card-bg); --gantt-header-background: var(--card-bg); --gantt-border-color: var(--border-color); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .gantt .lower-text, :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .gantt .upper-text { fill: var(--text-color); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .gantt .bar { fill: var(--brand-primary); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .gantt .bar-progress { fill: var(--brand-accent); }
+[data-theme="dark"] :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .gantt-popup-wrapper { background: var(--card-bg); color: var(--text-color); }
+[data-theme="dark"] :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .gantt-popup-wrapper strong { color: var(--text-muted); }
+.database-setup { min-height: 100dvh; overflow-y: auto; background: var(--body-bg); color: var(--text-color); }
 @media (max-width: 900px) {
-    .jl-root .jl-page { padding: 14px; }
-    .jl-root .jl-header { padding: 12px 16px; }
-    .jl-header-actions { max-width: 100%; }
+    :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .jl-page { padding: var(--space-4); }
 }
 @media (prefers-reduced-motion: reduce) {
+    :root { --motion-distance: 0px; }
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-[data-theme="dark"] .jl-root .gantt-popup-wrapper { background: var(--jl-bg-card); color: var(--jl-text-primary); }
-[data-theme="dark"] .jl-root .gantt-popup-wrapper strong { color: var(--jl-text-secondary); }
+/* Warning/info fills stay bright in both themes; their small labels need dark text. */
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) :is(.badge.bg-warning, .badge.bg-info) { color: var(--brand-navy) !important; }

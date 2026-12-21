@@ -3,25 +3,14 @@ package com.lorenzodm.librepm.core.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Entity FocusSession - Rappresenta una sessione di focus/lavoro su un task
- *
- * Features:
- * - Tracking start/end timestamp
- * - Durata calcolata
- * - Relazione con Task
- * - Note opzionali per la sessione
- * - Cloud-sync ready
- *
- * Usato per:
- * - Statistiche produttività
- * - Time tracking
- * - Report giornalieri/settimanali
+ * The running timer of a person on a task: at most one per person. Stopping the timer deletes the session and, when the
+ * person confirms, records a time entry; sessions are never kept as history. The end, duration, notes and type columns
+ * remain for rows written by older versions.
  *
  * @author Lorenzo DM
  * @since 1.0.0
@@ -172,52 +161,6 @@ public class FocusSession {
         this.user = user;
     }
 
-    // Helper methods
-
-    /**
-     * Termina la sessione focus (imposta endedAt e calcola durata)
-     */
-    public void endSession() {
-        if (this.endedAt != null) {
-            throw new IllegalStateException("Sessione già terminata");
-        }
-
-        this.endedAt = Instant.now();
-        this.durationMs = Duration.between(startedAt, endedAt).toMillis();
-    }
-
-    /**
-     * Verifica se la sessione è ancora in corso
-     */
-    public boolean isRunning() {
-        return endedAt == null;
-    }
-
-    /**
-     * Calcola la durata corrente (anche se sessione in corso)
-     */
-    public long getCurrentDurationMs() {
-        if (isRunning()) {
-            return Duration.between(startedAt, Instant.now()).toMillis();
-        }
-        return durationMs;
-    }
-
-    /**
-     * Formatta durata in formato leggibile (HH:MM:SS)
-     */
-    public String getFormattedDuration() {
-        long totalSeconds = durationMs / 1000;
-        long hours = totalSeconds / 3600;
-        long minutes = (totalSeconds % 3600) / 60;
-        long seconds = totalSeconds % 60;
-
-        if (hours > 0) {
-            return String.format("%dh %02dm %02ds", hours, minutes, seconds);
-        }
-        return String.format("%02dm %02ds", minutes, seconds);
-    }
-
     // equals & hashCode
     @Override
     public boolean equals(Object o) {
@@ -238,7 +181,6 @@ public class FocusSession {
                 ", startedAt=" + startedAt +
                 ", endedAt=" + endedAt +
                 ", durationMs=" + durationMs +
-                ", running=" + isRunning() +
                 '}';
     }
 

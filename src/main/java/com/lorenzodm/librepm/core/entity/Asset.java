@@ -37,8 +37,8 @@ public class Asset extends BaseSyncEntity {
     private String fileName;
 
     @NotBlank(message = "Path file obbligatorio")
-    @Column(nullable = false, unique = true, length = 1000)
-    private String filePath; // Relative path in data/assets/
+    @Column(nullable = false, unique = true, length = 191)
+    private String filePath; // Relative path in data/assets/; 191 = longest unique utf8mb4 column on MariaDB
 
     @Column(length = 100)
     private String mimeType;

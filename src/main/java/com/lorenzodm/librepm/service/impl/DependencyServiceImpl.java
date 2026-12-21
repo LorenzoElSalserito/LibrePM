@@ -8,6 +8,7 @@ import com.lorenzodm.librepm.core.entity.Task;
 import com.lorenzodm.librepm.repository.DependencyRepository;
 import com.lorenzodm.librepm.repository.TaskRepository;
 import com.lorenzodm.librepm.service.DependencyService;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import com.lorenzodm.librepm.service.PlanningEngine;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,17 +22,22 @@ public class DependencyServiceImpl implements DependencyService {
     private final DependencyRepository dependencyRepository;
     private final TaskRepository taskRepository;
     private final PlanningEngine planningEngine;
+    private final PermissionChecker permissions;
 
     public DependencyServiceImpl(DependencyRepository dependencyRepository,
                                  TaskRepository taskRepository,
-                                 PlanningEngine planningEngine) {
+                                 PlanningEngine planningEngine,
+                                 PermissionChecker permissions) {
         this.dependencyRepository = dependencyRepository;
         this.taskRepository = taskRepository;
         this.planningEngine = planningEngine;
+        this.permissions = permissions;
     }
 
     @Override
     public Dependency create(String userId, String projectId, CreateDependencyRequest req) {
+        // A dependency moves the planned dates of every task after it.
+        permissions.requirePermission(userId, projectId, "DEPENDENCY_WRITE");
         Task predecessor = taskRepository.findByIdAndProjectId(req.predecessorId(), projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Predecessor task non trovato"));
         Task successor = taskRepository.findByIdAndProjectId(req.successorId(), projectId)
@@ -64,12 +70,14 @@ public class DependencyServiceImpl implements DependencyService {
     @Override
     @Transactional(readOnly = true)
     public List<Dependency> listByProject(String userId, String projectId) {
+        permissions.requirePermission(userId, projectId, "PROJECT_READ");
         return dependencyRepository.findByProjectId(projectId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Dependency> listByTask(String userId, String projectId, String taskId) {
+        permissions.requirePermission(userId, projectId, "PROJECT_READ");
         taskRepository.findByIdAndProjectId(taskId, projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task non trovato"));
         return dependencyRepository.findByTaskId(taskId);
@@ -77,6 +85,7 @@ public class DependencyServiceImpl implements DependencyService {
 
     @Override
     public void delete(String userId, String projectId, String dependencyId) {
+        permissions.requirePermission(userId, projectId, "DEPENDENCY_WRITE");
         Dependency dep = dependencyRepository.findById(dependencyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dipendenza non trovata"));
 

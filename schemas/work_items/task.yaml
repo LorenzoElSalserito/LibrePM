@@ -1,0 +1,151 @@
+# LibrePM metamodel — WorkItem type "task", mapped onto the existing Task entity and tasks table.
+# Generated artifacts: ./gradlew generateMetamodel. Alignment with the Flyway schema: MetamodelDatabaseTest.
+module: work_items
+version: 1
+entity: Task
+work_item_type: task
+table: tasks
+migration: existing
+label: {it: Attività, en: Task}
+fields:
+  - name: title
+    column: title
+    type: string
+    required: true
+    max_length: 500
+    label: {it: Titolo, en: Title}
+    ui: {component: TextInput, section: main}
+  - name: description
+    column: description
+    type: text
+    max_length: 5000
+    privacy: project_content
+    label: {it: Descrizione, en: Description}
+    ui: {component: TextArea, section: main}
+  - name: type
+    column: type
+    type: enum
+    values: [TASK, MEETING, CALL, APPOINTMENT, DEADLINE, REMINDER, TASK_BLOCK, SUMMARY_TASK, MILESTONE,
+             DELIVERABLE_TASK, REVIEW_TASK, FINANCE_TASK, BUG, FEATURE]
+    label: {it: Tipo, en: Type}
+    ui: {component: Select, section: main}
+  - name: statusId
+    column: status_id
+    type: relation
+    target: TaskStatus
+    target_table: task_statuses
+    label: {it: Stato, en: Status}
+    ui: {component: Select, section: main}
+  - name: priorityId
+    column: priority_id
+    type: relation
+    target: TaskPriority
+    target_table: task_priorities
+    label: {it: Priorità, en: Priority}
+    ui: {component: Select, section: main}
+  - name: assignedToId
+    column: assigned_to_id
+    type: relation
+    target: User
+    target_table: users
+    privacy: personal_data
+    label: {it: Assegnatario, en: Assignee}
+    ui: {component: Select, section: main}
+  - name: parentTaskId
+    column: parent_task_id
+    type: relation
+    target: Task
+    target_table: tasks
+    label: {it: Attività padre, en: Parent task}
+    ui: {component: Select, section: relations}
+  - name: deadline
+    column: deadline
+    type: date
+    label: {it: Scadenza, en: Deadline}
+    ui: {component: DatePicker, section: planning}
+  - name: plannedStart
+    column: planned_start
+    type: datetime
+    label: {it: Inizio pianificato, en: Planned start}
+    ui: {component: DateTimePicker, section: planning}
+  - name: plannedFinish
+    column: planned_finish
+    type: datetime
+    label: {it: Fine pianificata, en: Planned finish}
+    ui: {component: DateTimePicker, section: planning}
+  - name: actualStart
+    column: actual_start
+    type: date
+    label: {it: Inizio effettivo, en: Actual start}
+    ui: {component: DatePicker, section: planning}
+  - name: actualEnd
+    column: actual_end
+    type: date
+    label: {it: Fine effettiva, en: Actual end}
+    ui: {component: DatePicker, section: planning}
+  - name: estimatedEffort
+    column: estimated_effort
+    type: integer
+    label: {it: Stima (minuti), en: Estimate (minutes)}
+    ui: {component: NumberInput, section: planning}
+  - name: actualEffort
+    column: actual_effort
+    type: integer
+    label: {it: Tempo impiegato (minuti), en: Time spent (minutes)}
+    ui: {component: NumberInput, section: planning}
+  - name: estimatedEffortHours
+    column: estimated_effort_hours
+    type: decimal
+    label: {it: Stima (ore), en: Estimate (hours)}
+    ui: {component: NumberInput, section: finance}
+  - name: actualEffortHours
+    column: actual_effort_hours
+    type: decimal
+    label: {it: Ore effettive, en: Actual hours}
+    ui: {component: NumberInput, section: finance}
+  - name: owner
+    column: owner
+    type: string
+    max_length: 200
+    privacy: personal_data
+    label: {it: Responsabile (testo), en: Owner (text)}
+    ui: {component: TextInput, section: main}
+  - name: notes
+    column: notes
+    type: text
+    max_length: 2000
+    privacy: project_content
+    label: {it: Note, en: Notes}
+    ui: {component: TextArea, section: main}
+  - name: markdownNotes
+    column: markdown_notes
+    type: markdown
+    privacy: project_content
+    label: {it: Note Markdown, en: Markdown notes}
+    ui: {component: MarkdownEditor, section: main}
+  - name: reminderDate
+    column: reminder_date
+    type: datetime
+    label: {it: Promemoria, en: Reminder}
+    ui: {component: DateTimePicker, section: planning}
+  - name: reminderEnabled
+    column: reminder_enabled
+    type: boolean
+    label: {it: Promemoria attivo, en: Reminder enabled}
+    ui: {component: Checkbox, section: planning}
+  - name: fundingContext
+    column: funding_context
+    type: text
+    privacy: project_content
+    label: {it: Contesto di finanziamento, en: Funding context}
+    ui: {component: TextArea, section: finance}
+  - name: planningEnabled
+    column: planning_enabled
+    type: boolean
+    label: {it: Pianificazione avanzata, en: Advanced planning}
+    ui: {component: Checkbox, section: planning}
+  - name: financeEnabled
+    column: finance_enabled
+    type: boolean
+    label: {it: Dati finanziari, en: Finance data}
+    ui: {component: Checkbox, section: finance}

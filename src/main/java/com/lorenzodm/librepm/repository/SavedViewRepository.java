@@ -22,8 +22,6 @@ public interface SavedViewRepository extends JpaRepository<SavedView, String> {
 
     List<SavedView> findByUserId(String userId);
 
-    List<SavedView> findByUserIdAndViewType(String userId, SavedView.ViewType viewType);
-
     List<SavedView> findByProjectIdAndIsSharedTrue(String projectId);
 
     Optional<SavedView> findByUserIdAndProjectIdAndViewTypeAndIsDefaultTrue(

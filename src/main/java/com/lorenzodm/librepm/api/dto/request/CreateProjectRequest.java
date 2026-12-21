@@ -10,5 +10,8 @@ public record CreateProjectRequest(
         @Size(max = 50) String icon,
         Boolean favorite,
         String visibility, // PERSONAL, TEAM, SHARED
-        String teamId
+        String teamId,
+        String parentProjectId,
+        String status,
+        String lifecycleStage
 ) {}

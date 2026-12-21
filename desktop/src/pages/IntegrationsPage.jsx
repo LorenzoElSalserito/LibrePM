@@ -5,6 +5,15 @@ import { toast } from 'react-toastify';
 import { useModal } from '../hooks/useModal.js';
 import { useDataTransfer } from '../hooks/useDataTransfer.js';
 import { TransferStatus, TransferLabel } from '../components/DataTransferStatus.jsx';
+import { localeTag } from "../utils/format.js";
+import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
+import CalendarFeedCard from "../components/CalendarFeedCard.jsx";
+import WebhooksCard from "../components/WebhooksCard.jsx";
+import CodeRepositoriesCard from "../components/code/CodeRepositoriesCard.jsx";
+import UserImportCard from "../components/imports/UserImportCard.jsx";
+import ExternalImportCard from "../components/imports/ExternalImportCard.jsx";
+import WikiImportCard from "../components/imports/WikiImportCard.jsx";
+import WorkspacePackageCard from "../components/imports/WorkspacePackageCard.jsx";
 
 /**
  * IntegrationsPage - Manage Import/Export and external connections like ICS.
@@ -14,8 +23,8 @@ export default function IntegrationsPage({ shell }) {
     const modal = useModal();
     const transfer = useDataTransfer();
     const currentProject = shell?.currentProject || null;
-    const [icsToken, setIcsToken] = useState('');
-    const [loadingToken, setLoadingToken] = useState(true);
+    // Importing adds tasks: someone who only views the project is not offered it (the server refuses it anyway).
+    const can = useProjectPermissions(currentProject?.id, shell?.currentUser?.id);
     const [mappingProfiles, setMappingProfiles] = useState([]);
 
     const loadMappingProfiles = useCallback(async () => {
@@ -32,15 +41,16 @@ export default function IntegrationsPage({ shell }) {
         shell?.setHeaderActions?.(
             <div className="d-flex gap-2 align-items-center">
                 <button
+                    type="button"
                     className="btn btn-sm btn-outline-secondary"
-                    onClick={loadIcsToken}
+                    onClick={loadMappingProfiles}
                     title={t("Refresh")}
+                    aria-label={t("Refresh")}
                 >
-                    <i className="bi bi-arrow-clockwise"></i>
+                    <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 </button>
             </div>
         );
-        loadIcsToken();
         loadMappingProfiles();
 
         return () => {
@@ -48,62 +58,15 @@ export default function IntegrationsPage({ shell }) {
         };
     }, [shell, t, loadMappingProfiles]);
 
-    const loadIcsToken = async () => {
-        try {
-            setLoadingToken(true);
-            // This is a presumed endpoint, let's add it to librepm.js if not present
-            const response = await librepm.getCalendarToken();
-            setIcsToken(response.token);
-        } catch (e) {
-            console.error("Error loading ICS token", e);
-            // Don't show error toast on initial load if it's just not found
-        } finally {
-            setLoadingToken(false);
-        }
-    };
-
-    const handleRegenerateToken = async () => {
-        const confirmed = await modal.confirm({ title: t("Are you sure you want to regenerate the token?") });
-        if (!confirmed) return;
-        try {
-            const response = await librepm.regenerateCalendarToken();
-            setIcsToken(response.token);
-            toast.success(t("Token regenerated successfully"));
-        } catch (e) {
-            toast.error(t("Error regenerating token"));
-        }
-    };
-
-    const icsUrl = `${librepm.getApiUrl()}/public/calendar/${icsToken}/feed.ics`;
-
     return (
         <div className="container-fluid p-4">
             <h4 className="mb-4">{t("Integrations & Data")}</h4>
 
-            {/* ICS Calendar Feed */}
-            <div className="card shadow-sm mb-4">
-                <div className="card-header">
-                    <h5 className="mb-0">{t("External Calendar (iCal)")}</h5>
-                </div>
-                <div className="card-body">
-                    <p className="text-muted">{t("Use this link to sync your tasks with Google Calendar, Outlook or Apple Calendar.")}</p>
-                    {loadingToken ? (
-                        <div className="spinner-border spinner-border-sm"></div>
-                    ) : (
-                        <div className="input-group">
-                            <input type="text" className="form-control" value={icsUrl} readOnly />
-                            <button className="btn btn-outline-secondary" onClick={() => { navigator.clipboard.writeText(icsUrl); toast.success(t("Copied to clipboard")); }}>
-                                <i className="bi bi-clipboard"></i>
-                            </button>
-                        </div>
-                    )}
-                </div>
-                <div className="card-footer">
-                    <button className="btn btn-sm btn-outline-secondary" onClick={handleRegenerateToken}>
-                        {t("Regenerate Token")}
-                    </button>
-                </div>
-            </div>
+            <CalendarFeedCard />
+
+            <WebhooksCard />
+
+            <CodeRepositoriesCard project={currentProject} canWrite={can("PROJECT_WRITE")} />
 
             {/* Import / Export */}
             <div className="card shadow-sm mb-4">
@@ -145,10 +108,12 @@ export default function IntegrationsPage({ shell }) {
                                         disabled={!!transfer.busy || !currentProject} data-testid="integrations-export-csv">
                                     <TransferLabel active={transfer.busy === 'exportCsv'} icon="bi-file-earmark-spreadsheet">{t("Export CSV (Project)")}</TransferLabel>
                                 </button>
-                                <button type="button" className="btn btn-outline-secondary" onClick={() => transfer.importCsv(currentProject.id)}
-                                        disabled={!!transfer.busy || !currentProject} data-testid="integrations-import-csv">
-                                    <TransferLabel active={transfer.busy === 'importCsv'} icon="bi-file-earmark-arrow-up">{t("Import CSV (Project)")}</TransferLabel>
-                                </button>
+                                {can("TASK_WRITE") && (
+                                    <button type="button" className="btn btn-outline-secondary" onClick={() => transfer.importCsv(currentProject.id)}
+                                            disabled={!!transfer.busy || !currentProject} data-testid="integrations-import-csv">
+                                        <TransferLabel active={transfer.busy === 'importCsv'} icon="bi-file-earmark-arrow-up">{t("Import CSV (Project)")}</TransferLabel>
+                                    </button>
+                                )}
                             </div>
                             <p className="small text-muted mt-2 mb-0">
                                 <i className="bi bi-info-circle me-1" aria-hidden="true"></i>
@@ -162,6 +127,14 @@ export default function IntegrationsPage({ shell }) {
                     </p>
                 </div>
             </div>
+
+            <WorkspacePackageCard />
+
+            <ExternalImportCard project={currentProject} canWrite={can("TASK_WRITE")} />
+
+            <WikiImportCard project={currentProject} canWrite={can("KNOWLEDGE_WRITE")} />
+
+            <UserImportCard />
 
             {/* Mapping Profiles */}
             <div className="card shadow-sm">
@@ -187,9 +160,9 @@ export default function IntegrationsPage({ shell }) {
                                     <tr key={p.id}>
                                         <td>{p.name}</td>
                                         <td><span className="badge bg-secondary">{p.entityType}</span></td>
-                                        <td className="small text-muted">{p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '-'}</td>
+                                        <td className="small text-muted">{p.createdAt ? new Date(p.createdAt).toLocaleDateString(localeTag()) : '-'}</td>
                                         <td>
-                                            <button className="btn btn-sm btn-outline-danger" onClick={async () => {
+                                            <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-outline-danger" onClick={async () => {
                                                 const confirmed = await modal.confirm({ title: t("Delete this mapping profile?") });
                                                 if (!confirmed) return;
                                                 try {

@@ -3,7 +3,6 @@
  * 
  * @author Lorenzo DM
  * @since 0.2.0
- * @updated 0.3.1 - Fix layout full screen, supporto tema
  */
 
 /* ========================================
@@ -20,12 +19,17 @@
    Base HTML/Body - Full Screen Layout
    ======================================== */
 
+/* The interface keeps its designed size up to a 1440 px wide window (16 px root, the size of the suite shell
+   contract) and grows with wider windows, up to 20 px on very large screens: everything sized in rem grows
+   with it, so text, controls, spacing and panels keep their proportions. Narrower windows change the layout
+   instead of shrinking the text. The zoom in Settings multiplies this size; in the desktop app --ui-zoom turns
+   the CSS width back into the window width, so a zoomed window still grows from the same starting point. */
 html {
   margin: 0;
   padding: 0;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  font-size: clamp(16px, calc(16px + (100vw * var(--ui-zoom, 1) - 1440px) * 0.0018), 20px);
 }
 
 body {
@@ -33,9 +37,8 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  font-size: 14px;
+  font-family: var(--font-family-sans);
+  font-size: 0.875rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -44,59 +47,31 @@ body {
 #root {
   width: 100%;
   height: 100%;
-  overflow: hidden;
-}
-
-/* ========================================
-   Theme Variables
-   ======================================== */
-
-/* Light Theme (default) */
-:root {
-  color-scheme: light;
-  --jl-body-bg: #f5f7fa;
-  --jl-body-color: #212529;
-}
-
-/* Dark Theme */
-[data-theme="dark"],
-html[data-theme="dark"] body {
-  color-scheme: dark;
-  --jl-body-bg: #1a1a2e;
-  --jl-body-color: #f8f9fa;
 }
 
 /* Apply theme colors */
 body {
-  background-color: var(--jl-body-bg, #f5f7fa);
-  color: var(--jl-body-color, #212529);
+  background-color: var(--body-bg);
+  color: var(--text-color);
 }
 
-[data-theme="dark"] body {
-  background-color: #1a1a2e;
-  color: #f8f9fa;
-}
+
 
 /* ========================================
    Links
    ======================================== */
 
 a {
-  color: #0d6efd;
+  color: var(--primary-color);
   text-decoration: none;
 }
 
+/* Links inside running text are underlined: colour alone (1.4.1) does not tell them from the text. */
+.jl-page :is(p, li, td, dd) a:not(.btn) { text-decoration: underline; text-underline-offset: .15em; }
+
 a:hover {
-  color: #0a58ca;
+  color: var(--link-hover);
   text-decoration: underline;
-}
-
-[data-theme="dark"] a {
-  color: #4fc3f7;
-}
-
-[data-theme="dark"] a:hover {
-  color: #81d4fa;
 }
 
 /* ========================================
@@ -104,7 +79,7 @@ a:hover {
    ======================================== */
 
 :focus-visible {
-  outline: 2px solid #4fc3f7;
+  outline: var(--focus-width) solid var(--brand-accent);
   outline-offset: 2px;
 }
 
@@ -112,42 +87,26 @@ a:hover {
    Selection
    ======================================== */
 
-::selection {
-  background-color: rgba(79, 195, 247, 0.3);
-}
-
 /* ========================================
    Scrollbar - Global
    ======================================== */
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: var(--scrollbar-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
-  border-radius: 4px;
+  background: var(--scrollbar-thumb);
+  border-radius: 0.25rem;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a1a1a1;
-}
-
-[data-theme="dark"] ::-webkit-scrollbar-track {
-  background: #2d2d44;
-}
-
-[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: #4a4a6a;
-}
-
-[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
-  background: #5a5a7a;
+  background: var(--scrollbar-hover);
 }
 
 /* ========================================
@@ -212,12 +171,35 @@ img {
   font-size: 0.9rem;
 }
 
-/* ========================================
-   Modal backdrop
-   ======================================== */
+/* Colored toasts take the semantic tokens, so their text keeps at least 4.5:1 in both themes. */
+.Toastify {
+  --toastify-color-info: var(--info-color);
+  --toastify-color-success: var(--success-color);
+  --toastify-color-warning: var(--warning-color);
+  --toastify-color-error: var(--danger-color);
+  --toastify-text-color-info: var(--text-on-semantic);
+  --toastify-text-color-success: var(--text-on-semantic);
+  --toastify-text-color-warning: var(--text-on-semantic);
+  --toastify-text-color-error: var(--text-on-semantic);
+  --toastify-color-progress-info: var(--text-on-semantic);
+  --toastify-color-progress-success: var(--text-on-semantic);
+  --toastify-color-progress-warning: var(--text-on-semantic);
+  --toastify-color-progress-error: var(--text-on-semantic);
+}
 
-.modal-backdrop {
-  background-color: rgba(0, 0, 0, 0.5);
+.Toastify__close-button--colored {
+  color: var(--text-on-semantic);
+  opacity: 0.85;
+  font-size: 0.875rem;
+  line-height: 1;
+  border-radius: var(--radius-sm);
+}
+
+/* The library takes the outline away: the keyboard still sees where it is. */
+.Toastify__close-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  opacity: 1;
 }
 
 /* ========================================
@@ -230,6 +212,24 @@ img {
 
 .wmde-markdown {
   font-family: inherit !important;
+}
+
+/* Links inside prose carry an underline, so they never depend on colour alone. */
+.wmde-markdown a {
+  color: var(--primary-color);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.wmde-markdown a:hover {
+  color: var(--link-hover);
+}
+
+/* Initials avatar: navy with white text reads above 7:1 in both themes. */
+.avatar-circle {
+  background: var(--brand-navy);
+  color: var(--text-on-brand);
+  flex-shrink: 0;
 }
 
 /* ========================================
@@ -259,12 +259,6 @@ img {
 /* ========================================
    Utilities
    ======================================== */
-
-.text-truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .cursor-pointer {
   cursor: pointer;
@@ -311,12 +305,3 @@ img {
   box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
 }
 
-/* Fade-in animation */
-.fade-in {
-  animation: fadeIn 0.3s ease-in;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}

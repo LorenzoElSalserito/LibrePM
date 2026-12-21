@@ -25,6 +25,11 @@ public class TimeEntry extends BaseSyncEntity {
         MANUAL
     }
 
+    /** The kind of work recorded: a fixed list, so totals by kind mean the same in every project. */
+    public enum Activity {
+        WORK, MEETING, REVIEW, TRAVEL, TRAINING, SUPPORT, OTHER
+    }
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "task_id", nullable = false)
     private Task task;
@@ -42,6 +47,10 @@ public class TimeEntry extends BaseSyncEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private EntryType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Activity activity = Activity.WORK;
 
     @Column(length = 500)
     private String description;
@@ -61,6 +70,8 @@ public class TimeEntry extends BaseSyncEntity {
     public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
     public EntryType getType() { return type; }
     public void setType(EntryType type) { this.type = type; }
+    public Activity getActivity() { return activity; }
+    public void setActivity(Activity activity) { this.activity = activity; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 }

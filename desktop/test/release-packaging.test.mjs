@@ -51,7 +51,7 @@ test("version:show non modifica file", () => {
   watched.forEach((file, index) => assert.deepEqual(fs.readFileSync(file), before[index]));
 });
 
-test("MariaDB è configurabile solo lato amministratore e UI resta disabilitata", () => {
+test("MariaDB mantiene configurazione amministrativa e offre selezione desktop modificabile", () => {
   const yaml = fs.readFileSync(path.join(repoRoot, "src/main/resources/application.yml"), "utf8");
   const gradle = fs.readFileSync(meta.paths.buildGradle, "utf8");
   const settings = fs.readFileSync(path.join(desktopDir, "src/pages/SettingsPage.jsx"), "utf8");
@@ -62,8 +62,11 @@ test("MariaDB è configurabile solo lato amministratore e UI resta disabilitata"
   assert.match(yaml, /jdbc:mariadb:\/\/\$\{LIBREPM_DB_HOST(?::localhost)?\}/);
   assert.match(yaml, /username: \$\{LIBREPM_DB_USERNAME\}/);
   assert.match(yaml, /password: \$\{LIBREPM_DB_PASSWORD\}/);
-  assert.match(settings, /MariaDB \(External, administrator configuration\)/);
-  assert.match(settings, /btn btn-secondary btn-sm" disabled aria-disabled="true"/);
+  assert.match(settings, /<DatabaseSettings activeEngine=\{transfer.caps.engine\}/);
+  const editor = fs.readFileSync(path.join(desktopDir, "src/components/DatabaseSettings.jsx"), "utf8");
+  assert.match(editor, /option value="mariadb"/);
+  assert.match(editor, /data-testid="database-test"/);
+  assert.match(editor, /data-testid="database-apply"/);
 });
 
 test("verifica packaging blocca la toolchain RPM non idonea", () => {

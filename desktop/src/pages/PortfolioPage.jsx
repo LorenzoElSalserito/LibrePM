@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
+import StatusChip from "../components/StatusChip.jsx";
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
+import { labelled } from "../utils/format.js";
 
 /**
  * PortfolioPage — Manages programmes, project memberships, and milestones.
@@ -15,7 +17,7 @@ export default function PortfolioPage({ shell }) {
     const [projects, setProjects] = useState([]);
     const [allProjects, setAllProjects] = useState([]);
 
-    useEffect(() => { shell?.setTitle?.(t("Portfolio")); }, []);
+    useEffect(() => { shell?.setTitle?.(t("Portfolio")); }, [shell, t]);
 
     const loadProgrammes = useCallback(async () => {
         try { setProgrammes(await librepm.programmesList() || []); } catch (e) { console.error(e); }
@@ -44,7 +46,7 @@ export default function PortfolioPage({ shell }) {
             const p = await librepm.programmeCreate({ name: t("New programme"), ownerId: shell?.currentUser?.id });
             setProgrammes(prev => [...prev, p]);
             setSelectedProg(p);
-        } catch (e) { toast.error(t("Error") + ': ' + e.message); }
+        } catch (e) { toast.error(labelled(t("Error"), e.message)); }
     };
 
     const handleUpdateProgramme = async (progId, data) => {
@@ -52,7 +54,7 @@ export default function PortfolioPage({ shell }) {
             const updated = await librepm.programmeUpdate(progId, data);
             setProgrammes(prev => prev.map(p => p.id === progId ? updated : p));
             if (selectedProg?.id === progId) setSelectedProg(updated);
-        } catch (e) { toast.error(t("Error") + ': ' + e.message); }
+        } catch (e) { toast.error(labelled(t("Error"), e.message)); }
     };
 
     const handleAddProject = async (projectId) => {
@@ -61,7 +63,7 @@ export default function PortfolioPage({ shell }) {
             await librepm.programmeProjectAdd(selectedProg.id, { projectId });
             loadOverview();
             toast.success(t("Project added"));
-        } catch (e) { toast.error(t("Error") + ': ' + e.message); }
+        } catch (e) { toast.error(labelled(t("Error"), e.message)); }
     };
 
     const handleAddMilestone = async () => {
@@ -69,7 +71,7 @@ export default function PortfolioPage({ shell }) {
         try {
             const ms = await librepm.programmeMilestoneCreate(selectedProg.id, { name: t("New milestone") });
             setMilestones(prev => [...prev, ms]);
-        } catch (e) { toast.error(t("Error") + ': ' + e.message); }
+        } catch (e) { toast.error(labelled(t("Error"), e.message)); }
     };
 
     const progStatusColor = (status) => {
@@ -106,7 +108,7 @@ export default function PortfolioPage({ shell }) {
                                 onClick={() => setSelectedProg(p)}>
                                 <div className="d-flex justify-content-between align-items-center">
                                     <span className="fw-semibold">{p.name}</span>
-                                    <span className={`badge bg-${progStatusColor(p.status)}`}>{t(`portfolio.progStatus.${p.status}`)}</span>
+                                    <StatusChip tone={progStatusColor(p.status)}>{t(`portfolio.progStatus.${p.status}`)}</StatusChip>
                                 </div>
                             </button>
                         ))}
@@ -121,10 +123,10 @@ export default function PortfolioPage({ shell }) {
                             {/* Header */}
                             <div className="d-flex justify-content-between align-items-center mb-4">
                                 <div className="d-flex align-items-center gap-3">
-                                    <input className="form-control form-control-lg fw-bold border-0 p-0" value={selectedProg.name}
+                                    <input aria-label={t("Name")} className="form-control form-control-lg fw-bold border-0 p-0" value={selectedProg.name}
                                         onChange={e => setSelectedProg({ ...selectedProg, name: e.target.value })}
                                         onBlur={() => handleUpdateProgramme(selectedProg.id, { name: selectedProg.name })} />
-                                    <select className={`form-select form-select-sm text-${progStatusColor(selectedProg.status)}`} style={{ width: 'auto' }}
+                                    <select aria-label={t("Status")} className={`form-select form-select-sm text-${progStatusColor(selectedProg.status)}`} style={{ width: 'auto' }}
                                         value={selectedProg.status}
                                         onChange={e => handleUpdateProgramme(selectedProg.id, { status: e.target.value })}>
                                         {PROG_STATUSES.map(s => <option key={s} value={s}>{t(`portfolio.progStatus.${s}`)}</option>)}
@@ -172,7 +174,7 @@ export default function PortfolioPage({ shell }) {
                                 <div className="card-header d-flex justify-content-between align-items-center">
                                     <h6 className="mb-0"><i className="bi bi-folder2-open me-2"></i>{t("Projects")}</h6>
                                     {availableProjects.length > 0 && (
-                                        <select className="form-select form-select-sm" style={{ width: 'auto' }}
+                                        <select aria-label={t("Add project...")} className="form-select form-select-sm" style={{ width: 'auto' }}
                                             value="" onChange={e => { if (e.target.value) handleAddProject(e.target.value); }}>
                                             <option value="">{t("Add project...")}</option>
                                             {availableProjects.map(ap => <option key={ap.id} value={ap.id}>{ap.name}</option>)}
@@ -224,12 +226,12 @@ export default function PortfolioPage({ shell }) {
                                                     {milestones.map(ms => (
                                                         <tr key={ms.id}>
                                                             <td>
-                                                                <input className="form-control form-control-sm border-0" value={ms.name || ''}
+                                                                <input aria-label={t("Milestone")} className="form-control form-control-sm border-0" value={ms.name || ''}
                                                                     onChange={e => setMilestones(prev => prev.map(x => x.id === ms.id ? { ...x, name: e.target.value } : x))}
                                                                     onBlur={() => librepm.programmeMilestoneUpdate(selectedProg.id, ms.id, { name: ms.name })} />
                                                             </td>
                                                             <td>
-                                                                <input type="date" className="form-control form-control-sm border-0" value={ms.targetDate || ''}
+                                                                <input aria-label={t("Deadline")} type="date" className="form-control form-control-sm border-0" value={ms.targetDate || ''}
                                                                     onChange={e => {
                                                                         const v = e.target.value;
                                                                         librepm.programmeMilestoneUpdate(selectedProg.id, ms.id, { targetDate: v || null });
@@ -237,7 +239,7 @@ export default function PortfolioPage({ shell }) {
                                                                     }} />
                                                             </td>
                                                             <td>
-                                                                <select className={`form-select form-select-sm border-0 text-${msStatusColor(ms.status)}`}
+                                                                <select aria-label={t("Status")} className={`form-select form-select-sm border-0 text-${msStatusColor(ms.status)}`}
                                                                     value={ms.status}
                                                                     onChange={e => {
                                                                         const v = e.target.value;
@@ -248,7 +250,7 @@ export default function PortfolioPage({ shell }) {
                                                                 </select>
                                                             </td>
                                                             <td>
-                                                                <button className="btn btn-sm btn-outline-danger" onClick={async () => {
+                                                                <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-outline-danger" onClick={async () => {
                                                                     await librepm.programmeMilestoneDelete(selectedProg.id, ms.id);
                                                                     setMilestones(prev => prev.filter(x => x.id !== ms.id));
                                                                 }}><i className="bi bi-trash"></i></button>

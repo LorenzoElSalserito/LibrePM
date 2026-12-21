@@ -6,14 +6,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class AuthProperties {
 
     /**
-     * Se false: backend parte senza IdP (dev/desktop).
-     * Se true: abilita OAuth2 login e protegge /api/**.
+     * False in the desktop app (the backend listens on loopback and trusts the profile the app names). True protects
+     * /api/** with a signed-in session; no sign-in method ships in this version, so every protected route is refused.
      */
     private boolean enabled = false;
-
-    private String postLoginRedirect = "http://localhost:5173/";
-
-    private String registrationId = "librepm";
 
     public boolean isEnabled() {
         return enabled;
@@ -21,21 +17,5 @@ public class AuthProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
-    }
-
-    public String getPostLoginRedirect() {
-        return postLoginRedirect;
-    }
-
-    public void setPostLoginRedirect(String postLoginRedirect) {
-        this.postLoginRedirect = postLoginRedirect;
-    }
-
-    public String getRegistrationId() {
-        return registrationId;
-    }
-
-    public void setRegistrationId(String registrationId) {
-        this.registrationId = registrationId;
     }
 }

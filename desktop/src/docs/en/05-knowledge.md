@@ -1,20 +1,20 @@
-# Chapter 5: Ideas, Numbers, and Security 🧠
+# Chapter 5: Notes, indicators and data management
 
-We've talked about boxes (Projects), things to do (Tasks), and timing (Gantt).
-But where do you put your **ideas**, notes, and important documents?
+**Notes** hold documents and information linked to projects or tasks. This chapter also covers indicators, Markdown and export tools.
 
-Welcome to the **Knowledge** section!
 
 ---
 
-## 📝 Notes: Your Digital Notebook
+## Notes
 
 **Notes** are pages where you can write anything you want, in Markdown.
 Example: "Ideas for the new logo", "Meeting minutes", "Why we picked this supplier".
 
 Go to the **"Notes"** page in the sidebar: the page title is **"Notes & Feed"**.
 
-> **📌 A project is required:** the Notes page always works in the context of the **current project**. If you don't have a project yet, you'll see the message *"Select or create a project to manage notes."*
+> **A project is required:** the Notes page always works in the context of the **current project**. If you don't have a project yet, you'll see the message *"Select or create a project to manage notes."*
+Search on the Notes page includes shared project notes according to access permissions. Personal search returns only your own non-deleted notes by title or content; `%`, `_` and `!` are literal characters and do not broaden results.
+
 
 ### How to create a Note
 1. Click **"New Note"** in the top right.
@@ -25,31 +25,31 @@ Go to the **"Notes"** page in the sidebar: the page title is **"Notes & Feed"**.
     *   If you choose "Specific Task", a dropdown with the project's tasks appears.
 3. Click **"Create Note"**.
 
-> **💡 Tip:** If you have already filtered the sidebar by a task, the dialog pre-selects that task.
+> **Tip:** If you have already filtered the sidebar by a task, the dialog pre-selects that task.
 
 You can also create notes elsewhere in the app: from the notes tab of the **Task Editor** (Chapter 3) and from the **"Project Notes"** box on the Dashboard (see below).
 
-### 🔗 Linking Notes
+### Linking Notes
 Notes don't live in a vacuum: they are always linked to a **project** or a **task**.
 Example: The note "Logo Ideas" belongs to the "Website" project.
 
-### 👥 Notes shared with the team
+### Notes shared with the team
 Notes are shared with all **project members** (Chapter 6):
 *   Every member (OWNER, EDITOR or VIEWER) can **read** the notes of the project and its tasks.
 *   Only the **author** of a note can edit or delete it.
-*   When someone creates a note, the other project members receive a **notification** in the bell 🔔.
+*   When someone creates a note, the other project members receive a **notification** in the bell.
 
-> **📌 Notes ≠ Messages:** notes are documents attached to a project or a task. For a free-form conversation with the team use the **Messages** page (Chapter 19).
+> **Notes ≠ Messages:** notes are documents attached to a project or a task. For a free-form conversation with the team use the **Messages** page (Chapter 19).
 
-### 📂 Note Scopes (Feed)
+### Note Scopes (Feed)
 The Notes page has a left sidebar with three **scope buttons**:
 *   **All**: All notes in the projects you are a member of.
 *   **Inbox**: Notes written by **other** members in your projects.
 *   **Sent**: Notes written by **you**.
 
-> **📌 Note:** the feed includes notes from **all** projects you belong to, not just the current one. Changing the scope resets the context filter.
+> **Note:** the feed includes notes from **all** projects you belong to, not just the current one. Changing the scope resets the context filter.
 
-### 🔍 Filters
+### Filters
 Below the scope buttons you can narrow the list further:
 *   **All contexts**: The feed of the selected scope.
 *   **Project**: Only notes attached directly to the current project.
@@ -59,36 +59,67 @@ Below the scope buttons you can narrow the list further:
 
 In the top right there is also a **"Search notes..."** field that filters notes by title and content.
 
-### 🗂️ The Note List
+### The Note List
 Each note in the list shows its title, a content preview and the last modified date. In addition:
 *   A **green left border** marks your notes, a **grey** one marks other people's notes (for these, the author's name is shown too).
 *   A shield icon marks an **Evidence** note, a padlock a **Frozen** note.
 
-### ✍️ The Editor
+### The Editor
 When you select a note, the main area shows a Markdown editor. You have **three modes** (buttons in the top right):
-*   **✏️ Editor**: Write and edit the Markdown source.
-*   **📐 Editor + Preview**: Editor and live preview side by side.
-*   **👁️ Preview**: Only the rendered result.
+*   **Editor**: Write and edit the Markdown source.
+*   **Editor + Preview**: Editor and live preview side by side.
+*   **Preview**: Only the rendered result.
 
 Next to the title you can change the note's **type**. The **"Save"** button turns **green** when there are unsaved changes and shows **"Saved"** when everything is up to date.
 
-> **🔒 Read Only**: If a note was written by someone else, you can read it but not edit it. A **"Read Only"** badge appears next to the title and the editor only shows the preview.
+> **Read Only**: If a note was written by someone else, you can read it but not edit it. A **"Read Only"** badge appears next to the title and the editor only shows the preview.
 
-### 🛡️ Evidence, Freezing and Revisions
+### Evidence, Freezing and Revisions
 On your own notes you get a few governance tools:
 *   **Mark as Evidence** (shield icon): Flags the note as documentary evidence (e.g., minutes you must keep). Click again to **"Remove Evidence"**.
 *   **Freeze Note** (padlock icon): Locks the note. A **Frozen** note cannot be edited until you unlock it with **"Unfreeze Note"**.
 *   **Revisions** (clock icon, available to everyone): Opens the history panel. Every time you save a change to the content, LibrePM records a numbered revision. Click a revision to load it back into the editor, then click **"Save"** to restore it.
 
-### 🗑️ Deleting Notes
+### Deleting Notes
 You can delete notes you authored by clicking the **trash icon** on the note in the list. You will be asked to confirm.
+
+### Who reads a note
+The button next to the note type says who can read it; the author changes it at any time:
+*   **Everyone in the project**: whoever reads the project, as before.
+*   **Project team**: only the members who can write notes.
+*   **Chosen roles**: only the roles you tick (owner, administrator, editor, viewer and the catalog roles).
+
+The author always reads their own notes. Whoever cannot read a note does not see it in lists, search, the feed or notifications.
 
 ---
 
-## ✍️ Writing with Style (Markdown)
+## Wiki, documents and file vault
 
-LibrePM uses a special way of writing called **Markdown**.
-Don't worry, it's super easy!
+At the top of the Notes page, with a project open, four buttons switch view: **Notes**, **Wiki**, **Documents** and **Files**. The views follow the role in the project: whoever has no access to the wiki and documents sees a message that says so.
+
+### Project wiki
+Pages form a tree: **New page** creates a page at the top, **New subpage** a page under the open one. The text is Markdown, with a preview.
+*   `[[Title]]` links another page of the project; if the page does not exist, the preview says so.
+*   `{{tasks}}` inserts the table of the project's tasks. Filters: `status`, `type`, `priority`, `tag`, `assignee` (a name or `me`), `due=overdue`, `limit`. Example: `{{tasks status="In progress" assignee=me}}`. The table updates by itself and runs no code.
+*   Every save is a new **version**. In **History** you compare two versions line by line and **bring back** an earlier version, which becomes the newest: nothing is lost.
+*   If someone saves the page while you write, your save is refused and your text stays on screen: copy what you need and reload the page.
+
+### Document register
+The register lists the project's work documents: type (plan, report, contract, deliverable, policy, minutes, other), state (draft, in review, approved, superseded), version, owner, due day and attached file.
+A document can satisfy a **grant requirement** (Chapter 15): when it becomes **Approved**, the requirement is ticked. Linking a requirement is up to whoever can change grants.
+
+### File vault
+The **Files** view lists every file of the project and its tasks, with size, uploader and date.
+*   **Check all files** reads each file again and compares it with the fingerprint taken at upload: *Intact*, *Changed since upload* or *Not on this computer*.
+*   **New version** replaces the content everyone downloads; earlier versions stay in the history, on the computer that received them.
+*   Files stay on this computer and in the project's database.
+
+---
+
+## Writing with Style (Markdown)
+
+LibrePM supports **Markdown** formatting.
+
 Instead of clicking buttons for bold or lists, you use symbols on your keyboard.
 
 Here are the main tricks:
@@ -109,32 +140,32 @@ Here are the main tricks:
 *   **Links**: Put the text in square brackets `[]` and the address in parentheses `()`.
     *   `[Google](https://google.com)`
 
-Try writing in a note and switch to **Preview** to see how it looks!
+Use **Preview** to check how the note is rendered.
 
 ---
 
-## 📊 The Dashboard: Your Cockpit
+## Dashboard indicators
 
-The **Dashboard** is the summary of all your work. The first time you open LibrePM it starts here; afterwards it reopens the last page you were using.
+The **Dashboard** is the summary of all your work. The first time you open LibrePM it starts here; afterwards it reopens the last page you were using. Its figures are computed by LibrePM from the same rules everywhere, so the dashboard, the Analytics reports and the notifications always agree.
 
-From top to bottom you'll find:
-1.  **Four counters**: **Active Projects**, **Completed Tasks**, **Total Tasks** and **Overdue**.
-2.  **Focus heatmap** and **estimates chart** (estimated vs actual): the same widgets as the Analytics page (Chapter 11).
-3.  **Effort Variance**: Estimated vs actual hours for the tasks of the selected project.
-4.  **Pending Approvals**: Approval requests addressed to you, showing who asked (**"Requested by"**), with **Approve** / **Reject** buttons.
-5.  **Project Notes**: Pick a project from the menu to see its notes, create one on the fly (**+** button) or open them in the Notes page (**"See all"**).
-6.  **Project Files**: The attachments of the project selected in the Project Notes menu. With **Upload file** (or by dropping files on the box) you share them with every member; the download icon also opens files that colleagues uploaded from other PCs; only the uploader can delete a file (Chapter 21). Maximum 50 MB per file.
-7.  **Project Health**: The list of active projects, sorted by health, with an **On time**, **Warning** or **Overdue** badge and the number of overdue tasks.
-8.  **Overdue Tasks (Top 10)**: The ten oldest overdue tasks. **"See all"** takes you to the Planner.
-9.  **Completed / Archived Projects**: Archived projects, with a **Reopen** button.
+*   **Project in focus**: the menu at the top chooses the project of the indicator tiles and of the budget, funding, obligations, effort variance and notes panels.
+*   **Indicator tiles**: completion, overdue tasks, late milestones and their slippage in days, high risks, budget used, funding coverage, recorded hours, obligations due and overdue, reports overdue. Each tile shows its value and a status (**On track**, **Needs attention**, **Critical**) in words and with an icon, never by colour alone. Money figures and grant figures appear only if your role can read the budget or the grants, and only when those modules are on; a tile without data says why.
+*   **Project health**: every active project you can read, by name, with its worst status among overdue tasks, late milestones and high risks. There is no ranking. Choose a name to make it the project in focus.
+*   **Overdue tasks** and **Late milestones**: the ten oldest of each, with the total.
+*   **Budget: actual against planned**, **Funding coverage**, **Grant obligations**: the figures of the project in focus, with the reason when they cannot be shown.
+*   **Pending approvals**, **Project notes**, **Focus time**, **Estimates** and **Effort variance**, as before.
+*   **Project files** and **Completed / archived projects** stay below the panels.
 
-The **Refresh** button (🔄) at the top reloads all data. If you don't have any project yet, a **"No Projects Yet"** popup invites you to create one with **"Go to Projects"**.
+### Customize the dashboard
+**Customize dashboard** at the top opens the editing panel: **Add a widget** offers indicator tiles and panels, **Restore default layout** goes back to the original choice and **Done** closes the panel. Each widget then shows **Move earlier**, **Move later** and **Remove**. Everything works from the keyboard, each change is announced and saved at once in your profile, for you only. With a shared database the layout is the same on every computer that uses it.
 
-> **💡 Pro Tip:** For a more advanced dashboard with OKRs, baselines, risks, deliverables and the project charter, go to the **Charter** page (Chapter 8).
+The **Refresh** button at the top reloads all data. If you don't have any project yet, a **"No projects yet"** popup invites you to create one with **"Go to projects"**.
+
+> **Related page:** For a more advanced dashboard with OKRs, baselines, risks, deliverables and the project charter, go to the **Charter** page (Chapter 8).
 
 ---
 
-## 💾 Saving and Exporting (Backup)
+## Saving and Exporting (Backup)
 
 LibrePM saves everything automatically to its database: you never need to press "save" for your projects.
 If you want a safety copy, the tools live in two places:
@@ -144,12 +175,12 @@ If you want a safety copy, the tools live in two places:
 
 There is also an **"Export data (JSON)"** item in the profile menu (top right).
 
-> **💡 Tip:** for a complete safety copy use the database (.db) export or the encrypted backup; the JSON export is handy to move projects between profiles or computers. On a **shared database** (MariaDB) full backups are the server administrator's job (Chapter 21), but JSON export/import is still available.
+> **Tip:** for a complete safety copy use the **full backup** (database and attachments, every file checked on restore); the database (.db) export and the encrypted backup save the database only; the JSON export is handy to move projects between profiles or computers. On a **shared database** (MariaDB) full backups are the server administrator's job (Chapter 21), but JSON export/import is still available.
 
 For the **calendar feed (iCal)** see Chapter 13.
 
 ---
 
-### 🎉 Congratulations!
-You now know the essential secrets of LibrePM!
-But there's much more to explore — continue with the next chapters to discover Team & Collaboration, Calendar, Executive Dashboard, Resources, Templates, Analytics, Integrations, Settings and the advanced modules.
+## Next chapter
+
+See Chapter 6: **Team and collaboration**.

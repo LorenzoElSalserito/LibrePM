@@ -1,0 +1,65 @@
+/* User manual: a reading surface (index on the left, prose at a 72-character measure, chapter pager). */
+.lp-manual { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); gap: var(--space-6); align-items: start;
+  max-width: 75rem; margin-inline: auto; }
+.lp-manual-index { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.lp-manual-index-title { margin: 0 0 var(--space-2); font-size: var(--font-size-sm); font-weight: 600; letter-spacing: .04em; color: var(--text-muted); }
+.lp-manual-label { font-size: var(--font-size-xs); font-weight: 600; color: var(--text-muted); }
+.lp-manual-index .form-select-sm { margin-bottom: var(--space-3); }
+
+/* The chapter list is a native listbox: arrows, Home/End and type-ahead come for free. */
+.lp-manual-chapters { width: 100%; padding: var(--space-1); overflow: hidden; border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md); background: var(--card-bg); color: var(--text-color); font: inherit; font-size: var(--font-size-sm); }
+.lp-manual-chapters option { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); line-height: 1.35; white-space: normal; cursor: pointer; }
+.lp-manual-chapters option:hover { background: var(--surface-muted); }
+.lp-manual-chapters option:checked { background: linear-gradient(var(--primary-subtle), var(--primary-subtle)); color: var(--primary-color); font-weight: 600; }
+
+.lp-manual-article { min-width: 0; max-width: 46rem; padding: var(--space-8) var(--space-8) var(--space-6); background: var(--card-bg);
+  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-lg); }
+.lp-manual-article:focus { outline: none; }
+.lp-manual-article:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: var(--focus-offset); }
+.lp-manual-progress { margin: 0 0 var(--space-2); font-size: var(--font-size-xs); font-weight: 600; letter-spacing: .02em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* Prose: the renderer ships GitHub styles; the manual takes the app's own type and colours. */
+.lp-manual-body .wmde-markdown { background: transparent; color: var(--text-color); font-family: var(--font-family-sans); font-size: 1rem; line-height: 1.65; }
+.lp-manual-body .wmde-markdown > :first-child { margin-top: 0; }
+.lp-manual-body .wmde-markdown h1 { margin: 0 0 var(--space-6); padding: 0; border: 0; font-size: 1.875rem; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; color: var(--text-color); }
+.lp-manual-body .wmde-markdown h2 { margin: var(--space-8) 0 var(--space-3); padding: 0 0 var(--space-2); border-bottom: var(--border-width) solid var(--border-color);
+  font-size: 1.3125rem; font-weight: 600; line-height: 1.3; color: var(--text-color); }
+.lp-manual-body .wmde-markdown h3 { margin: var(--space-6) 0 var(--space-2); font-size: 1.0625rem; font-weight: 600; color: var(--text-color); }
+.lp-manual-body .wmde-markdown :is(p, ul, ol, blockquote, table) { margin: 0 0 var(--space-4); }
+.lp-manual-body .wmde-markdown :is(ul, ol) { padding-left: 1.4rem; }
+.lp-manual-body .wmde-markdown li + li { margin-top: var(--space-1); }
+.lp-manual-body .wmde-markdown strong { font-weight: 600; color: var(--text-color); }
+.lp-manual-body .wmde-markdown a { color: var(--primary-color); text-decoration: underline; text-underline-offset: .15em; }
+.lp-manual-body .wmde-markdown a:hover { color: var(--link-hover); }
+.lp-manual-body .wmde-markdown code { padding: .1rem .35rem; border-radius: var(--radius-xs); background: var(--surface-muted); color: var(--text-color); font-size: .875em; }
+.lp-manual-body .wmde-markdown pre { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-muted); }
+.lp-manual-body .wmde-markdown pre code { padding: 0; background: none; }
+.lp-manual-body .wmde-markdown blockquote { padding: var(--space-2) var(--space-4); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md);
+  background: var(--surface-muted); color: var(--text-color); }
+.lp-manual-body .wmde-markdown table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: var(--font-size-sm); }
+.lp-manual-body .wmde-markdown :is(th, td) { padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--border-color); text-align: left; vertical-align: top; }
+.lp-manual-body .wmde-markdown th { background: var(--surface-muted); font-weight: 600; }
+.lp-manual-body .wmde-markdown tr { background: transparent; }
+.lp-manual-body .wmde-markdown hr { height: 0; margin: var(--space-8) 0; border: 0; border-top: var(--border-width) solid var(--border-color); background: none; }
+.lp-manual-body .wmde-markdown .anchor { display: none; }
+
+.lp-manual-pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: var(--space-8); padding-top: var(--space-6);
+  border-top: var(--border-width) solid var(--border-color); }
+.lp-manual-pager-link { display: flex; flex-direction: column; gap: var(--space-1); min-height: 2.75rem; padding: var(--space-3) var(--space-4); text-align: left;
+  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md); background: transparent; color: var(--text-color); cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-enter), background-color var(--motion-fast) var(--ease-enter); }
+.lp-manual-pager-link.next { grid-column: 2; text-align: right; align-items: flex-end; }
+.lp-manual-pager-link:hover { border-color: var(--primary-color); background: var(--surface-muted); }
+.lp-manual-pager-hint { font-size: var(--font-size-xs); color: var(--text-muted); }
+.lp-manual-pager-title { font-weight: 600; color: var(--primary-color); }
+
+@media (max-width: 1279.98px) { .lp-manual-article { padding: var(--space-6); } }
+
+@media (max-width: 899.98px) {
+  .lp-manual { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .lp-manual-index { position: static; }
+  .lp-manual-article { padding: var(--space-6) var(--space-4); }
+  .lp-manual-pager { grid-template-columns: minmax(0, 1fr); }
+  .lp-manual-pager-link.next { grid-column: 1; }
+}

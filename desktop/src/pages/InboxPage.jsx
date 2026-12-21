@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
 import { useTranslation } from "react-i18next";
+import { priorityLabel, statusLabel } from "../utils/status-labels.js";
+import { textOn } from "../utils/contrast.js";
+import { localeTag } from "../utils/format.js";
 
 /**
  * InboxPage — Personal inbox for quick task capture (PRD-01-FR-004).
@@ -64,7 +67,7 @@ export default function InboxPage() {
         if (!selectedProjectId) return;
         try {
             await librepm.inboxMoveToProject(taskId, selectedProjectId);
-            toast.success(t("Task moved to") + " " + t("Project"));
+            toast.success(t("kanban.movedTo", { label: projects.find((p) => p.id === selectedProjectId)?.name ?? t("Project") }));
             setMovingTaskId(null);
             setSelectedProjectId("");
             loadTasks();
@@ -78,10 +81,10 @@ export default function InboxPage() {
         return (
             <span className="badge" style={{
                 backgroundColor: statusColor || "#6c757d",
-                color: "#fff",
+                color: textOn(statusColor || "#6c757d"),
                 fontSize: "0.75rem"
             }}>
-                {t(statusName)}
+                {statusLabel(t, statusName)}
             </span>
         );
     };
@@ -91,10 +94,10 @@ export default function InboxPage() {
         return (
             <span className="badge" style={{
                 backgroundColor: priorityColor || "#6c757d",
-                color: "#fff",
+                color: textOn(priorityColor || "#6c757d"),
                 fontSize: "0.75rem"
             }}>
-                {t(priorityName)}
+                {priorityLabel(t, priorityName)}
             </span>
         );
     };
@@ -121,7 +124,7 @@ export default function InboxPage() {
                     <span className="input-group-text">
                         <i className="bi bi-plus-lg"></i>
                     </span>
-                    <input
+                    <input aria-label={t("Quick add task...")}
                         type="text"
                         className="form-control"
                         placeholder={t("Quick add task...")}
@@ -161,7 +164,7 @@ export default function InboxPage() {
                                         {task.deadline && (
                                             <small className="text-muted">
                                                 <i className="bi bi-calendar-event me-1"></i>
-                                                {new Date(task.deadline).toLocaleDateString()}
+                                                {new Date(task.deadline).toLocaleDateString(localeTag())}
                                             </small>
                                         )}
                                     </div>
@@ -171,25 +174,25 @@ export default function InboxPage() {
                                 <div className="d-flex gap-2 ms-3">
                                     {movingTaskId === task.id ? (
                                         <div className="d-flex gap-1 align-items-center">
-                                            <select
+                                            <select aria-label={t("Project")}
                                                 className="form-select form-select-sm"
                                                 value={selectedProjectId}
                                                 onChange={(e) => setSelectedProjectId(e.target.value)}
-                                                style={{ minWidth: "180px" }}
+                                                style={{ minWidth: "11.25rem" }}
                                             >
                                                 <option value="">{t("Select project")}</option>
                                                 {projects.map((p) => (
                                                     <option key={p.id} value={p.id}>{p.name}</option>
                                                 ))}
                                             </select>
-                                            <button
+                                            <button aria-label={t("Move to project")} title={t("Move to project")}
                                                 className="btn btn-sm btn-success"
                                                 onClick={() => handleMoveToProject(task.id)}
                                                 disabled={!selectedProjectId}
                                             >
                                                 <i className="bi bi-check-lg"></i>
                                             </button>
-                                            <button
+                                            <button aria-label={t("Cancel")} title={t("Cancel")}
                                                 className="btn btn-sm btn-outline-secondary"
                                                 onClick={() => { setMovingTaskId(null); setSelectedProjectId(""); }}
                                             >

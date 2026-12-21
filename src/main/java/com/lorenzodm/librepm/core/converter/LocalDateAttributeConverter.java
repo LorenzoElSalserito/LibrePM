@@ -2,29 +2,32 @@ package com.lorenzodm.librepm.core.converter;
 
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
 /**
- * JPA Attribute Converter per LocalDate <-> String (SQLite TEXT)
+ * JPA Attribute Converter for LocalDate <-> String (SQLite TEXT)
  *
- * SQLite non ha un tipo DATE nativo, salva tutto come TEXT.
- * Questo converter gestisce la conversione bidirezionale.
+ * SQLite has no native DATE type and stores everything as TEXT.
  *
- * Formati supportati in lettura:
+ * Supported read formats:
  * - yyyy-MM-dd (ISO standard)
- * - yyyy-MM-dd HH:mm:ss (datetime completo, prende solo la parte data)
- * - yyyy-MM-dd HH:mm:ss.SSS (datetime con millisecondi)
+ * - yyyy-MM-dd HH:mm:ss (full datetime, only the date part is used)
+ * - yyyy-MM-dd HH:mm:ss.SSS (datetime with milliseconds)
  *
- * Formato scrittura: yyyy-MM-dd (ISO standard)
+ * Write format: yyyy-MM-dd (ISO standard)
  *
  * @author Lorenzo DM
  * @since 0.2.1
  */
 @Converter(autoApply = true)
 public class LocalDateAttributeConverter implements AttributeConverter<LocalDate, String> {
+
+    private static final Logger log = LoggerFactory.getLogger(LocalDateAttributeConverter.class);
 
     private static final DateTimeFormatter ISO_DATE = DateTimeFormatter.ISO_LOCAL_DATE;
     private static final DateTimeFormatter ISO_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -35,7 +38,6 @@ public class LocalDateAttributeConverter implements AttributeConverter<LocalDate
         if (attribute == null) {
             return null;
         }
-        // Salva in formato ISO standard: yyyy-MM-dd
         return attribute.format(ISO_DATE);
     }
 
@@ -47,21 +49,21 @@ public class LocalDateAttributeConverter implements AttributeConverter<LocalDate
 
         String trimmed = dbData.trim();
 
-        // Prova prima il formato ISO date (yyyy-MM-dd) - caso più comune
+        // Try the ISO date format (yyyy-MM-dd) first, the most common case
         try {
             return LocalDate.parse(trimmed, ISO_DATE);
         } catch (DateTimeParseException e) {
-            // Continua con altri formati
+            // Fall through to the other formats
         }
 
-        // Prova formato datetime con millisecondi (yyyy-MM-dd HH:mm:ss.SSS)
+        // Try datetime with milliseconds (yyyy-MM-dd HH:mm:ss.SSS)
         try {
             return LocalDate.parse(trimmed.substring(0, Math.min(10, trimmed.length())), ISO_DATE);
         } catch (DateTimeParseException | StringIndexOutOfBoundsException e) {
-            // Continua
+            // Fall through
         }
 
-        // Prova formato datetime senza millisecondi (yyyy-MM-dd HH:mm:ss)
+        // Try datetime without milliseconds (yyyy-MM-dd HH:mm:ss)
         try {
             if (trimmed.length() >= 10) {
                 return LocalDate.parse(trimmed.substring(0, 10), ISO_DATE);
@@ -70,7 +72,7 @@ public class LocalDateAttributeConverter implements AttributeConverter<LocalDate
             // Continua
         }
 
-        // Ultimo tentativo: prova a parsare come ISO_DATE_TIME completo
+        // Last attempt: parse as a full ISO_DATE_TIME
         try {
             return java.time.LocalDateTime.parse(trimmed, ISO_DATE_TIME).toLocalDate();
         } catch (DateTimeParseException e) {
@@ -78,7 +80,7 @@ public class LocalDateAttributeConverter implements AttributeConverter<LocalDate
         }
 
         // Se tutto fallisce, logga e ritorna null
-        System.err.println("[LocalDateConverter] Impossibile parsare data: '" + dbData + "'");
+        log.warn("Unreadable date in the database: '{}'", dbData);
         return null;
     }
 }

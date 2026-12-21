@@ -3,7 +3,6 @@ package com.lorenzodm.librepm.service.impl;
 import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.Asset;
 import com.lorenzodm.librepm.core.entity.AssetVersion;
-import com.lorenzodm.librepm.core.entity.User;
 import com.lorenzodm.librepm.repository.AssetRepository;
 import com.lorenzodm.librepm.repository.AssetVersionRepository;
 import com.lorenzodm.librepm.repository.UserRepository;

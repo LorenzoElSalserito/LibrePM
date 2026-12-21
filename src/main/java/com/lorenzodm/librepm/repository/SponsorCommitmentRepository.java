@@ -9,5 +9,6 @@ import java.util.List;
 @Repository
 public interface SponsorCommitmentRepository extends JpaRepository<SponsorCommitment, String> {
     List<SponsorCommitment> findByProjectIdOrderBySponsorIdAsc(String projectId);
+
     List<SponsorCommitment> findBySponsorId(String sponsorId);
 }

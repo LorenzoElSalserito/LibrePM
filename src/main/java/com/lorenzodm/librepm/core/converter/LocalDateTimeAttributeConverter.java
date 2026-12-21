@@ -2,30 +2,33 @@ package com.lorenzodm.librepm.core.converter;
 
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
 /**
- * JPA Attribute Converter per LocalDateTime <-> String (SQLite TEXT)
+ * JPA Attribute Converter for LocalDateTime <-> String (SQLite TEXT)
  *
- * SQLite non ha un tipo DATETIME nativo, salva tutto come TEXT.
- * Questo converter gestisce la conversione bidirezionale.
+ * SQLite has no native DATETIME type and stores everything as TEXT.
  *
- * Formati supportati in lettura:
+ * Supported read formats:
  * - yyyy-MM-dd'T'HH:mm:ss (ISO standard)
- * - yyyy-MM-dd HH:mm:ss (spazio invece di T)
- * - yyyy-MM-dd HH:mm:ss.SSS (con millisecondi)
- * - yyyy-MM-dd (solo data, aggiunge 00:00:00)
+ * - yyyy-MM-dd HH:mm:ss (space instead of T)
+ * - yyyy-MM-dd HH:mm:ss.SSS (with milliseconds)
+ * - yyyy-MM-dd (date only, adds 00:00:00)
  *
- * Formato scrittura: yyyy-MM-dd HH:mm:ss (compatibile SQLite)
+ * Write format: yyyy-MM-dd HH:mm:ss (SQLite-compatible)
  *
  * @author Lorenzo DM
  * @since 0.2.1
  */
 @Converter(autoApply = true)
 public class LocalDateTimeAttributeConverter implements AttributeConverter<LocalDateTime, String> {
+
+    private static final Logger log = LoggerFactory.getLogger(LocalDateTimeAttributeConverter.class);
 
     private static final DateTimeFormatter SQLITE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter SQLITE_FORMAT_MS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
@@ -37,7 +40,6 @@ public class LocalDateTimeAttributeConverter implements AttributeConverter<Local
         if (attribute == null) {
             return null;
         }
-        // Salva in formato SQLite standard: yyyy-MM-dd HH:mm:ss
         return attribute.format(SQLITE_FORMAT);
     }
 
@@ -49,28 +51,28 @@ public class LocalDateTimeAttributeConverter implements AttributeConverter<Local
 
         String trimmed = dbData.trim();
 
-        // Prova formato SQLite standard (yyyy-MM-dd HH:mm:ss)
+        // Try the SQLite standard format (yyyy-MM-dd HH:mm:ss)
         try {
             return LocalDateTime.parse(trimmed, SQLITE_FORMAT);
         } catch (DateTimeParseException e) {
-            // Continua con altri formati
+            // Fall through to the other formats
         }
 
-        // Prova formato SQLite con millisecondi (yyyy-MM-dd HH:mm:ss.SSS)
+        // Try the SQLite format with milliseconds (yyyy-MM-dd HH:mm:ss.SSS)
         try {
             return LocalDateTime.parse(trimmed, SQLITE_FORMAT_MS);
         } catch (DateTimeParseException e) {
-            // Continua
+            // Fall through
         }
 
-        // Prova formato ISO (yyyy-MM-dd'T'HH:mm:ss)
+        // Try the ISO format (yyyy-MM-dd'T'HH:mm:ss)
         try {
             return LocalDateTime.parse(trimmed, ISO_FORMAT);
         } catch (DateTimeParseException e) {
-            // Continua
+            // Fall through
         }
 
-        // Prova solo data (yyyy-MM-dd) - aggiunge mezzanotte
+        // Try date only (yyyy-MM-dd), which adds midnight
         try {
             if (trimmed.length() == 10) {
                 return java.time.LocalDate.parse(trimmed, DATE_ONLY).atStartOfDay();
@@ -79,9 +81,9 @@ public class LocalDateTimeAttributeConverter implements AttributeConverter<Local
             // Continua
         }
 
-        // Prova con millisecondi variabili
+        // Try with a variable number of milliseconds digits
         try {
-            // Rimuovi millisecondi extra se presenti
+            // Strip extra millisecond digits if present
             if (trimmed.contains(".")) {
                 String withoutMs = trimmed.substring(0, trimmed.indexOf('.'));
                 return LocalDateTime.parse(withoutMs, SQLITE_FORMAT);
@@ -91,7 +93,7 @@ public class LocalDateTimeAttributeConverter implements AttributeConverter<Local
         }
 
         // Se tutto fallisce, logga e ritorna null
-        System.err.println("[LocalDateTimeConverter] Impossibile parsare datetime: '" + dbData + "'");
+        log.warn("Unreadable date and time in the database: '{}'", dbData);
         return null;
     }
 }

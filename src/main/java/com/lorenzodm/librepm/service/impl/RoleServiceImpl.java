@@ -1,12 +1,16 @@
 package com.lorenzodm.librepm.service.impl;
 
 import com.lorenzodm.librepm.api.dto.request.CreateRoleRequest;
+import com.lorenzodm.librepm.api.exception.BadRequestException;
 import com.lorenzodm.librepm.api.exception.ConflictException;
+import com.lorenzodm.librepm.api.exception.ForbiddenException;
 import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.PermissionPolicy;
 import com.lorenzodm.librepm.core.entity.Role;
 import com.lorenzodm.librepm.repository.PermissionPolicyRepository;
+import com.lorenzodm.librepm.repository.ProjectMemberRepository;
 import com.lorenzodm.librepm.repository.RoleRepository;
+import com.lorenzodm.librepm.service.PermissionCatalog;
 import com.lorenzodm.librepm.service.RoleService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,23 +24,28 @@ import java.util.List;
 public class RoleServiceImpl implements RoleService {
 
     private static final Logger log = LoggerFactory.getLogger(RoleServiceImpl.class);
+
     private final RoleRepository roleRepository;
     private final PermissionPolicyRepository permissionPolicyRepository;
+    private final ProjectMemberRepository projectMemberRepository;
 
-    public RoleServiceImpl(RoleRepository roleRepository, PermissionPolicyRepository permissionPolicyRepository) {
+    public RoleServiceImpl(RoleRepository roleRepository, PermissionPolicyRepository permissionPolicyRepository,
+                           ProjectMemberRepository projectMemberRepository) {
         this.roleRepository = roleRepository;
         this.permissionPolicyRepository = permissionPolicyRepository;
+        this.projectMemberRepository = projectMemberRepository;
     }
 
     @Override
-    public Role create(CreateRoleRequest request) {
-        log.debug("Creazione ruolo: {}", request.name());
-        if (roleRepository.existsByNameIgnoreCase(request.name())) {
-            throw new ConflictException("Ruolo già esistente: " + request.name());
-        }
+    public Role create(String actor, CreateRoleRequest request) {
+        String name = request.name().trim();
+        if (name.isEmpty()) throw new BadRequestException("Role name required");
+        if (roleRepository.existsByNameIgnoreCase(name)) throw new ConflictException("Role already exists: " + name);
         Role role = new Role();
-        role.setName(request.name().trim());
+        role.setName(name);
         role.setDescription(request.description());
+        role.setCreatedBy(actor);
+        log.debug("Custom role created: {}", name);
         return roleRepository.save(role);
     }
 
@@ -44,7 +53,8 @@ public class RoleServiceImpl implements RoleService {
     @Transactional(readOnly = true)
     public Role getById(String id) {
         return roleRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ruolo non trovato: " + id));
+                .filter(Role::isAssignable)
+                .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + id));
     }
 
     @Override
@@ -54,18 +64,20 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public void delete(String id) {
-        log.debug("Eliminazione ruolo: {}", id);
-        Role role = getById(id);
+    public void delete(String actor, String id) {
+        Role role = editable(actor, id);
+        long members = projectMemberRepository.countBySystemRoleId(id);
+        if (members > 0) throw new ConflictException("Role still assigned to " + members + " project members");
+        permissionPolicyRepository.deleteAll(permissionPolicyRepository.findByRoleId(id));
         roleRepository.delete(role);
     }
 
     @Override
-    public void addPermission(String roleId, String permission) {
-        log.debug("Aggiunta permesso '{}' al ruolo {}", permission, roleId);
-        Role role = getById(roleId);
+    public void addPermission(String actor, String roleId, String permission) {
+        Role role = editable(actor, roleId);
+        if (PermissionCatalog.find(permission).isEmpty()) throw new BadRequestException("Unknown permission: " + permission);
         if (permissionPolicyRepository.existsByRoleIdAndPermission(roleId, permission)) {
-            throw new ConflictException("Permesso già assegnato: " + permission);
+            throw new ConflictException("Permission already granted: " + permission);
         }
         PermissionPolicy policy = new PermissionPolicy();
         policy.setRole(role);
@@ -74,22 +86,28 @@ public class RoleServiceImpl implements RoleService {
     }
 
     @Override
-    public void removePermission(String roleId, String permission) {
-        log.debug("Rimozione permesso '{}' dal ruolo {}", permission, roleId);
+    public void removePermission(String actor, String roleId, String permission) {
+        editable(actor, roleId);
         PermissionPolicy policy = permissionPolicyRepository.findByRoleIdAndPermission(roleId, permission)
-                .orElseThrow(() -> new ResourceNotFoundException("Permesso non trovato: " + permission));
+                .orElseThrow(() -> new ResourceNotFoundException("Permission not found: " + permission));
         permissionPolicyRepository.delete(policy);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<String> getPermissions(String roleId) {
-        return permissionPolicyRepository.findPermissionsByRoleId(roleId);
+        // Permissions of the first version ("task:create") and the old markers stay stored but no check reads them.
+        return permissionPolicyRepository.findPermissionsByRoleId(roleId).stream()
+                .filter(permission -> PermissionCatalog.find(permission).isPresent()).toList();
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public boolean hasPermission(String roleId, String permission) {
-        return permissionPolicyRepository.existsByRoleIdAndPermission(roleId, permission);
+    /** Roles shipped with LibrePM are read-only; a custom role belongs to whoever created it. */
+    private Role editable(String actor, String id) {
+        Role role = getById(id);
+        if (role.isSystem()) throw new ForbiddenException("Roles shipped with LibrePM cannot be changed");
+        if (role.getCreatedBy() == null || !role.getCreatedBy().equals(actor)) {
+            throw new ForbiddenException("Only the person who created this role can change it");
+        }
+        return role;
     }
 }

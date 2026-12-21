@@ -1,21 +1,29 @@
 package com.lorenzodm.librepm.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lorenzodm.librepm.api.dto.request.CreateProjectRequest;
 import com.lorenzodm.librepm.api.dto.request.CreateTagRequest;
 import com.lorenzodm.librepm.api.dto.request.CreateTaskChecklistItemRequest;
 import com.lorenzodm.librepm.api.dto.request.CreateTaskRequest;
+import com.lorenzodm.librepm.api.dto.request.UpdateProjectRequest;
 import com.lorenzodm.librepm.api.dto.request.UpdateTaskChecklistItemRequest;
 import com.lorenzodm.librepm.api.dto.response.TaskChecklistItemResponse;
 import com.lorenzodm.librepm.api.exception.BadRequestException;
 import com.lorenzodm.librepm.core.entity.Project;
+import com.lorenzodm.librepm.core.entity.ProjectVersion;
+import com.lorenzodm.librepm.core.entity.Sprint;
 import com.lorenzodm.librepm.core.entity.Tag;
 import com.lorenzodm.librepm.core.entity.Task;
 import com.lorenzodm.librepm.core.entity.TaskChecklistItem;
+import com.lorenzodm.librepm.core.entity.TimeEntry;
+import com.lorenzodm.librepm.repository.ProjectVersionRepository;
+import com.lorenzodm.librepm.repository.SprintRepository;
 import com.lorenzodm.librepm.repository.TagRepository;
 import com.lorenzodm.librepm.repository.TaskPriorityRepository;
 import com.lorenzodm.librepm.repository.TaskRepository;
 import com.lorenzodm.librepm.repository.TaskStatusRepository;
+import com.lorenzodm.librepm.repository.TimeEntryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,10 +31,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Consumer;
 
 /**
- * Portable JSON export/import of a user's workspace (projects, tasks with hierarchy, tags,
- * checklists). Unlike the raw .db transfer it is database-engine agnostic, so it works on both the
+ * Portable JSON export/import of a user's workspace (projects, tasks with hierarchy, progress,
+ * tags, checklists and the time recorded on each task). Unlike the raw .db transfer it is database-engine agnostic, so it works on both the
  * local SQLite database and a shared MariaDB server.
  *
  * Import is additive: projects in the file are created as new projects with fresh ids; nothing
@@ -47,6 +56,17 @@ public class WorkspaceTransferService {
     private final TaskStatusRepository taskStatusRepository;
     private final TaskPriorityRepository taskPriorityRepository;
     private final TagRepository tagRepository;
+    private final PermissionChecker permissions;
+    private final SprintRepository sprintRepository;
+    private final ProjectVersionRepository versionRepository;
+    private final TimeEntryRepository timeEntryRepository;
+    private final TimeEntryService timeEntryService;
+    private final FinanceTransfer financeTransfer;
+    private final GrantTransfer grantTransfer;
+    private final MeetingTransfer meetingTransfer;
+    private final KnowledgeTransfer knowledgeTransfer;
+    private final CodeTransfer codeTransfer;
+    private final ObjectMapper json;
 
     public WorkspaceTransferService(ProjectService projectService,
                                     TaskService taskService,
@@ -55,7 +75,24 @@ public class WorkspaceTransferService {
                                     TaskRepository taskRepository,
                                     TaskStatusRepository taskStatusRepository,
                                     TaskPriorityRepository taskPriorityRepository,
-                                    TagRepository tagRepository) {
+                                    TagRepository tagRepository,
+                                    PermissionChecker permissions,
+                                    SprintRepository sprintRepository,
+                                    ProjectVersionRepository versionRepository,
+                                    TimeEntryRepository timeEntryRepository,
+                                    TimeEntryService timeEntryService,
+                                    FinanceTransfer financeTransfer, GrantTransfer grantTransfer, MeetingTransfer meetingTransfer,
+                                    KnowledgeTransfer knowledgeTransfer, CodeTransfer codeTransfer, ObjectMapper json) {
+        this.knowledgeTransfer = knowledgeTransfer;
+        this.codeTransfer = codeTransfer;
+        this.financeTransfer = financeTransfer;
+        this.grantTransfer = grantTransfer;
+        this.meetingTransfer = meetingTransfer;
+        this.timeEntryRepository = timeEntryRepository;
+        this.timeEntryService = timeEntryService;
+        this.sprintRepository = sprintRepository;
+        this.versionRepository = versionRepository;
+        this.json = json;
         this.projectService = projectService;
         this.taskService = taskService;
         this.tagService = tagService;
@@ -64,16 +101,24 @@ public class WorkspaceTransferService {
         this.taskStatusRepository = taskStatusRepository;
         this.taskPriorityRepository = taskPriorityRepository;
         this.tagRepository = tagRepository;
+        this.permissions = permissions;
     }
 
     public record ImportSummary(int projects, int tasks, int tags, int checklistItems, List<String> warnings) {
+    }
+
+    /** What an import placed: the entry of the file and the id it became, to check the result against the file. */
+    public record Placed(String kind, JsonNode source, String id) {
     }
 
     // ------------------------------------------------------------------ export
 
     @Transactional(readOnly = true)
     public Map<String, Object> export(String userId) {
-        List<Project> projects = projectService.listOwned(userId, null, null, null);
+        // Only projects whose content the user reads: a role without PROJECT_READ exports none of their tasks.
+        Set<String> readable = permissions.readableProjects(userId);
+        List<Project> projects = projectService.listOwned(userId, null, null, null).stream()
+                .filter(project -> readable.contains(project.getId())).toList();
 
         Map<String, Object> doc = new LinkedHashMap<>();
         doc.put("format", FORMAT);
@@ -94,6 +139,40 @@ public class WorkspaceTransferService {
             pm.put("icon", p.getIcon());
             pm.put("favorite", p.isFavorite());
             pm.put("archived", p.isArchived());
+            if (p.getStatus() != null) pm.put("status", p.getStatus().name());
+            if (p.getLifecycleStage() != null) pm.put("lifecycleStage", p.getLifecycleStage().name());
+            if (p.getParent() != null) pm.put("parentRef", p.getParent().getId());
+            if (p.getEnabledTaskTypes() != null) pm.put("enabledTaskTypes", WorkflowService.enabledTypes(p));
+
+            List<Map<String, Object>> sprintList = new ArrayList<>();
+            for (Sprint sp : sprintRepository.findByProjectIdOrderByCreatedAtAsc(p.getId())) {
+                Map<String, Object> sm = new LinkedHashMap<>();
+                sm.put("ref", sp.getId());
+                sm.put("name", sp.getName());
+                sm.put("goal", sp.getGoal());
+                sm.put("startDate", sp.getStartDate() != null ? sp.getStartDate().toString() : null);
+                sm.put("endDate", sp.getEndDate() != null ? sp.getEndDate().toString() : null);
+                sm.put("capacityHours", sp.getCapacityHours());
+                sm.put("status", sp.getStatus().name());
+                sm.put("retrospective", sp.getRetrospective());
+                sm.put("summary", sp.getSummaryJson());
+                sm.put("closedAt", sp.getClosedAt() != null ? sp.getClosedAt().toString() : null);
+                sprintList.add(sm);
+            }
+            if (!sprintList.isEmpty()) pm.put("sprints", sprintList);
+
+            List<Map<String, Object>> versionList = new ArrayList<>();
+            for (ProjectVersion v : versionRepository.findByProjectIdOrderByCreatedAtAsc(p.getId())) {
+                Map<String, Object> vm = new LinkedHashMap<>();
+                vm.put("ref", v.getId());
+                vm.put("name", v.getName());
+                vm.put("description", v.getDescription());
+                vm.put("targetDate", v.getTargetDate() != null ? v.getTargetDate().toString() : null);
+                vm.put("status", v.getStatus().name());
+                vm.put("releasedOn", v.getReleasedOn() != null ? v.getReleasedOn().toString() : null);
+                versionList.add(vm);
+            }
+            if (!versionList.isEmpty()) pm.put("versions", versionList);
 
             List<Task> tasks = taskRepository.findByProjectIdOrderBySortOrderAsc(p.getId());
             List<Map<String, Object>> taskList = new ArrayList<>();
@@ -109,12 +188,16 @@ public class WorkspaceTransferService {
                 tm.put("deadline", t.getDeadline() != null ? t.getDeadline().toString() : null);
                 tm.put("plannedStart", t.getPlannedStart() != null ? t.getPlannedStart().toString() : null);
                 tm.put("plannedFinish", t.getPlannedFinish() != null ? t.getPlannedFinish().toString() : null);
+                tm.put("schedulingMode", t.getSchedulingMode().name());
+                if (t.getSprintId() != null) tm.put("sprintRef", t.getSprintId());
+                if (t.getVersionId() != null) tm.put("versionRef", t.getVersionId());
                 tm.put("owner", t.getOwner());
                 tm.put("notes", t.getNotes());
                 tm.put("markdownNotes", t.getMarkdownNotes());
                 tm.put("sortOrder", t.getSortOrder());
                 tm.put("estimatedEffort", t.getEstimatedEffort());
                 tm.put("actualEffort", t.getActualEffort());
+                if (t.getProgress() != null) tm.put("progress", t.getProgress());
                 tm.put("archived", t.isArchived());
 
                 List<String> tags = new ArrayList<>();
@@ -135,10 +218,32 @@ public class WorkspaceTransferService {
                     checklist.add(cm);
                 }
                 tm.put("checklist", checklist);
+
+                List<Map<String, Object>> timeEntries = new ArrayList<>();
+                for (TimeEntry entry : timeEntryRepository.findActiveByTaskId(t.getId())) {
+                    Map<String, Object> em = new LinkedHashMap<>();
+                    em.put("date", entry.getEntryDate().toString());
+                    em.put("minutes", entry.getDurationMinutes());
+                    em.put("type", entry.getType().name());
+                    em.put("activity", entry.getActivity().name());
+                    em.put("description", entry.getDescription());
+                    timeEntries.add(em);
+                }
+                if (!timeEntries.isEmpty()) tm.put("timeEntries", timeEntries);
                 taskList.add(tm);
             }
             taskCount += taskList.size();
             pm.put("tasks", taskList);
+            Map<String, Object> finance = financeTransfer.export(p.getId());
+            if (!finance.isEmpty()) pm.put("finance", finance);
+            Map<String, Object> grants = grantTransfer.export(p.getId());
+            if (!grants.isEmpty()) pm.put("grants", grants);
+            List<Map<String, Object>> projectMeetings = meetingTransfer.export(p.getId());
+            if (!projectMeetings.isEmpty()) pm.put("meetings", projectMeetings);
+            Map<String, Object> knowledge = knowledgeTransfer.export(p.getId());
+            if (!knowledge.isEmpty()) pm.put("knowledge", knowledge);
+            List<Map<String, Object>> code = codeTransfer.export(p.getId());
+            if (!code.isEmpty()) pm.put("codeRepositories", code);
             projectList.add(pm);
         }
 
@@ -160,6 +265,12 @@ public class WorkspaceTransferService {
 
     @Transactional
     public ImportSummary importWorkspace(String userId, JsonNode doc) {
+        return importWorkspace(userId, doc, placed -> { });
+    }
+
+    /** As {@link #importWorkspace(String, JsonNode)}, telling {@code placed} each project and task created. */
+    @Transactional
+    public ImportSummary importWorkspace(String userId, JsonNode doc, Consumer<Placed> placed) {
         if (doc == null || !doc.isObject()) {
             throw new BadRequestException("Invalid file: expected a LibrePM JSON export");
         }
@@ -190,7 +301,9 @@ public class WorkspaceTransferService {
         int createdTags = 0;
         Set<String> unavailableTags = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
+        List<String> warnings = new ArrayList<>();
         int createdProjects = 0;
+        Map<String, String> projectIds = new HashMap<>();
         int createdTasks = 0;
         int createdChecklist = 0;
 
@@ -201,8 +314,56 @@ public class WorkspaceTransferService {
             }
             Project project = projectService.create(userId, new CreateProjectRequest(
                     truncate(name, 200), truncate(text(pn, "description"), 5000), truncate(text(pn, "color"), 20),
-                    truncate(text(pn, "icon"), 50), pn.path("favorite").asBoolean(false), null, null));
+                    truncate(text(pn, "icon"), 50), pn.path("favorite").asBoolean(false), null, null, null,
+                    text(pn, "status"), text(pn, "lifecycleStage")));
             createdProjects++;
+            placed.accept(new Placed("PROJECT", pn, project.getId()));
+            String projectRef = text(pn, "ref");
+            if (projectRef != null) projectIds.put(projectRef, project.getId());
+
+            // Sprints first, open, so their tasks can join them; their final state is restored after the tasks.
+            Map<String, String> sprintIds = new HashMap<>();
+            Map<String, JsonNode> sprintNodes = new HashMap<>();
+            for (JsonNode sn : iterable(pn.get("sprints"))) {
+                String sprintName = text(sn, "name");
+                if (sprintName == null || sprintName.isBlank()) continue;
+                Sprint sprint = new Sprint();
+                sprint.setProjectId(project.getId());
+                sprint.setName(truncate(sprintName.trim(), 200));
+                sprint.setGoal(truncate(text(sn, "goal"), 2000));
+                sprint.setStartDate(date(text(sn, "startDate")));
+                sprint.setEndDate(date(text(sn, "endDate")));
+                if (sprint.getStartDate() != null && sprint.getEndDate() != null && sprint.getEndDate().isBefore(sprint.getStartDate())) {
+                    sprint.setEndDate(null);
+                }
+                if (sn.hasNonNull("capacityHours") && sn.get("capacityHours").asDouble() >= 0) {
+                    sprint.setCapacityHours(sn.get("capacityHours").asDouble());
+                }
+                sprint.setRetrospective(truncate(text(sn, "retrospective"), 10000));
+                sprint = sprintRepository.save(sprint);
+                String ref = text(sn, "ref");
+                if (ref != null) {
+                    sprintIds.put(ref, sprint.getId());
+                    sprintNodes.put(sprint.getId(), sn);
+                }
+            }
+
+            // Versions first, planned, so their tasks can join them; their final state is restored after the tasks.
+            Map<String, String> versionIds = new HashMap<>();
+            Map<ProjectVersion, JsonNode> versionNodes = new LinkedHashMap<>();
+            for (JsonNode vn : iterable(pn.get("versions"))) {
+                String versionName = text(vn, "name");
+                if (versionName == null || versionName.isBlank()) continue;
+                ProjectVersion planned = new ProjectVersion();
+                planned.setProjectId(project.getId());
+                planned.setName(truncate(versionName.trim(), 200));
+                planned.setDescription(truncate(text(vn, "description"), 2000));
+                planned.setTargetDate(date(text(vn, "targetDate")));
+                planned = versionRepository.save(planned);
+                versionNodes.put(planned, vn);
+                String ref = text(vn, "ref");
+                if (ref != null) versionIds.put(ref, planned.getId());
+            }
 
             // Create parents before children: order the tasks so every parentRef is already mapped.
             List<JsonNode> pendingTasks = new ArrayList<>();
@@ -268,8 +429,13 @@ public class WorkspaceTransferService {
                             dateTime(text(tn, "plannedStart")),
                             dateTime(text(tn, "plannedFinish")),
                             parentRef != null ? refToId.get(parentRef) : null,
-                            null, null, null, null, null, null, null, null, null, null));
+                            null, null, null, null, null, null, null, null, null, null,
+                            text(tn, "schedulingMode"),
+                            sprintIds.get(text(tn, "sprintRef")),
+                            versionIds.get(text(tn, "versionRef")),
+                            tn.hasNonNull("progress") ? Math.max(0, Math.min(100, tn.get("progress").asInt())) : null));
                     createdTasks++;
+                    placed.accept(new Placed("TASK", tn, task.getId()));
                     String ref = text(tn, "ref");
                     if (ref != null) refToId.put(ref, task.getId());
 
@@ -289,6 +455,13 @@ public class WorkspaceTransferService {
                         }
                         createdChecklist++;
                     }
+
+                    for (JsonNode en : iterable(tn.get("timeEntries"))) {
+                        LocalDate day = date(text(en, "date"));
+                        if (day == null || !en.hasNonNull("minutes")) continue;
+                        timeEntryService.restore(userId, task, day, en.get("minutes").asInt(), text(en, "type"),
+                                text(en, "activity"), text(en, "description"));
+                    }
                     it.remove();
                 }
                 if (pendingTasks.size() == before) {
@@ -296,12 +469,43 @@ public class WorkspaceTransferService {
                 }
             }
 
+            restoreSprintStates(sprintNodes);
+            versionNodes.forEach((planned, vn) -> {
+                ProjectVersion.Status status = versionStatus(text(vn, "status"));
+                if (status == ProjectVersion.Status.PLANNED) return;
+                planned.setStatus(status);
+                planned.setReleasedOn(date(text(vn, "releasedOn")));
+                versionRepository.save(planned);
+            });
+            if (pn.has("enabledTaskTypes")) {
+                List<String> types = new ArrayList<>();
+                iterable(pn.get("enabledTaskTypes")).forEach(type -> types.add(type.asText()));
+                projectService.update(userId, project.getId(), new UpdateProjectRequest(
+                        null, null, null, null, null, null, null, null, null, null, null, null, null, types));
+            }
+
+            financeTransfer.importInto(userId, project.getId(), name, pn.get("finance"), warnings);
+            Map<String, String> requirementIds = new HashMap<>();
+            grantTransfer.importInto(project.getId(), name, pn.get("grants"), requirementIds, warnings);
+            meetingTransfer.importInto(project.getId(), name, pn.get("meetings"), refToId, warnings);
+            knowledgeTransfer.importInto(userId, project.getId(), pn.get("knowledge"), requirementIds, warnings);
+            codeTransfer.importInto(project.getId(), name, pn.get("codeRepositories"), refToId, warnings);
+
             if (pn.path("archived").asBoolean(false)) {
                 projectService.setArchived(userId, project.getId(), true);
             }
         }
 
-        List<String> warnings = new ArrayList<>();
+        // Subprojects: link once every project exists, so the file order does not matter.
+        for (JsonNode pn : projects) {
+            String child = projectIds.get(text(pn, "ref"));
+            String parent = projectIds.get(text(pn, "parentRef"));
+            if (child != null && parent != null) {
+                projectService.update(userId, child, new UpdateProjectRequest(
+                        null, null, null, null, null, null, null, null, null, null, parent, null, null, null));
+            }
+        }
+
         for (String tag : unavailableTags) {
             warnings.add("Tag '" + tag + "' not applied: the name is already used by another profile");
         }
@@ -334,6 +538,50 @@ public class WorkspaceTransferService {
     private static String truncate(String value, int max) {
         if (value == null) return null;
         return value.length() <= max ? value : value.substring(0, max);
+    }
+
+    private static ProjectVersion.Status versionStatus(String raw) {
+        try {
+            return raw == null ? ProjectVersion.Status.PLANNED : ProjectVersion.Status.valueOf(raw);
+        } catch (IllegalArgumentException e) {
+            return ProjectVersion.Status.PLANNED;
+        }
+    }
+
+    /** Gives the imported sprints the state they had: at most one active per project, the others as recorded. */
+    private void restoreSprintStates(Map<String, JsonNode> sprintNodes) {
+        boolean active = false;
+        for (Map.Entry<String, JsonNode> entry : sprintNodes.entrySet()) {
+            String state = text(entry.getValue(), "status");
+            Sprint sprint = sprintRepository.findById(entry.getKey()).orElseThrow();
+            if ("CLOSED".equals(state)) {
+                sprint.setStatus(Sprint.Status.CLOSED);
+                sprint.setClosedAt(instant(text(entry.getValue(), "closedAt")));
+                String summary = text(entry.getValue(), "summary");
+                sprint.setSummaryJson(summary != null && isJsonObject(summary) ? summary : null);
+            } else if ("ACTIVE".equals(state) && !active) {
+                sprint.setStatus(Sprint.Status.ACTIVE);
+                active = true;
+            }
+            sprintRepository.save(sprint);
+        }
+    }
+
+    private boolean isJsonObject(String value) {
+        try {
+            return json.readTree(value).isObject();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static Instant instant(String value) {
+        if (value == null || value.isBlank()) return Instant.now();
+        try {
+            return Instant.parse(value);
+        } catch (Exception e) {
+            return Instant.now();
+        }
     }
 
     private static LocalDate date(String value) {

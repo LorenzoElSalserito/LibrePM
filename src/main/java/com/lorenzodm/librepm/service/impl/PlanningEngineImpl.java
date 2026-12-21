@@ -13,8 +13,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -26,6 +30,8 @@ import java.util.stream.Collectors;
 public class PlanningEngineImpl implements PlanningEngine {
 
     private static final Logger log = LoggerFactory.getLogger(PlanningEngineImpl.class);
+    /** Ten years: a calendar with no working day cannot make a scan run forever. */
+    private static final int MAX_SCAN_DAYS = 3660;
 
     private final TaskRepository taskRepository;
     private final DependencyRepository dependencyRepository;
@@ -70,8 +76,26 @@ public class PlanningEngineImpl implements PlanningEngine {
         return false;
     }
 
+    /** Projects whose recalculation is held back on this thread until a batch ends. */
+    private static final ThreadLocal<Set<String>> DEFERRED = ThreadLocal.withInitial(HashSet::new);
+
+    @Override
+    public <T> T recalculatingOnceAfter(String projectId, Supplier<T> work) {
+        Set<String> deferred = DEFERRED.get();
+        if (!deferred.add(projectId)) return work.get();
+        T result;
+        try {
+            result = work.get();
+        } finally {
+            deferred.remove(projectId);
+        }
+        recalculatePlan(projectId);
+        return result;
+    }
+
     @Override
     public void recalculatePlan(String projectId) {
+        if (DEFERRED.get().contains(projectId)) return;
         List<Task> tasks = taskRepository.findByProjectId(projectId);
         List<Dependency> deps = dependencyRepository.findByProjectId(projectId);
 
@@ -118,6 +142,7 @@ public class PlanningEngineImpl implements PlanningEngine {
 
         List<Task> toUpdate = new ArrayList<>();
         Set<String> processed = new HashSet<>();
+        Predicate<LocalDate> working = capacityEngine.workingDays();
 
         while (!queue.isEmpty()) {
             String taskId = queue.poll();
@@ -127,46 +152,7 @@ public class PlanningEngineImpl implements PlanningEngine {
             Task task = taskMap.get(taskId);
             if (task == null) continue;
 
-            // Compute Early Start based on dependencies
-            LocalDateTime newStart = task.getPlannedStart();
-            List<Dependency> incoming = incomingDeps.getOrDefault(taskId, List.of());
-
-            for (Dependency dep : incoming) {
-                Task pred = dep.getPredecessor();
-                if (pred.getPlannedFinish() == null && pred.getPlannedStart() == null) continue;
-
-                LocalDateTime constraintTime = computeConstraint(dep, pred);
-                if (constraintTime != null && (newStart == null || constraintTime.isAfter(newStart))) {
-                    newStart = constraintTime;
-                }
-            }
-            
-            boolean changed = false;
-            
-            // Apply start date
-            if (newStart != null && !Objects.equals(newStart, task.getPlannedStart())) {
-                task.setPlannedStart(newStart);
-                changed = true;
-            }
-
-            // Calculate Finish based on Effort and Calendar
-            if (task.getType() == Task.Type.MILESTONE) {
-                if (task.getPlannedStart() != null) {
-                    task.setPlannedFinish(task.getPlannedStart());
-                    changed = true;
-                }
-            } else if (task.getType() != Task.Type.SUMMARY_TASK) {
-                if (task.getPlannedStart() != null && task.getEstimatedEffort() != null && task.getEstimatedEffort() > 0) {
-                    // Use CapacityEngine for realistic scheduling
-                    LocalDateTime newFinish = capacityEngine.addWorkingMinutes(task.getPlannedStart(), task.getEstimatedEffort());
-                    if (!Objects.equals(newFinish, task.getPlannedFinish())) {
-                        task.setPlannedFinish(newFinish);
-                        changed = true;
-                    }
-                }
-            }
-
-            if (changed) toUpdate.add(task);
+            if (schedule(task, incomingDeps.getOrDefault(taskId, List.of()), taskMap, working)) toUpdate.add(task);
 
             // Propagate
             if (adjacency.containsKey(taskId)) {
@@ -178,7 +164,7 @@ public class PlanningEngineImpl implements PlanningEngine {
         }
 
         // 2. Bottom-Up Rollup for Summary Tasks
-        boolean rollupChanged = performRollup(tasks, toUpdate);
+        performRollup(tasks, toUpdate);
         
         if (!toUpdate.isEmpty()) {
             List<Task> uniqueUpdates = toUpdate.stream().distinct().collect(Collectors.toList());
@@ -187,7 +173,7 @@ public class PlanningEngineImpl implements PlanningEngine {
         }
     }
 
-    private boolean performRollup(List<Task> allTasks, List<Task> toUpdate) {
+    private void performRollup(List<Task> allTasks, List<Task> toUpdate) {
         // Build hierarchy map
         Map<String, List<Task>> childrenMap = new HashMap<>();
         for (Task t : allTasks) {
@@ -198,7 +184,6 @@ public class PlanningEngineImpl implements PlanningEngine {
 
         List<Task> parents = allTasks.stream().filter(t -> childrenMap.containsKey(t.getId())).collect(Collectors.toList());
         
-        boolean anyChanged = false;
         // Multi-pass rollup to handle nested summaries
         for (int i = 0; i < 10; i++) {
             boolean passChanged = false;
@@ -241,38 +226,91 @@ public class PlanningEngineImpl implements PlanningEngine {
                 
                 if (passChanged) toUpdate.add(parent);
             }
-            if (!passChanged) break; 
-            anyChanged = true;
+            if (!passChanged) break;
         }
-        return anyChanged;
     }
 
-    private LocalDateTime computeConstraint(Dependency dep, Task pred) {
-        int offsetMinutes = (dep.getLag() != null ? dep.getLag() : 0)
-                - (dep.getLead() != null ? dep.getLead() : 0);
+    /**
+     * Places one task after its predecessors and returns whether its dates changed. An AUTO task whose start is
+     * earlier than its predecessors allow moves to the first working day they allow, keeping its length in working
+     * days; it is never pulled earlier. A MANUAL task keeps its dates. A finish that is missing, or not after the
+     * start, follows from the effort; a finish set after the start is kept.
+     */
+    private boolean schedule(Task task, List<Dependency> incoming, Map<String, Task> taskMap, Predicate<LocalDate> working) {
+        LocalDateTime start = task.getPlannedStart();
+        LocalDateTime finish = task.getPlannedFinish();
+        boolean dated = start != null && finish != null && finish.isAfter(start);
+        boolean fromEffort = task.getType() != Task.Type.SUMMARY_TASK
+                && task.getEstimatedEffort() != null && task.getEstimatedEffort() > 0;
+        int length = dated ? workingDaysBetween(start.toLocalDate(), finish.toLocalDate(), working) : 1;
 
-        // PRD-08: Support FS, SS, FF, SF
-        // For accurate calculation, we need Calendar awareness here too, but simple plusMinutes is used as baseline offset.
-        switch (dep.getType()) {
-            case FINISH_TO_START:
-                if (pred.getPlannedFinish() != null)
-                    return pred.getPlannedFinish().plusMinutes(offsetMinutes);
-                break;
-            case START_TO_START:
-                if (pred.getPlannedStart() != null)
-                    return pred.getPlannedStart().plusMinutes(offsetMinutes);
-                break;
-            case FINISH_TO_FINISH:
-                // Constraint: Succ.Finish >= Pred.Finish + offset
-                // Implies: Succ.Start >= Pred.Finish + offset - Succ.Duration
-                // This requires knowing Succ.Duration beforehand. 
-                // Handled in simplified way: ignored here, treated as FS fallback or manual adjustment.
-                return null; 
-            case START_TO_FINISH:
-                // Constraint: Succ.Finish >= Pred.Start + offset
-                return null; 
+        LocalDate earliest = null;
+        if (task.getSchedulingMode() != Task.SchedulingMode.MANUAL) {
+            for (Dependency dep : incoming) {
+                LocalDate allowed = earliestStart(dep, taskMap.getOrDefault(dep.getPredecessor().getId(), dep.getPredecessor()), length, working);
+                if (allowed != null && (earliest == null || allowed.isAfter(earliest))) earliest = allowed;
+            }
         }
-        return null;
+
+        if (earliest != null && (start == null || earliest.isAfter(start.toLocalDate()))) {
+            LocalDateTime moved = earliest.atTime(start != null ? start.toLocalTime() : LocalTime.of(9, 0));
+            if (dated) {
+                finish = shift(earliest, length - 1, working).atTime(finish.toLocalTime());
+            } else if (fromEffort) {
+                finish = capacityEngine.addWorkingMinutes(moved, task.getEstimatedEffort());
+            } else if (finish != null && finish.isBefore(moved)) {
+                finish = moved;
+            }
+            start = moved;
+        } else if (start != null && !dated && fromEffort) {
+            finish = capacityEngine.addWorkingMinutes(start, task.getEstimatedEffort());
+        }
+        if (task.getType() == Task.Type.MILESTONE && start != null) finish = start;
+
+        boolean changed = !Objects.equals(start, task.getPlannedStart()) || !Objects.equals(finish, task.getPlannedFinish());
+        task.setPlannedStart(start);
+        task.setPlannedFinish(finish);
+        return changed;
+    }
+
+    /**
+     * First day the successor may start because of one link. Lag and lead count in working days of eight hours.
+     * Finish-to-start: the working day after the predecessor ends. Start-to-start: the day it starts.
+     * Finish-to-finish and start-to-finish fix the successor's finish, so its start comes {@code length} working days earlier.
+     */
+    private static LocalDate earliestStart(Dependency dep, Task pred, int length, Predicate<LocalDate> working) {
+        int lag = Math.round(((dep.getLag() != null ? dep.getLag() : 0) - (dep.getLead() != null ? dep.getLead() : 0)) / 480f);
+        LocalDate predStart = pred.getPlannedStart() != null ? pred.getPlannedStart().toLocalDate() : null;
+        LocalDate predFinish = pred.getPlannedFinish() != null ? pred.getPlannedFinish().toLocalDate() : predStart;
+        return switch (dep.getType()) {
+            case FINISH_TO_START -> predFinish == null ? null : shift(predFinish.plusDays(1), lag, working);
+            case START_TO_START -> predStart == null ? null : shift(predStart, lag, working);
+            case FINISH_TO_FINISH -> predFinish == null ? null : shift(shift(predFinish, lag, working), 1 - length, working);
+            case START_TO_FINISH -> predStart == null ? null : shift(shift(predStart, lag, working), 1 - length, working);
+        };
+    }
+
+    /** The first working day on or after {@code date}, then {@code days} working days later (earlier when negative). */
+    static LocalDate shift(LocalDate date, int days, Predicate<LocalDate> working) {
+        LocalDate day = date;
+        int guard = 0;
+        while (!working.test(day) && guard++ < MAX_SCAN_DAYS) day = day.plusDays(1);
+        int step = days >= 0 ? 1 : -1;
+        for (int left = Math.abs(days); left > 0 && guard++ < MAX_SCAN_DAYS; ) {
+            day = day.plusDays(step);
+            if (working.test(day)) left--;
+        }
+        return day;
+    }
+
+    /** Working days from {@code from} to {@code to}, both included; at least one. */
+    static int workingDaysBetween(LocalDate from, LocalDate to, Predicate<LocalDate> working) {
+        int days = 0;
+        LocalDate day = from;
+        for (int guard = 0; !day.isAfter(to) && guard < MAX_SCAN_DAYS; guard++, day = day.plusDays(1)) {
+            if (working.test(day)) days++;
+        }
+        return Math.max(1, days);
     }
 
     @Override
@@ -397,9 +435,11 @@ public class PlanningEngineImpl implements PlanningEngine {
                 .filter(t -> !t.isArchived())
                 .sorted(Comparator.comparingInt(Task::getSortOrder))
                 .map(t -> {
-                        // Compute progress: checklist-based if items exist, else effort-based
+                        // The progress a person set wins; otherwise it is estimated from the checklist, else from effort.
                         int progress = 0;
-                        if (t.getChecklistItems() != null && !t.getChecklistItems().isEmpty()) {
+                        if (t.getProgress() != null) {
+                            progress = Math.max(0, Math.min(100, t.getProgress()));
+                        } else if (t.getChecklistItems() != null && !t.getChecklistItems().isEmpty()) {
                             long done = t.getChecklistItems().stream()
                                     .filter(ci -> ci.isDone()).count();
                             progress = (int) (done * 100 / t.getChecklistItems().size());
@@ -432,7 +472,8 @@ public class PlanningEngineImpl implements PlanningEngine {
                                 t.getSortOrder(),
                                 t.isBlocked(),
                                 criticalIds.contains(t.getId()),
-                                depRefs.getOrDefault(t.getId(), List.of())
+                                depRefs.getOrDefault(t.getId(), List.of()),
+                                t.getSchedulingMode().name()
                         );
                 })
                 .collect(Collectors.toList());

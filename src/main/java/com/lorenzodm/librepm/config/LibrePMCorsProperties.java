@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Proprietà CORS LibrePM.
- * Bind sicuro da application.yml, con fallback che evita crash se manca configurazione.
+ * LibrePM CORS properties.
+ * Bound from application.yml, with a fallback that avoids a crash when the configuration is missing.
  */
 @ConfigurationProperties(prefix = "librepm.cors")
 public class LibrePMCorsProperties {
@@ -18,7 +18,7 @@ public class LibrePMCorsProperties {
     private List<String> allowedOrigins = new ArrayList<>(List.of("http://localhost:5173"));
 
     /**
-     * Se true abilita credenziali (cookie/session). Utile per OAuth2 login.
+     * If true, allows credentials (cookie/session) for a web client with active access.
      */
     private boolean allowCredentials = true;
 

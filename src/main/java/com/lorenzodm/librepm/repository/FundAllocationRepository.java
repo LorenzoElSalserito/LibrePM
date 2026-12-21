@@ -9,5 +9,6 @@ import java.util.List;
 @Repository
 public interface FundAllocationRepository extends JpaRepository<FundAllocation, String> {
     List<FundAllocation> findByFundingSourceId(String fundingSourceId);
+
     List<FundAllocation> findByBudgetLineId(String budgetLineId);
 }

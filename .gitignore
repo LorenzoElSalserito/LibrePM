@@ -64,3 +64,16 @@ desktop/playwright-report/
 .env
 .env.*
 !.env.example
+
+### Internal project documentation and local agent instructions ###
+/docs/internal/
+/AGENTS.md
+/.librepm-dev/
+/.librepm-dev.backup-*/
+/.librepm-dev.session.json
+/.librepm-dev.session.json.recovery
+# Design and planning documents: private, kept out of commits and releases.
+/LibrePM_PRD.md
+/PLAN.md
+/QUALITY_REPORT.md
+/reconstruction_ui.md

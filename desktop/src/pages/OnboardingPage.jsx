@@ -1,17 +1,19 @@
 import { useState, useEffect } from "react";
 import { librepm } from "@api/librepm.js";
-import Logo from "../assets/icon.png";
+import Logo from "../assets/brand-mark.png";
 import { useTranslation } from 'react-i18next';
 import { useModal } from '../hooks/useModal';
+import LanguageMenu from "../components/LanguageMenu.jsx";
+import { SWITCHABLE_MODULES } from "../utils/permissions.js";
 
 /**
- * OnboardingPage - Schermata di profilazione al primo avvio
+ * OnboardingPage - choosing or creating the profile at startup
  *
  * Stati gestiti:
  * - LOADING: Caricamento dati bootstrap
- * - NO_PROFILES: Nessun profilo, mostra form creazione
- * - PROFILES_LIST: Lista profili esistenti + opzione crea nuovo
- * - ERROR: Errore di connessione/rete
+ * - NO_PROFILES: no profile yet, the creation form
+ * - PROFILES_LIST: the existing profiles and the option to create one
+ * - ERROR: the backend cannot be reached
  *
  * @author Lorenzo DM
  * @since 0.3.0
@@ -31,7 +33,6 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
     const [pendingUser, setPendingUser] = useState(null); // user waiting for workspace selection
     const [wsProfiles, setWsProfiles] = useState([]);
 
-    // Form creazione profilo
     const [formData, setFormData] = useState({
         username: "",
         displayName: "",
@@ -78,6 +79,8 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
         disabled,
         autoFocus,
         invalid,
+        autoComplete = "new-password",
+        ariaLabel,
     }) => {
         const visible = !!visiblePasswords[visibilityKey];
         return (
@@ -92,6 +95,8 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                     onKeyPress={onKeyPress}
                     disabled={disabled}
                     autoFocus={autoFocus}
+                    autoComplete={autoComplete}
+                    aria-label={ariaLabel}
                 />
                 <button
                     type="button"
@@ -119,15 +124,6 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
             setFormData({ username: "", displayName: "", email: "", password: "" });
         }
     }, [hasProfiles, view]);
-
-    useEffect(() => {
-        // Aggiorna localUsers solo se bootstrapData cambia e abbiamo utenti
-        // Questo evita di sovrascrivere l'eliminazione locale se il parent non ha ancora ricaricato
-        if (bootstrapData?.users && bootstrapData.users.length !== localUsers.length) {
-             // Logica opzionale: potremmo voler sincronizzare sempre, ma per ora fidiamoci dell'azione locale
-             // setLocalUsers(bootstrapData.users);
-        }
-    }, [bootstrapData]);
 
     // ========================================
     // Handlers
@@ -210,13 +206,13 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
     };
 
     /**
-     * Elimina un profilo esistente
+     * Deletes an existing profile
      */
     const handleDeleteProfile = async (e, userId, userName) => {
         e.stopPropagation(); // Evita selezione profilo
-        
+
         const confirmed = await modal.confirm({
-            title: t('Conferma eliminazione'),
+            title: t('Confirm deletion'),
             message: `${t("Are you sure you want to delete profile")} "${userName}"? ${t("This action cannot be undone.")}`
         });
 
@@ -229,11 +225,11 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
 
         try {
             await librepm.bootstrapDeleteProfile(userId);
-            
+
             // Update local list
             const updatedUsers = localUsers.filter(u => u.id !== userId);
             setLocalUsers(updatedUsers);
-            
+
             // If there are no more users, go to create
             if (updatedUsers.length === 0) {
                 setFormData({ username: "", displayName: "", email: "", password: "" });
@@ -252,7 +248,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
     };
 
     /**
-     * Crea un nuovo profilo
+     * Creates a new profile
      */
     const handleCreateProfile = async (e) => {
         e.preventDefault();
@@ -270,7 +266,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
         if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
             errors.email = t("Invalid email");
         }
-        
+
         // Password validation
         if (!formData.password) {
             errors.password = t("Password is required");
@@ -292,7 +288,6 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
         setFormErrors({});
 
         try {
-            // Crea profilo nel backend
             const newUser = await librepm.bootstrapCreateProfile({
                 username: formData.username.trim(),
                 displayName: formData.displayName.trim(),
@@ -300,13 +295,12 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 password: formData.password,
             });
 
-            // Aggiorna la lista locale per evitare che l'effect forzi view="create"
+            // Update the local list too, or the effect would force view="create"
             setLocalUsers(prev => [...prev, newUser]);
 
-            // Seleziona automaticamente il nuovo profilo
             librepm.setCurrentUser(newUser.id);
 
-            // Aggiorna preferenze
+            // Remember the new profile for the next start
             await librepm.bootstrapUpdatePreferences({
                 lastUserId: newUser.id,
                 autologinEnabled: autologinEnabled,
@@ -330,10 +324,9 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 console.warn("[Onboarding] Could not load workspace profiles:", wpErr.message);
             }
 
-            // Notifica il parent
             onProfileSelected(newUser);
         } catch (e) {
-            console.error("[Onboarding] Errore creazione profilo:", e);
+            console.error("[Onboarding] Could not create the profile:", e);
             if (e.status === 409) {
                 setFormErrors({ username: t("Username already exists") });
             } else {
@@ -389,9 +382,9 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                             ? JSON.parse(profile.modulesJson)
                             : (profile.modulesJson || {});
                     } catch { /* ignore */ }
-                    const enabledModules = Object.entries(modules)
-                        .filter(([, v]) => v === true)
-                        .map(([k]) => k);
+                    // A module missing from the profile stays on, as the server applies it.
+                    const enabledModules = SWITCHABLE_MODULES.filter((module) => modules[module] !== false);
+                    const leftOut = SWITCHABLE_MODULES.filter((module) => modules[module] === false);
 
                     return (
                         <div
@@ -414,10 +407,15 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                                 {enabledModules.length > 0 && (
                                     <div className="d-flex flex-wrap gap-1 mt-1">
                                         {enabledModules.map(mod => (
-                                            <span key={mod} className="badge bg-primary-subtle text-primary" style={{ fontSize: '0.65rem' }}>
-                                                {mod}
+                                            <span key={mod} className="badge bg-primary-subtle text-primary">
+                                                {t(`module.${mod}`)}
                                             </span>
                                         ))}
+                                    </div>
+                                )}
+                                {leftOut.length > 0 && (
+                                    <div className="small text-muted mt-1">
+                                        {t("Leaves out {{modules}}. You can switch them on again in Settings.", { modules: leftOut.map((module) => t(`module.${module}`)).join(", ") })}
                                     </div>
                                 )}
                             </div>
@@ -443,7 +441,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
     );
 
     // ========================================
-    // Render - Lista Profili
+    // Render - profile list
     // ========================================
 
     const renderProfilesList = () => (
@@ -499,7 +497,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                                 </span>
                             )}
                         </div>
-                        
+
                         <div className="profile-actions">
                             <button 
                                 className="btn btn-sm btn-link text-danger delete-btn"
@@ -517,7 +515,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                             <div className="profile-login-form" onClick={e => e.stopPropagation()}>
                                 {resetPasswordUserId === user.id ? (
                                     <>
-                                        <input
+                                        <input aria-label={t("Confirm username")}
                                             type="text"
                                             className="form-control form-control-sm mb-2"
                                             placeholder={t("Confirm username")}
@@ -585,6 +583,8 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                                                 visibilityKey: "login",
                                                 className: "form-control form-control-sm",
                                                 placeholder: t("Password"),
+                                                ariaLabel: t("Password"),
+                                                autoComplete: "current-password",
                                                 value: loginPassword,
                                                 onChange: e => setLoginPassword(e.target.value),
                                                 onKeyPress: e => e.key === 'Enter' && handleLogin(user.id),
@@ -627,7 +627,6 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 ))}
             </div>
 
-            {/* Opzione crea nuovo */}
             <div className="text-center">
                 <button
                     className="btn btn-outline-primary"
@@ -639,17 +638,19 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
             </div>
 
             {/* Checkbox autologin */}
-            <div className="form-check mt-4 text-center">
-                <input
-                    type="checkbox"
-                    className="form-check-input"
-                    id="autologinCheck"
-                    checked={autologinEnabled}
-                    onChange={handleAutologinChange}
-                />
-                <label className="form-check-label" htmlFor="autologinCheck">
-                    {t("Automatically login with last used profile")}
-                </label>
+            <div className="mt-4 d-flex justify-content-center">
+                <div className="form-check mb-0">
+                    <input
+                        type="checkbox"
+                        className="form-check-input"
+                        id="autologinCheck"
+                        checked={autologinEnabled}
+                        onChange={handleAutologinChange}
+                    />
+                    <label className="form-check-label" htmlFor="autologinCheck">
+                        {t("Automatically login with last used profile")}
+                    </label>
+                </div>
             </div>
         </div>
     );
@@ -681,7 +682,8 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                         type="text"
                         className={`form-control ${formErrors.username ? "is-invalid" : ""}`}
                         id="username"
-                        placeholder="es. mario.rossi"
+                        autoComplete="username"
+                        placeholder={t("onboarding.example.username")}
                         value={formData.username}
                         onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                         disabled={loading}
@@ -704,7 +706,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                         type="text"
                         className={`form-control ${formErrors.displayName ? "is-invalid" : ""}`}
                         id="displayName"
-                        placeholder="es. Mario Rossi"
+                        placeholder={t("onboarding.example.displayName")}
                         value={formData.displayName}
                         onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
                         disabled={loading}
@@ -726,7 +728,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                         type="email"
                         className={`form-control ${formErrors.email ? "is-invalid" : ""}`}
                         id="email"
-                        placeholder="es. mario@esempio.it"
+                        placeholder={t("onboarding.example.email")}
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                         disabled={loading}
@@ -818,28 +820,13 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
             <div className="onboarding-container">
                 {/* Language Switcher */}
                 <div className="position-absolute top-0 end-0 p-3">
-                    <div className="btn-group btn-group-sm onboarding-lang" role="group" aria-label="Language">
-                        <button 
-                            type="button" 
-                            className={`btn ${i18n.language === 'it' ? 'btn-primary' : 'btn-outline-primary'}`}
-                            onClick={() => changeLanguage('it')}
-                        >
-                            IT
-                        </button>
-                        <button 
-                            type="button" 
-                            className={`btn ${i18n.language === 'en' ? 'btn-primary' : 'btn-outline-primary'}`}
-                            onClick={() => changeLanguage('en')}
-                        >
-                            EN
-                        </button>
-                    </div>
+                    <LanguageMenu onChange={changeLanguage} />
                 </div>
 
                 {/* Header */}
                 <div className="onboarding-header text-center mb-4">
                     <div className="onboarding-logo mb-3">
-                        <img src={Logo} alt="LibrePM Logo" />
+                        <img src={Logo} alt="" />
                     </div>
                     <h2 className="onboarding-title">LibrePM</h2>
                     <p className="text-muted">{t("Project Management Suite")}</p>
@@ -880,7 +867,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
 
             </div>
 
-            {/* Stili della pagina: token brand da premium.css / librepm-shell.css */}
+            {/* Page styles: brand tokens from premium.css / librepm-shell.css */}
             <style>{`
                 html, body, #root {
                     overflow: auto !important;
@@ -889,20 +876,20 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
 
                 .onboarding-page {
                     --ob-ease: cubic-bezier(.22, 1, .36, 1);
-                    --ob-radius: 20px;
+                    --ob-radius: 1.25rem;
                     min-height: 100vh;
                     display: flex;
                     align-items: flex-start;
                     justify-content: center;
                     background: var(--jl-sidebar-bg);
-                    padding: 24px 16px;
+                    padding: 1.5rem 1rem;
                     position: relative;
                     z-index: 1;
                     overflow: hidden auto;
                     isolation: isolate;
                 }
 
-                /* Bagliori soffusi del brand, deriva lenta */
+                /* Soft brand glows, drifting slowly */
                 .onboarding-backdrop {
                     position: fixed;
                     inset: -20%;
@@ -919,8 +906,8 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                     color: var(--jl-text-primary);
                     border: 1px solid rgba(255, 255, 255, .08);
                     border-radius: var(--ob-radius);
-                    padding: 40px;
-                    max-width: 480px;
+                    padding: 2.5rem;
+                    max-width: 30rem;
                     width: 100%;
                     box-shadow: 0 1px 2px rgba(16, 45, 72, .08), 0 24px 64px rgba(6, 20, 34, .45);
                     position: relative;
@@ -930,7 +917,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 }
 
                 .onboarding-lang .btn {
-                    min-width: 40px;
+                    min-width: 2.5rem;
                     font-weight: 600;
                     letter-spacing: .04em;
                     transition: background-color .2s ease, color .2s ease, border-color .2s ease;
@@ -941,9 +928,12 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 }
 
                 .onboarding-logo img {
-                    width: 80px;
-                    height: 80px;
-                    border-radius: 18px;
+                    width: 5rem;
+                    height: 5rem;
+                    padding: 0.625rem;
+                    object-fit: contain;
+                    background: var(--logo-tile);
+                    border-radius: 1.125rem;
                     box-shadow: 0 8px 24px rgba(16, 45, 72, .18);
                     animation: ob-pop .7s var(--ob-ease) .18s backwards;
                 }
@@ -952,7 +942,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                     font-weight: 700;
                     letter-spacing: -.025em;
                     color: var(--jl-text-primary);
-                    margin-bottom: 4px;
+                    margin-bottom: 0.25rem;
                 }
 
                 .onboarding-content {
@@ -971,12 +961,12 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 }
 
                 .onboarding-alert {
-                    border-radius: 12px;
+                    border-radius: 0.75rem;
                     animation: ob-fade-up .3s var(--ob-ease) backwards;
                 }
 
                 .onboarding-page .form-control {
-                    border-radius: 10px;
+                    border-radius: 0.625rem;
                     transition: border-color .2s ease, box-shadow .2s ease;
                 }
 
@@ -990,7 +980,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 }
 
                 .onboarding-page .btn {
-                    border-radius: 10px;
+                    border-radius: 0.625rem;
                     transition: background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease, transform .15s ease;
                 }
 
@@ -1003,28 +993,28 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 }
 
                 .onboarding-page .input-group > .form-control {
-                    border-radius: 10px 0 0 10px;
+                    border-radius: 0.625rem 0 0 0.625rem;
                 }
 
                 .onboarding-page .input-group > .btn {
-                    border-radius: 0 10px 10px 0;
+                    border-radius: 0 0.625rem 0.625rem 0;
                 }
 
                 .profiles-grid {
                     display: flex;
                     flex-direction: column;
-                    gap: 12px;
+                    gap: 0.75rem;
                 }
 
                 .profile-card {
                     display: flex;
                     flex-wrap: wrap;
                     align-items: center;
-                    gap: 16px;
-                    padding: 16px;
+                    gap: 1rem;
+                    padding: 1rem;
                     background: var(--jl-bg-card);
                     border: 1px solid var(--jl-border-color);
-                    border-radius: 14px;
+                    border-radius: 0.875rem;
                     cursor: pointer;
                     position: relative;
                     transition: border-color .25s ease, background-color .25s ease, box-shadow .25s ease, transform .25s var(--ob-ease);
@@ -1057,8 +1047,8 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 }
 
                 .profile-avatar {
-                    width: 48px;
-                    height: 48px;
+                    width: 3rem;
+                    height: 3rem;
                     border-radius: 50%;
                     background: linear-gradient(135deg, var(--jl-primary), var(--jl-accent));
                     display: flex;
@@ -1078,7 +1068,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 .avatar-initials {
                     color: #fff;
                     font-weight: 600;
-                    font-size: 16px;
+                    font-size: 1rem;
                 }
 
                 .profile-info {
@@ -1101,14 +1091,14 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 .profile-actions {
                     display: flex;
                     align-items: center;
-                    gap: 8px;
+                    gap: 0.5rem;
                     margin-left: auto;
                 }
 
                 .delete-btn {
                     opacity: 0;
                     transition: opacity .2s ease;
-                    padding: 4px 8px;
+                    padding: 0.25rem 0.5rem;
                 }
 
                 .profile-card:hover .delete-btn,
@@ -1134,8 +1124,8 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                 .profile-login-form {
                     flex-basis: 100%;
                     width: 100%;
-                    margin-top: 4px;
-                    padding-top: 16px;
+                    margin-top: 0.25rem;
+                    padding-top: 1rem;
                     border-top: 1px solid var(--jl-border-color);
                     animation: ob-expand .35s var(--ob-ease) backwards;
                 }
@@ -1172,13 +1162,13 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
 
                 @media (max-width: 480px) {
                     .onboarding-container {
-                        padding: 56px 20px 24px;
-                        border-radius: 16px;
+                        padding: 3.5rem 1.25rem 1.5rem;
+                        border-radius: 1rem;
                     }
 
                     .profile-card {
-                        gap: 12px;
-                        padding: 14px;
+                        gap: 0.75rem;
+                        padding: 0.875rem;
                     }
                 }
 

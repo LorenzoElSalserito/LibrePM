@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import { Tooltip } from 'react-tooltip';
 import PortalModal from '../components/PortalModal.jsx';
 import { useTranslation } from 'react-i18next';
 import { useModal } from '../hooks/useModal.js';
+import { localeTag, labelled } from "../utils/format.js";
+import { useManagesProject } from "../hooks/useManagesProject.js";
 
 // Format date as YYYY-MM-DD using local time (avoids DST/UTC shift bugs)
 const toLocalDateStr = (d) => {
@@ -15,10 +17,13 @@ const toLocalDateStr = (d) => {
 };
 
 const ResourcePage = ({ shell }) => {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const modal = useModal();
     const [projects, setProjects] = useState([]);
     const [selectedProjectId, setSelectedProjectId] = useState('');
+    // Whether a person is overloaded is shown only to who manages the team (PRD-08); the others see the planned hours.
+    const managesTeam = useManagesProject(selectedProjectId, shell?.currentUser?.id,
+        projects.find((p) => p.id === selectedProjectId)?.ownerId);
     const [allocations, setAllocations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
@@ -34,60 +39,21 @@ const ResourcePage = ({ shell }) => {
     const [availableMembers, setAvailableMembers] = useState([]);
     const [addingMember, setAddingMember] = useState(false);
 
-    useEffect(() => {
-        shell?.setTitle?.(t("Resources & Workload"));
-        shell?.setHeaderActions?.(
-            <div className="d-flex gap-2 align-items-center">
-                <select
-                    className="form-select form-select-sm"
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId(e.target.value)}
-                    style={{ width: 200 }}
-                >
-                    {projects.map(p => (
-                        <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                </select>
-                <button
-                    className="btn btn-sm btn-outline-secondary"
-                    onClick={loadAllocations}
-                    title={t("Refresh")}
-                >
-                    <i className="bi bi-arrow-clockwise"></i>
-                </button>
-            </div>
-        );
-
-        loadProjects();
-
-        return () => {
-            shell?.setHeaderActions?.(null);
-        };
-    }, [shell, selectedProjectId, projects, t]);
-
-    useEffect(() => {
-        if (selectedProjectId) {
-            loadAllocations();
-        } else {
-            setAllocations([]);
-        }
-    }, [selectedProjectId, startDate, rangeDays]);
-
-    const loadProjects = async () => {
+    const loadProjects = useCallback(async () => {
         try {
             const list = await librepm.projectsList({ archived: false });
             setProjects(list);
             if (list.length > 0) {
-                setSelectedProjectId(list[0].id);
+                setSelectedProjectId(previous => list.some(p => p.id === previous) ? previous : list[0].id);
             }
         } catch (e) {
             toast.error(t("Error loading"));
         } finally {
             setLoading(false);
         }
-    };
+    }, [t]);
 
-    const loadAllocations = async () => {
+    const loadAllocations = useCallback(async () => {
         try {
             setLoading(true);
             const start = new Date(startDate);
@@ -103,7 +69,46 @@ const ResourcePage = ({ shell }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [selectedProjectId, startDate, rangeDays, t]);
+
+    useEffect(() => {
+        shell?.setTitle?.(t("Resources & Workload"));
+        shell?.setHeaderActions?.(
+            <div className="d-flex gap-2 align-items-center">
+                <select aria-label={t("Project")}
+                    className="form-select form-select-sm"
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                    style={{ width: "12.5rem" }}
+                >
+                    {projects.map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                </select>
+                <button
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={loadAllocations}
+                    title={t("Refresh")}
+                >
+                    <i className="bi bi-arrow-clockwise"></i>
+                </button>
+            </div>
+        );
+
+        return () => {
+            shell?.setHeaderActions?.(null);
+        };
+    }, [shell, selectedProjectId, projects, t, loadAllocations]);
+
+    useEffect(() => { loadProjects(); }, [loadProjects]);
+
+    useEffect(() => {
+        if (selectedProjectId) {
+            loadAllocations();
+        } else {
+            setAllocations([]);
+        }
+    }, [selectedProjectId, loadAllocations]);
 
     const handleMemberClick = (userId, userName) => {
         setSelectedUser({ id: userId, name: userName });
@@ -190,7 +195,7 @@ const ResourcePage = ({ shell }) => {
             setAvailableMembers(prev => prev.filter(u => u.id !== userId));
             loadAllocations();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         } finally {
             setAddingMember(false);
         }
@@ -207,7 +212,7 @@ const ResourcePage = ({ shell }) => {
             setShowMemberModal(false);
             loadAllocations();
         } catch (e) {
-            toast.error(t("Deletion error") + ": " + e.message);
+            toast.error(labelled(t("Deletion error"), e.message));
         }
     };
 
@@ -220,7 +225,7 @@ const ResourcePage = ({ shell }) => {
     }
 
     const getCellColor = (minutes) => {
-        if (!minutes) return 'bg-light cursor-pointer';
+        if (!minutes || !managesTeam) return 'bg-light cursor-pointer';
         const hours = minutes / 60;
         if (hours <= 4) return 'bg-success-subtle text-success-emphasis cursor-pointer'; // Optimal
         if (hours <= 8) return 'bg-warning-subtle text-warning-emphasis cursor-pointer'; // Full
@@ -234,9 +239,9 @@ const ResourcePage = ({ shell }) => {
             {/* Toolbar */}
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <div className="d-flex gap-3 align-items-center">
-                    <select
+                    <select aria-label={t("Project")}
                         className="form-select"
-                        style={{ maxWidth: 300 }}
+                        style={{ maxWidth: "18.75rem" }}
                         value={selectedProjectId}
                         onChange={(e) => setSelectedProjectId(e.target.value)}
                     >
@@ -245,17 +250,17 @@ const ResourcePage = ({ shell }) => {
                         ))}
                     </select>
 
-                    <input
+                    <input aria-label={t("Start date")}
                         type="date"
                         className="form-control"
-                        style={{ maxWidth: 180 }}
+                        style={{ maxWidth: "11.25rem" }}
                         value={startDate}
                         onChange={(e) => setStartDate(e.target.value)}
                     />
 
-                    <select
+                    <select aria-label={t("Period")}
                         className="form-select"
-                        style={{ maxWidth: 150 }}
+                        style={{ maxWidth: "9.375rem" }}
                         value={rangeDays}
                         onChange={(e) => setRangeDays(parseInt(e.target.value))}
                     >
@@ -277,18 +282,18 @@ const ResourcePage = ({ shell }) => {
 
             {/* Resource Grid */}
             <div className="card border-0 shadow-sm">
-                <div className="table-responsive" style={{ overflowX: 'auto' }}>
-                    <table className="table table-bordered mb-0" style={{ minWidth: 800 }}>
+                <div className="table-responsive" style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label={t("Resources & Workload")}>
+                    <table className="table table-bordered mb-0" style={{ minWidth: "50rem" }}>
                         <thead className="bg-light">
                         <tr>
-                            <th style={{ width: 200, minWidth: 200 }} className="ps-4 py-3">{t("Member")}</th>
+                            <th style={{ width: "12.5rem", minWidth: "12.5rem" }} className="ps-4 py-3">{t("Member")}</th>
                             {dates.map(d => (
-                                <th key={toLocalDateStr(d)} className="text-center small py-3" style={{ width: 100, minWidth: 100 }}>
-                                    <div className="fw-bold">{d.toLocaleDateString(i18n.language, { weekday: 'short' })}</div>
+                                <th key={toLocalDateStr(d)} className="text-center small py-3" style={{ width: "6.25rem", minWidth: "6.25rem" }}>
+                                    <div className="fw-bold">{d.toLocaleDateString(localeTag(), { weekday: 'short' })}</div>
                                     <div className="text-muted">{d.getDate()}</div>
                                 </th>
                             ))}
-                            <th className="text-center small py-3" style={{ minWidth: 90 }}>
+                            <th className="text-center small py-3" style={{ minWidth: "5.625rem" }}>
                                 <div className="fw-bold">{t("Est.")}</div>
                                 <div className="text-muted">{t("Act.")}</div>
                             </th>
@@ -310,7 +315,7 @@ const ResourcePage = ({ shell }) => {
                                         onClick={() => handleMemberClick(user.userId, user.userName)}
                                     >
                                         <div className="d-flex align-items-center">
-                                            <div className="avatar-circle bg-secondary text-white me-2 d-flex align-items-center justify-content-center" style={{width: 32, height: 32, borderRadius: '50%'}}>
+                                            <div className="avatar-circle me-2 d-flex align-items-center justify-content-center" style={{width: "2rem", height: "2rem", borderRadius: '50%'}}>
                                                 {user.userName.substring(0, 2).toUpperCase()}
                                             </div>
                                             <div className="text-truncate fw-medium">{user.userName}</div>
@@ -334,7 +339,7 @@ const ResourcePage = ({ shell }) => {
                                                             {hours}h
                                                         </div>
                                                         <Tooltip id={`tooltip-${user.userId}-${dateStr}`} place="top">
-                                                            {hours} {t("estimated hours")}
+                                                            {t("{{count}} estimated hours", { count: hours })}
                                                         </Tooltip>
                                                     </>
                                                 )}
@@ -342,7 +347,7 @@ const ResourcePage = ({ shell }) => {
                                         );
                                     })}
                                     {/* Summary: estimated vs actual */}
-                                    <td className="text-center align-middle p-1 bg-white border-start fw-medium small" style={{ minWidth: 90 }}>
+                                    <td className="text-center align-middle p-1 bg-white border-start fw-medium small" style={{ minWidth: "5.625rem" }}>
                                         <div>{((user.totalEstimatedMinutes || 0) / 60).toFixed(1)}h</div>
                                         <div className={`small ${(user.totalActualMinutes || 0) > (user.totalEstimatedMinutes || 0) ? 'text-danger' : 'text-success'}`}>
                                             {((user.totalActualMinutes || 0) / 60).toFixed(1)}h
@@ -356,32 +361,32 @@ const ResourcePage = ({ shell }) => {
                 </div>
             </div>
 
-            <div className="d-flex gap-3 mt-3 small text-muted">
+            {managesTeam && <div className="d-flex gap-3 mt-3 small text-muted">
                 <div className="d-flex align-items-center gap-1">
-                    <div className="rounded bg-success-subtle border border-success-subtle" style={{width: 16, height: 16}}></div>
+                    <div className="rounded bg-success-subtle border border-success-subtle" style={{width: "1rem", height: "1rem"}}></div>
                     <span>{t("Optimal")}</span>
                 </div>
                 <div className="d-flex align-items-center gap-1">
-                    <div className="rounded bg-warning-subtle border border-warning-subtle" style={{width: 16, height: 16}}></div>
+                    <div className="rounded bg-warning-subtle border border-warning-subtle" style={{width: "1rem", height: "1rem"}}></div>
                     <span>{t("Full")}</span>
                 </div>
                 <div className="d-flex align-items-center gap-1">
-                    <div className="rounded bg-danger-subtle border border-danger-subtle" style={{width: 16, height: 16}}></div>
+                    <div className="rounded bg-danger-subtle border border-danger-subtle" style={{width: "1rem", height: "1rem"}}></div>
                     <span>{t("Overload")}</span>
                 </div>
-            </div>
+            </div>}
 
             {/* Task Management Modal */}
             {showTaskModal && (
-                 <PortalModal onClick={() => setShowTaskModal(false)} className="modal-dialog-centered">
+                 <PortalModal labelledBy="resource-tasks-title" onClick={() => setShowTaskModal(false)} className="modal-dialog-centered">
                     <div className="modal-content">
                         <div className="modal-header">
-                            <h5 className="modal-title">{t("Task")}: {selectedUser?.name}</h5>
-                            <button type="button" className="btn-close" onClick={() => setShowTaskModal(false)}></button>
+                            <h5 id="resource-tasks-title" className="modal-title">{labelled(t("Task"), selectedUser?.name)}</h5>
+                            <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowTaskModal(false)}></button>
                         </div>
                         <div className="modal-body">
                             <p className="text-muted small mb-3">
-                                {t("Day:")} <strong>{new Date(selectedDate).toLocaleDateString()}</strong>
+                                {t("Day:")} <strong>{new Date(selectedDate).toLocaleDateString(localeTag())}</strong>
                             </p>
 
                             {userTasks.length === 0 ? (
@@ -417,11 +422,11 @@ const ResourcePage = ({ shell }) => {
 
             {/* Add Member Modal */}
             {showAddMemberModal && (
-                <PortalModal onClick={() => setShowAddMemberModal(false)} className="modal-dialog-centered">
+                <PortalModal labelledBy="resource-add-title" onClick={() => setShowAddMemberModal(false)} className="modal-dialog-centered">
                     <div className="modal-content">
                         <div className="modal-header">
-                            <h5 className="modal-title">{t("Add Member")}</h5>
-                            <button type="button" className="btn-close" onClick={() => setShowAddMemberModal(false)}></button>
+                            <h5 id="resource-add-title" className="modal-title">{t("Add Member")}</h5>
+                            <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowAddMemberModal(false)}></button>
                         </div>
                         <div className="modal-body">
                             {availableMembers.length === 0 ? (
@@ -431,7 +436,7 @@ const ResourcePage = ({ shell }) => {
                                     {availableMembers.map(user => (
                                         <div key={user.id} className="list-group-item d-flex justify-content-between align-items-center">
                                             <div className="d-flex align-items-center gap-2">
-                                                <div className="avatar-circle bg-secondary text-white d-flex align-items-center justify-content-center" style={{width: 32, height: 32, borderRadius: '50%'}}>
+                                                <div className="avatar-circle d-flex align-items-center justify-content-center" style={{width: "2rem", height: "2rem", borderRadius: '50%'}}>
                                                     {(user.displayName || user.username).substring(0, 2).toUpperCase()}
                                                 </div>
                                                 <div>
@@ -440,7 +445,7 @@ const ResourcePage = ({ shell }) => {
                                                 </div>
                                                 {user.ghost && <span className="badge bg-secondary-subtle text-secondary">{t("Virtual")}</span>}
                                             </div>
-                                            <button
+                                            <button aria-label={t("Add")} title={t("Add")}
                                                 className="btn btn-sm btn-outline-primary"
                                                 onClick={() => handleAddMember(user.id)}
                                                 disabled={addingMember}
@@ -461,11 +466,11 @@ const ResourcePage = ({ shell }) => {
 
             {/* Member Management Modal */}
             {showMemberModal && (
-                 <PortalModal onClick={() => setShowMemberModal(false)} className="modal-dialog-centered">
+                 <PortalModal labelledBy="resource-member-title" onClick={() => setShowMemberModal(false)} className="modal-dialog-centered">
                     <div className="modal-content">
                         <div className="modal-header">
-                            <h5 className="modal-title">{t("Member Management:")} {selectedUser?.name}</h5>
-                            <button type="button" className="btn-close" onClick={() => setShowMemberModal(false)}></button>
+                            <h5 id="resource-member-title" className="modal-title">{t("Member Management:")} {selectedUser?.name}</h5>
+                            <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowMemberModal(false)}></button>
                         </div>
                         <div className="modal-body">
                             <div className="d-flex flex-column gap-3">

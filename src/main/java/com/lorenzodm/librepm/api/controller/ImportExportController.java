@@ -1,5 +1,9 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
+import com.lorenzodm.librepm.core.entity.ImportExportJob;
+import com.lorenzodm.librepm.security.ChecksOwnPermissions;
+import com.lorenzodm.librepm.service.ProjectAccess;
 import com.lorenzodm.librepm.api.dto.response.ImportExportJobResponse;
 import com.lorenzodm.librepm.api.mapper.ImportExportJobMapper;
 import com.lorenzodm.librepm.service.CsvImportService;
@@ -16,19 +20,30 @@ import java.util.List;
  * PRD-14-BR-002: imports use staging/validation before commit.
  */
 @RestController
+@ChecksOwnPermissions
 @RequestMapping("/api/users/{userId}/projects/{projectId}")
 public class ImportExportController {
 
     private final ProjectExportService exportService;
     private final CsvImportService csvImportService;
     private final ImportExportJobMapper jobMapper;
+    private final ProjectAccess access;
 
     public ImportExportController(ProjectExportService exportService,
                                    CsvImportService csvImportService,
-                                   ImportExportJobMapper jobMapper) {
+                                   ImportExportJobMapper jobMapper,
+                                   ProjectAccess access) {
         this.exportService = exportService;
         this.csvImportService = csvImportService;
         this.jobMapper = jobMapper;
+        this.access = access;
+    }
+
+    /** A job of this project: an export of another project is not reachable through this one. */
+    private ImportExportJob job(String projectId, String jobId) {
+        ImportExportJob job = exportService.getJob(jobId);
+        if (!projectId.equals(job.getProjectId())) throw new ResourceNotFoundException("Job not found");
+        return job;
     }
 
     // --- Export endpoints ---
@@ -41,6 +56,7 @@ public class ImportExportController {
     public ResponseEntity<ImportExportJobResponse> exportCsv(
             @PathVariable String userId,
             @PathVariable String projectId) {
+        access.require(userId, projectId, "PROJECT_READ");
         return ResponseEntity.ok(jobMapper.toResponse(exportService.exportProjectCsv(userId, projectId)));
     }
 
@@ -52,6 +68,7 @@ public class ImportExportController {
     public ResponseEntity<ImportExportJobResponse> exportJson(
             @PathVariable String userId,
             @PathVariable String projectId) {
+        access.require(userId, projectId, "PROJECT_READ");
         return ResponseEntity.ok(jobMapper.toResponse(exportService.exportProjectJson(userId, projectId)));
     }
 
@@ -63,6 +80,7 @@ public class ImportExportController {
     public ResponseEntity<ImportExportJobResponse> exportCharter(
             @PathVariable String userId,
             @PathVariable String projectId) {
+        access.require(userId, projectId, "PROJECT_READ");
         return ResponseEntity.ok(jobMapper.toResponse(exportService.exportCharterJson(userId, projectId)));
     }
 
@@ -78,6 +96,7 @@ public class ImportExportController {
             @PathVariable String userId,
             @PathVariable String projectId,
             @RequestBody String csvContent) {
+        access.require(userId, projectId, "TASK_WRITE");
         return ResponseEntity.ok(jobMapper.toResponse(
                 csvImportService.importTasksCsv(userId, projectId, csvContent)));
     }
@@ -103,7 +122,7 @@ public class ImportExportController {
             @PathVariable String userId,
             @PathVariable String projectId,
             @PathVariable String jobId) {
-        return ResponseEntity.ok(jobMapper.toResponse(exportService.getJob(jobId)));
+        return ResponseEntity.ok(jobMapper.toResponse(job(projectId, jobId)));
     }
 
     /**
@@ -115,7 +134,7 @@ public class ImportExportController {
             @PathVariable String userId,
             @PathVariable String projectId,
             @PathVariable String jobId) {
-        var job = exportService.getJob(jobId);
+        var job = job(projectId, jobId);
         if (job.getResultPayload() == null) {
             return ResponseEntity.noContent().build();
         }

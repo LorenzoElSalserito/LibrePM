@@ -1,0 +1,106 @@
+/* Table view of the Planner: filters, saved views, table, split view and task detail. Tokens only (tokens.css). */
+
+.jl-wi { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; height: 100%; }
+
+/* Mode switch in the page actions: two buttons, the current one pressed. */
+.jl-mode-switch { display: inline-flex; border: var(--border-width) solid var(--control-border); border-radius: var(--radius-md); overflow: hidden; }
+.jl-mode-switch .btn { border: 0; border-radius: 0; min-height: 2rem; display: inline-flex; align-items: center; gap: var(--space-1);
+  background: var(--card-bg); color: var(--text-color); }
+.jl-mode-switch .btn:hover { background: var(--surface-muted); color: var(--text-color); }
+.jl-mode-switch .btn:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: calc(-1 * var(--focus-width)); }
+.jl-mode-switch .btn[aria-pressed="true"], .jl-mode-switch .btn[aria-pressed="true"]:hover { background: var(--brand-primary); color: var(--text-on-brand); }
+.jl-mode-switch .btn + .btn { border-inline-start: var(--border-width) solid var(--control-border); }
+
+/* Controls */
+.jl-wi-controls { display: flex; flex-direction: column; gap: var(--space-2); }
+.jl-wi-views, .jl-wi-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.jl-wi-saved { width: auto; min-width: 12rem; max-width: 20rem; }
+.jl-wi-name .form-control { width: 16rem; max-width: 100%; }
+.jl-wi-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.jl-wi-field { display: flex; flex-direction: column; min-width: 9rem; }
+.jl-wi-field .form-label { margin-bottom: var(--space-1); font-size: var(--font-size-xs); font-weight: 600; color: var(--text-muted); }
+.jl-wi-search { min-width: 14rem; flex: 1 1 14rem; max-width: 22rem; }
+.jl-wi-overdue { margin: 0 0 var(--space-1); min-height: 2rem; display: flex; align-items: center; gap: var(--space-2); }
+.jl-wi-overdue .form-check-input { margin-top: 0; }
+.jl-wi-columns { position: relative; }
+.jl-wi-popover { position: absolute; z-index: var(--z-dropdown); inset-inline-start: 0; top: calc(100% + var(--space-1)); min-width: 12rem; margin: 0;
+  padding: var(--space-3); background: var(--card-bg); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-lg);
+  box-shadow: var(--overlay-shadow); }
+.jl-wi-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: 1.75rem; }
+.jl-wi-count { margin: 0; font-size: var(--font-size-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.jl-wi-count:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: var(--focus-offset); border-radius: var(--radius-xs); }
+.jl-wi-chips { display: contents; list-style: none; }
+.jl-wi-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 1.75rem; padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-full); background: var(--primary-subtle);
+  color: var(--text-color); font-size: var(--font-size-xs); font-weight: 600;
+  transition: background-color var(--motion-fast) var(--ease-enter), border-color var(--motion-fast) var(--ease-enter); }
+.jl-wi-chip:hover { border-color: var(--primary-color); }
+.jl-wi-chip:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: var(--focus-offset); }
+
+/* Split view: the table column width comes from --jl-split; the handle is a var(--space-3) target around a 1px line. */
+.jl-split { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
+.jl-split.has-detail { grid-template-columns: minmax(0, var(--jl-split)) var(--space-3) minmax(0, 1fr); }
+.jl-split-primary, .jl-split-secondary { min-width: 0; min-height: 0; overflow: auto; }
+.jl-split-handle { position: relative; cursor: col-resize; touch-action: none; }
+.jl-split-handle::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 50%; width: var(--border-width); background: var(--border-color);
+  transition: background-color var(--motion-fast) var(--ease-enter), width var(--motion-fast) var(--ease-enter); }
+.jl-split-handle:hover::before, .jl-split-handle:focus-visible::before { width: var(--border-width-accent); margin-inline-start: calc(var(--border-width) * -1); background: var(--primary-color); }
+.jl-split-handle:focus-visible { outline: none; }
+/* Grip at rest: the 1px line alone is too faint to read as a control (WCAG 1.4.11). */
+.jl-split-handle::after { content: ""; position: absolute; inset-block-start: 50%; inset-inline-start: 50%;
+  width: var(--space-1); height: var(--space-8); transform: translate(-50%, -50%); border-radius: var(--radius-xs); background: var(--text-muted); }
+@media (max-width: 899.98px) {
+  .jl-split.has-detail { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  .jl-split-handle { display: none; }
+}
+
+/* Table */
+.jl-wi-scroll { overflow: auto; border: var(--border-width) solid var(--border-color); border-radius: var(--radius-lg); background: var(--card-bg); }
+.jl-wi-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
+.jl-wi-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-muted); border-bottom: var(--border-width) solid var(--border-color);
+  padding: 0; text-align: start; white-space: nowrap; }
+.jl-wi-sort { display: inline-flex; align-items: center; gap: var(--space-1); width: 100%; min-height: 2.25rem; padding: var(--space-2) var(--space-3);
+  border: 0; background: none; color: var(--text-color); font-size: var(--font-size-xs); font-weight: 700; letter-spacing: .02em; text-align: start; }
+.jl-wi-sort .bi { color: var(--text-muted); font-size: .85em; }
+[aria-sort="ascending"] .jl-wi-sort .bi, [aria-sort="descending"] .jl-wi-sort .bi { color: var(--primary-color); }
+.jl-wi-sort:hover { background: var(--primary-subtle); }
+.jl-wi-sort:focus-visible, .jl-wi-open:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: calc(-1 * var(--focus-width)); }
+.jl-wi-table td, .jl-wi-table tbody th { padding: var(--space-2) var(--space-3); border-bottom: var(--border-width) solid var(--border-color);
+  vertical-align: middle; text-align: start; font-weight: 400; }
+.jl-wi-table tbody tr:last-child > * { border-bottom: 0; }
+.jl-wi-table tbody tr:not(.jl-wi-group) { cursor: pointer; transition: background-color var(--motion-fast) var(--ease-enter); }
+.jl-wi-table tbody tr:not(.jl-wi-group):hover { background: var(--surface-muted); }
+/* Selected row: tint plus a bar at the start edge, so it does not rely on colour alone (WCAG 1.4.1). */
+.jl-wi-table tbody tr.is-selected { background: var(--primary-subtle); }
+.jl-wi-table tbody tr.is-selected > :first-child { box-shadow: inset var(--border-width-accent) 0 0 var(--primary-color); }
+.jl-wi-col-title { min-width: 14rem; }
+.jl-wi-col-reference, .jl-wi-col-deadline, .jl-wi-col-estimate { white-space: nowrap; }
+.jl-wi-open { padding: 0; border: 0; background: none; color: var(--text-color); font-weight: 600; text-align: start; }
+.jl-wi-open:hover { color: var(--primary-color); text-decoration: underline; text-underline-offset: .2em; }
+.jl-wi-group th { padding: var(--space-2) var(--space-3); background: var(--card-bg); border-bottom: var(--border-width) solid var(--border-color);
+  font-size: var(--font-size-xs); font-weight: 700; letter-spacing: .02em; color: var(--text-color); }
+.jl-wi-group .jl-wi-count { display: inline; margin-inline-start: var(--space-2); font-weight: 600; }
+.jl-overdue { color: var(--danger-color); font-weight: 600; }
+.jl-overdue-label { display: inline-block; margin-inline-start: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-full);
+  background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); font-size: var(--font-size-xs); font-weight: 600; }
+.jl-wi-empty { margin: 0; padding: var(--space-8) var(--space-4); text-align: center; color: var(--text-muted);
+  border: var(--border-width) dashed var(--border-color); border-radius: var(--radius-lg); }
+
+/* Detail */
+.jl-wi-detail { display: flex; flex-direction: column; gap: var(--space-4); height: 100%; padding: var(--space-4);
+  background: var(--card-bg); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-lg); }
+.jl-wi-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.jl-wi-detail-titles { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.jl-wi-detail h2 { margin: 0; font-size: var(--font-size-lg); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+.jl-wi-detail h2:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: var(--focus-offset); border-radius: var(--radius-xs); }
+.jl-wi-detail-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-3); }
+.jl-wi-detail-fields .form-label { margin: 0; font-size: var(--font-size-sm); font-weight: 600; }
+.jl-wi-detail-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; font-size: var(--font-size-sm); }
+.jl-wi-detail-facts dt { font-weight: 600; color: var(--text-muted); }
+.jl-wi-detail-facts dd { margin: 0; }
+.jl-wi-detail-text { margin: 0; max-width: 65ch; white-space: pre-wrap; font-size: var(--font-size-sm); color: var(--text-color); }
+.jl-wi-detail-actions { margin-top: auto; display: flex; gap: var(--space-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .jl-wi-chip, .jl-split-handle::before, .jl-wi-table tbody tr { transition: none; }
+}

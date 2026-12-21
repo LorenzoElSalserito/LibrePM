@@ -1,0 +1,8 @@
+.privacy-notice-backdrop { position: fixed; inset: 0; z-index: 10050; display: grid; place-items: center; padding: var(--space-4); background: var(--overlay-backdrop); }
+.privacy-notice { width: min(40rem, 100%); max-height: calc(100dvh - 2rem); overflow: auto; padding: var(--space-6); border-radius: var(--radius-lg); background: var(--card-bg); color: var(--text-color); box-shadow: var(--overlay-shadow); font-family: var(--font-family-sans); }
+.privacy-notice h2 { font-size: 1.25rem; font-weight: 600; }
+.privacy-notice p { color: var(--text-muted); line-height: 1.6; }
+.privacy-notice-remote { padding: var(--space-4); border-left: 4px solid var(--warning-color); background: var(--surface-muted); }
+.privacy-notice-check { display: flex; align-items: flex-start; gap: var(--space-3); margin-block: var(--space-6); }
+.privacy-notice-check input { flex: 0 0 auto; margin-top: 0.3125rem; }
+.privacy-notice :focus-visible { outline: var(--focus-width) solid var(--brand-accent); outline-offset: var(--focus-offset); }

@@ -25,8 +25,11 @@ try {
   run("backend bootJar", isWindows ? "gradlew.bat" : "./gradlew", ["bootJar"], repoRoot);
   pruneAndStageBackend();
   run("JRE", isWindows ? "npm.cmd" : "npm", ["run", "build:jre"], desktopDir);
+  run("SBOM backend", isWindows ? "gradlew.bat" : "./gradlew", ["writeSbomComponents"], repoRoot);
   run("renderer", isWindows ? "npm.cmd" : "npm", ["run", "build"], desktopDir);
   run("staging self-contained", process.execPath, ["scripts/prepare-self-contained.cjs"], desktopDir);
+  // Staging empties build-resources, and the SBOM reads the JRE staged there.
+  run("SBOM", process.execPath, ["scripts/sbom.cjs"], desktopDir);
   run("verifica packaging", isWindows ? "npm.cmd" : "npm", ["run", "verify:packaging"], desktopDir);
 } catch (error) {
   console.error(`[package-prepare] ${error.message}`);

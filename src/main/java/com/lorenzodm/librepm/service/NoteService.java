@@ -14,7 +14,7 @@ public interface NoteService {
     List<Note> listForTask(String userId, String taskId);
     List<Note> listForProject(String userId, String projectId);
 
-    // Metodi CRUD su singola nota (con verifica contesto)
+    // Single-note operations (with context check)
     Note get(String userId, String noteId);
     Note update(String userId, String noteId, UpdateNoteRequest request);
     void delete(String userId, String noteId);
@@ -29,7 +29,7 @@ public interface NoteService {
     // Backlinks (PRD-02-FR-005)
     List<Note> getBacklinks(String userId, String entityType, String entityId);
 
-    // Deprecati (da rimuovere dopo refactoring completo)
+    // Deprecated, to be removed after the refactoring
     Note create(String userId, String parentType, String parentId, CreateNoteRequest request);
     List<Note> list(String userId, String parentType, String parentId);
 }

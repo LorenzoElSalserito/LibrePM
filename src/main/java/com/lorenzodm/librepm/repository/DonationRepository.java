@@ -9,5 +9,6 @@ import java.util.List;
 @Repository
 public interface DonationRepository extends JpaRepository<Donation, String> {
     List<Donation> findByProjectIdOrderByDonationDateDesc(String projectId);
-    List<Donation> findByDonorIdOrderByDonationDateDesc(String donorId);
+
+    List<Donation> findByDonorId(String donorId);
 }

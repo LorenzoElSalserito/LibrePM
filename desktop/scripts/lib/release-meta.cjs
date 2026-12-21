@@ -57,6 +57,23 @@ function entries(body) {
   return result;
 }
 
+/** Entries of one released version in CHANGELOG.md, or null when the version has no section. */
+function sectionEntries(markdown, version) {
+  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`^## \\[${escaped}\\][^\\n]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m").exec(markdown);
+  return match ? entries(match[1]) : null;
+}
+
+/**
+ * Versions whose release-history.json entries differ from their CHANGELOG.md section. Every version counts, not only
+ * the current one: the packages carry the whole history (the deb changelog lists every release).
+ */
+function historyMismatches(markdown, data) {
+  return data.releases
+    .filter((release) => JSON.stringify(sectionEntries(markdown, release.version)) !== JSON.stringify(release.entries))
+    .map((release) => release.version);
+}
+
 function renderDebianChangelog(data, packageName, maintainer) {
   return data.releases.map((release) => {
     const bullets = (release.entries.length ? release.entries : ["Maintenance release."])
@@ -65,4 +82,4 @@ function renderDebianChangelog(data, packageName, maintainer) {
   }).join("\n");
 }
 
-module.exports = { paths, readJson, semver, currentVersion, history, isoDate, rfc2822, unreleased, entries, renderDebianChangelog };
+module.exports = { paths, readJson, semver, currentVersion, history, isoDate, rfc2822, unreleased, entries, sectionEntries, historyMismatches, renderDebianChangelog };

@@ -15,6 +15,11 @@ import com.lorenzodm.librepm.core.entity.User;
 import com.lorenzodm.librepm.repository.AppPreferenceRepository;
 import com.lorenzodm.librepm.repository.AssetRepository;
 import com.lorenzodm.librepm.repository.UserRepository;
+import com.lorenzodm.librepm.repository.DashboardLayoutRepository;
+import com.lorenzodm.librepm.repository.PersonalAccessTokenRepository;
+import com.lorenzodm.librepm.service.webhook.Webhooks;
+import com.lorenzodm.librepm.repository.ImportRecoveryCaseRepository;
+import com.lorenzodm.librepm.repository.WatcherRepository;
 import com.lorenzodm.librepm.core.entity.AuditEvent;
 import com.lorenzodm.librepm.service.AuditService;
 import com.lorenzodm.librepm.service.BootstrapService;
@@ -62,6 +67,11 @@ public class BootstrapServiceImpl implements BootstrapService {
     private final UserMapper userMapper;
     private final PasswordService passwordService;
     private final AuditService auditService;
+    private final WatcherRepository watcherRepository;
+    private final ImportRecoveryCaseRepository recoveryCases;
+    private final DashboardLayoutRepository dashboardLayouts;
+    private final PersonalAccessTokenRepository accessTokens;
+    private final Webhooks webhooks;
 
     /* Optional build properties for dynamic version injection */
     @Autowired(required = false)
@@ -82,13 +92,23 @@ public class BootstrapServiceImpl implements BootstrapService {
             AssetRepository assetRepository,
             UserMapper userMapper,
             PasswordService passwordService,
-            AuditService auditService) {
+            AuditService auditService,
+            WatcherRepository watcherRepository,
+            ImportRecoveryCaseRepository recoveryCases,
+            DashboardLayoutRepository dashboardLayouts,
+            PersonalAccessTokenRepository accessTokens,
+            Webhooks webhooks) {
+        this.accessTokens = accessTokens;
+        this.webhooks = webhooks;
+        this.recoveryCases = recoveryCases;
+        this.dashboardLayouts = dashboardLayouts;
         this.userRepository = userRepository;
         this.preferenceRepository = preferenceRepository;
         this.assetRepository = assetRepository;
         this.userMapper = userMapper;
         this.passwordService = passwordService;
         this.auditService = auditService;
+        this.watcherRepository = watcherRepository;
     }
 
     /**
@@ -110,7 +130,7 @@ public class BootstrapServiceImpl implements BootstrapService {
         log.debug("Caricamento dati bootstrap...");
 
         // Load all active non-ghost users (ghosts should not appear in profile picker)
-        List<User> users = userRepository.findByActiveTrueAndIsGhostFalse();
+        List<User> users = userRepository.findByActiveTrueAndIsGhostFalseAndActivationPendingFalse();
 
         // Sort by lastLoginAt descending (most recent first), handling nulls
         users.sort((a, b) -> {
@@ -217,6 +237,9 @@ public class BootstrapServiceImpl implements BootstrapService {
 
         if (!user.isActive()) {
             throw new ConflictException("Profilo non attivo: " + userId);
+        }
+        if (user.isActivationPending()) {
+            throw new ConflictException("Profilo senza accesso: " + userId);
         }
 
         // Update lastLoginAt
@@ -329,7 +352,13 @@ public class BootstrapServiceImpl implements BootstrapService {
             }
         }
 
-        // 3. Hard delete: removes record from DB
+        // 3. Hard delete: removes record from DB. SQLite runs without foreign key enforcement: what the person
+        // followed goes explicitly.
+        watcherRepository.deleteByUserId(userId);
+        recoveryCases.deleteByUserId(userId);
+        if (dashboardLayouts.existsById(userId)) dashboardLayouts.deleteById(userId);
+        accessTokens.deleteByUserId(userId);
+        webhooks.removeProfile(userId);
         // Foreign keys with ON DELETE CASCADE handle related data (projects, assets, sessions, teams)
         // Foreign keys with ON DELETE SET NULL handle assigned tasks
         userRepository.delete(user);
@@ -406,7 +435,7 @@ public class BootstrapServiceImpl implements BootstrapService {
             String lastUserId = getPreferenceValue(AppPreference.KEY_LAST_USER_ID, "");
             if (lastUserId.isBlank()) {
                 log.info("Auto-detect: trovati {} utenti ma nessun lastUserId. Cerco il più recente.", userCount);
-                List<User> realUsers = userRepository.findByActiveTrueAndIsGhostFalse();
+                List<User> realUsers = userRepository.findByActiveTrueAndIsGhostFalseAndActivationPendingFalse();
                 if (!realUsers.isEmpty()) {
                     // Pick the first one (should be most recent or random)
                     User candidate = realUsers.get(0);

@@ -1,0 +1,205 @@
+/* Suite contract from Claude AssociaGo; LibrePM keeps its own blue/teal palette. */
+/*
+ * Outfit, the LibrePM and AssociaGo typeface (SIL Open Font License 1.1, see ../assets/fonts/outfit/OFL.txt).
+ * Variable weight 100–900, bundled with the app: no network, no CDN. Two subsets, loaded only when the text
+ * needs them; anything outside them comes from the system fallback in --font-family-sans.
+ */
+@font-face {
+    font-family: "Outfit";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url("../assets/fonts/outfit/outfit-latin-wght-normal.woff2") format("woff2-variations"),
+         url("../assets/fonts/outfit/outfit-latin-wght-normal.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+        U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Outfit";
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url("../assets/fonts/outfit/outfit-latin-ext-wght-normal.woff2") format("woff2-variations"),
+         url("../assets/fonts/outfit/outfit-latin-ext-wght-normal.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+        U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+:root {
+    /* Sizes are in rem: one root size moves text, controls, spacing, radii and panels together.
+       Borders, focus rings and shadows stay in px, crisp at every size. */
+    --font-family-sans: "Outfit", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    /* Radii by role (suite contract §2.2): dense controls and scrollbars, controls, cards/menus/modals, hero surfaces, avatars. */
+    --radius-xs: 0.25rem;
+    --radius-sm: 0.375rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-full: 9999px;
+    /* Motion (suite contract §2.5): press, hover/focus, menus, modals. New animations touch only opacity,
+       transform, colours and shadows; the sidebar width transition predates the contract. */
+    --motion-press: 80ms;
+    --motion-fast: 130ms;
+    --motion-menu: 200ms;
+    --motion-modal: 280ms;
+    --ease-enter: cubic-bezier(.2, .75, .25, 1);
+    --motion-distance: 4px;
+    --brand-primary: #1a62a2;
+    --brand-hover: #124a7c;
+    --brand-navy: #102d48;
+    --brand-accent: #1a919a;
+    --brand-primary-rgb: 26, 98, 162;
+    --text-on-brand: #ffffff;
+    --sidebar-bg: #102d48;
+    --sidebar-text: #e5eef7;
+    --sidebar-muted: #b6c8d8;
+    --sidebar-hover: #ffffff12;
+    --sidebar-active: #1a919a33;
+    --sidebar-active-border: #56d5dc;
+    --jl-header-height: calc(3.5rem + var(--border-width));
+    --jl-sidebar-width: 15.5rem;
+    --jl-sidebar-collapsed: 4rem;
+    --jl-rightpanel-width: 17.5rem;
+    --focus-width: 2px;
+    --focus-offset: 2px;
+    --border-width: 1px;
+    --border-width-accent: 3px;
+    --space-12: 3rem;
+    --space-16: 4rem;
+    --font-size-xs: 0.8125rem;
+    --font-size-sm: 0.875rem;
+    --font-size-md: 1rem;
+    --font-size-lg: 1.125rem;
+    --font-size-xl: 1.25rem;
+    --font-size-2xl: 1.5rem;
+    --z-header: 20;
+    --z-dropdown: 1000;
+    --z-drawer: 1045;
+    /* Rail (suite §Shell 2.1): flat navy field in both themes, teal accent only for the current item and focus. */
+    --rail-text: #e5eef7;
+    --rail-muted: #b6c8d8;
+    --rail-link: #d3e1ee;
+    --rail-scroll: #4a6a8a;
+    --rail-accent: #56d5dc;
+    --rail-focus: #56d5dc;
+    --logo-tile: #ffffff;
+    --overlay-backdrop: #00000080;
+}
+:root, [data-theme="light"], .jl-root.light-theme {
+    color-scheme: light;
+    --body-bg: #f2f6fa;
+    --card-bg: #ffffff;
+    --surface-muted: #eaf0f6;
+    --input-bg: #ffffff;
+    --text-color: #172e43;
+    --text-on-semantic: #ffffff;
+    --text-muted: #3f5165;
+    --border-color: #d3dee8;
+    --control-border: #718599;
+    --primary-color: #134f86;
+    --link-hover: #0f3d66;
+    --success-color: #18745b;
+    --danger-color: #b52b3a;
+    --warning-color: #805500;
+    --info-color: #236c91;
+    --card-shadow: 0 1px 2px #102d480a;
+    --overlay-shadow: 0 12px 32px #102d482e;
+    --table-stripe: #102d4806;
+    --scrollbar-track: #eaf0f6;
+    --scrollbar-thumb: #90a2b3;
+    --scrollbar-hover: #718599;
+    --rail-bg: #102d48;
+    --rail-hover: #173a5a;
+    --rail-active: #1b4468;
+    --rail-border: #21476b;
+    --commandbar-bg: #ffffff;
+    --selection-bg: #d6e6f5;
+    --primary-subtle: #e3edf7;
+    --shadow-2: 0 4px 12px #102d481a;
+    --shadow-3: 0 12px 32px #102d482e;
+}
+[data-theme="dark"], .jl-root.dark-theme {
+    color-scheme: dark;
+    --body-bg: #0d1926;
+    --card-bg: #192c3e;
+    --surface-muted: #223b50;
+    --input-bg: #132638;
+    --text-color: #edf4fb;
+    --text-on-semantic: #0d1926;
+    --text-muted: #c0d0df;
+    --border-color: #324b61;
+    --control-border: #7893ab;
+    --primary-color: #a3d4ff;
+    --link-hover: #c6e5ff;
+    --success-color: #86d5b6;
+    --danger-color: #ffa3ad;
+    --warning-color: #edcc82;
+    --info-color: #8dcde9;
+    --card-shadow: none;
+    --overlay-shadow: 0 12px 32px #00000059;
+    --table-stripe: #ffffff08;
+    --scrollbar-track: #142434;
+    --scrollbar-thumb: #6f879c;
+    --scrollbar-hover: #8aa0b4;
+    --rail-bg: #0f2236;
+    --rail-hover: #16304a;
+    --rail-active: #1b3a58;
+    --rail-border: #26415a;
+    --commandbar-bg: #192c3e;
+    --selection-bg: #24476a;
+    --primary-subtle: #1e3a56;
+    --shadow-2: 0 4px 12px #0000004d;
+    --shadow-3: 0 12px 32px #00000059;
+}
+:root, [data-theme], .jl-root.dark-theme, .jl-root.light-theme {
+    --jl-primary: var(--brand-primary);
+    --jl-primary-dark: var(--brand-hover);
+    --jl-accent: var(--brand-accent);
+    --jl-secondary: var(--brand-navy);
+    --jl-bg-primary: var(--body-bg);
+    --jl-bg-secondary: var(--card-bg);
+    --jl-bg-card: var(--card-bg);
+    --jl-text-primary: var(--text-color);
+    --jl-text-secondary: var(--text-muted);
+    --jl-text-muted: var(--text-muted);
+    --jl-border-color: var(--border-color);
+    --jl-input-bg: var(--input-bg);
+    --jl-input-border: var(--control-border);
+    --jl-table-stripe: var(--table-stripe);
+    --jl-scrollbar-track: var(--scrollbar-track);
+    --jl-scrollbar-thumb: var(--scrollbar-thumb);
+    --jl-scrollbar-thumb-hover: var(--scrollbar-hover);
+    --jl-body-bg: var(--body-bg);
+    --jl-body-color: var(--text-color);
+    --bs-body-bg: var(--body-bg);
+    --bs-body-color: var(--text-color);
+    --bs-emphasis-color: var(--text-color);
+    --bs-secondary-color: var(--text-muted);
+    --bs-tertiary-bg: var(--surface-muted);
+    --bs-secondary-bg: var(--surface-muted);
+    --bs-border-color: var(--border-color);
+    --bs-primary: var(--brand-primary);
+    --bs-primary-rgb: var(--brand-primary-rgb);
+    --bs-link-color: var(--primary-color);
+    --bs-success-bg-subtle: color-mix(in srgb, var(--success-color) 12%, var(--card-bg));
+    --bs-danger-bg-subtle: color-mix(in srgb, var(--danger-color) 12%, var(--card-bg));
+    --bs-warning-bg-subtle: color-mix(in srgb, var(--warning-color) 12%, var(--card-bg));
+    --bs-info-bg-subtle: color-mix(in srgb, var(--info-color) 12%, var(--card-bg));
+    --bs-primary-bg-subtle: color-mix(in srgb, var(--primary-color) 12%, var(--card-bg));
+    --bs-secondary-bg-subtle: var(--surface-muted);
+    --bs-success-text-emphasis: var(--success-color);
+    --bs-danger-text-emphasis: var(--danger-color);
+    --bs-warning-text-emphasis: var(--warning-color);
+    --bs-info-text-emphasis: var(--info-color);
+    --bs-primary-text-emphasis: var(--primary-color);
+    --bs-secondary-text-emphasis: var(--text-muted);
+    --bs-link-hover-color: var(--link-hover);
+    --bs-border-radius: var(--radius-sm);
+    --bs-border-radius-lg: var(--radius-md);
+    --bs-font-sans-serif: var(--font-family-sans);
+}

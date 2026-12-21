@@ -4,60 +4,7 @@
  * 
  * @author Lorenzo DM
  * @since 0.2.0
- * @updated 0.3.1 - Aggiunto supporto tema scuro, fix layout
  */
-
-/* ========================================
-   CSS Variables - Light Theme (Default)
-   ======================================== */
-
-:root {
-    --jl-primary: #4fc3f7;
-    --jl-primary-dark: #0288d1;
-    --jl-secondary: #1a1a2e;
-    --jl-sidebar-bg: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
-    --jl-header-height: 56px;
-    --jl-sidebar-width: 220px;
-    --jl-sidebar-collapsed: 60px;
-    --jl-rightpanel-width: 280px;
-
-    /* Light theme colors */
-    --jl-bg-primary: #f5f7fa;
-    --jl-bg-secondary: #ffffff;
-    --jl-bg-card: #ffffff;
-    --jl-text-primary: #212529;
-    --jl-text-secondary: #6c757d;
-    --jl-text-muted: #6c757d;
-    --jl-border-color: #e9ecef;
-    --jl-input-bg: #ffffff;
-    --jl-input-border: #ced4da;
-    --jl-table-stripe: rgba(0, 0, 0, 0.02);
-    --jl-scrollbar-track: #f1f1f1;
-    --jl-scrollbar-thumb: #c1c1c1;
-    --jl-scrollbar-thumb-hover: #a1a1a1;
-}
-
-/* ========================================
-   CSS Variables - Dark Theme
-   ======================================== */
-
-[data-theme="dark"],
-.jl-root.dark-theme {
-    /* Dark theme colors - High Contrast */
-    --jl-bg-primary: #121212;   /* Sfondo pagina molto scuro */
-    --jl-bg-secondary: #1e1e1e; /* Pannelli laterali/header */
-    --jl-bg-card: #252525;      /* Card e contenitori */
-    --jl-text-primary: #ffffff; /* Testo bianco */
-    --jl-text-secondary: #b0b0b0; /* Testo secondario grigio chiaro */
-    --jl-text-muted: #888888;
-    --jl-border-color: #333333; /* Bordi scuri */
-    --jl-input-bg: #2d2d2d;     /* Input scuri */
-    --jl-input-border: #444444;
-    --jl-table-stripe: rgba(255, 255, 255, 0.03);
-    --jl-scrollbar-track: #1e1e1e;
-    --jl-scrollbar-thumb: #444444;
-    --jl-scrollbar-thumb-hover: #666666;
-}
 
 /* ========================================
    Base Layout - Full Screen
@@ -68,14 +15,13 @@ html, body, #root {
     padding: 0;
     width: 100%;
     height: 100%;
-    overflow: hidden;
 }
 
 .jl-root {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-family: var(--font-family-sans);
     background: var(--jl-bg-primary);
     color: var(--jl-text-primary);
 }
@@ -119,46 +65,28 @@ html, body, #root {
 }
 
 /* ========================================
-   Top Header
-   ======================================== */
-
-.jl-header {
-    height: var(--jl-header-height);
-    min-height: var(--jl-header-height);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 1rem;
-    background: var(--jl-bg-secondary);
-    border-bottom: 1px solid var(--jl-border-color);
-}
-
-.jl-header-title {
-    font-weight: 600;
-    font-size: 1.1rem;
-    color: var(--jl-text-primary);
-}
-
-.jl-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-/* ========================================
    Right Panel
    ======================================== */
 
 .jl-rightpanel {
+    display: flex;
+    flex-direction: column;
     width: var(--jl-rightpanel-width);
     min-width: var(--jl-rightpanel-width);
     max-width: var(--jl-rightpanel-width);
     background: var(--jl-bg-secondary);
     border-left: 1px solid var(--jl-border-color);
-    padding: 1rem;
+    padding: 0;
+    overflow: hidden;
+    transition: width var(--motion-menu) var(--ease-enter), min-width var(--motion-menu) var(--ease-enter), max-width var(--motion-menu) var(--ease-enter), padding var(--motion-menu) var(--ease-enter), opacity var(--motion-menu) var(--ease-enter);
+}
+
+.jl-rightpanel-body {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    transition: width 0.2s ease, min-width 0.2s ease, max-width 0.2s ease, padding 0.2s ease, opacity 0.2s ease;
+    padding: 1rem;
 }
 
 .jl-rightpanel.closed {
@@ -179,8 +107,8 @@ html, body, #root {
 }
 
 .jl-loading {
-    background: var(--jl-sidebar-bg);
-    color: white;
+    background: var(--sidebar-bg);
+    color: var(--text-on-brand);
 }
 
 .jl-error {
@@ -192,24 +120,24 @@ html, body, #root {
    ======================================== */
 
 .jl-page::-webkit-scrollbar,
-.jl-rightpanel::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+.jl-rightpanel-body::-webkit-scrollbar {
+    width: 0.5rem;
+    height: 0.5rem;
 }
 
 .jl-page::-webkit-scrollbar-track,
-.jl-rightpanel::-webkit-scrollbar-track {
+.jl-rightpanel-body::-webkit-scrollbar-track {
     background: var(--jl-scrollbar-track);
 }
 
 .jl-page::-webkit-scrollbar-thumb,
-.jl-rightpanel::-webkit-scrollbar-thumb {
+.jl-rightpanel-body::-webkit-scrollbar-thumb {
     background: var(--jl-scrollbar-thumb);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
 }
 
 .jl-page::-webkit-scrollbar-thumb:hover,
-.jl-rightpanel::-webkit-scrollbar-thumb:hover {
+.jl-rightpanel-body::-webkit-scrollbar-thumb:hover {
     background: var(--jl-scrollbar-thumb-hover);
 }
 
@@ -252,7 +180,7 @@ html, body, #root {
     background-color: var(--jl-input-bg);
     border-color: var(--jl-primary);
     color: var(--jl-text-primary);
-    box-shadow: 0 0 0 0.2rem rgba(79, 195, 247, 0.25);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--brand-accent) 25%, transparent);
 }
 
 [data-theme="dark"] .form-control::placeholder,
@@ -337,8 +265,8 @@ html, body, #root {
 
 [data-theme="dark"] kbd,
 .jl-root.dark-theme kbd {
-    background: #374151;
-    border-color: #4b5563;
+    background: var(--surface-muted);
+    border-color: var(--border-color);
     color: var(--jl-text-primary);
 }
 
@@ -372,9 +300,9 @@ html, body, #root {
 
 @media (max-width: 992px) {
     .jl-rightpanel {
-        width: 240px;
-        min-width: 240px;
-        max-width: 240px;
+        width: 15rem;
+        min-width: 15rem;
+        max-width: 15rem;
     }
 }
 
@@ -411,7 +339,7 @@ html, body, #root {
 }
 
 .planner-table-container table {
-    min-width: 900px;
+    min-width: 56.25rem;
     margin-bottom: 0;
 }
 
@@ -434,7 +362,7 @@ html, body, #root {
 
 .planner-table-container .form-control,
 .planner-table-container .form-select {
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
 }
 
 .planner-info,
@@ -448,7 +376,7 @@ html, body, #root {
    ======================================== */
 
 .card {
-    border-radius: 8px;
+    border-radius: var(--radius-md);
 }
 
 .card-header {
@@ -480,7 +408,7 @@ html, body, #root {
 .form-control:focus,
 .form-select:focus {
     border-color: var(--jl-primary);
-    box-shadow: 0 0 0 0.2rem rgba(79, 195, 247, 0.25);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--brand-accent) 25%, transparent);
 }
 
 /* ========================================
@@ -488,9 +416,9 @@ html, body, #root {
    ======================================== */
 
 kbd {
-    background: #eee;
-    border: 1px solid #ccc;
-    border-radius: 3px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
     padding: 0.1em 0.4em;
     font-family: monospace;
     font-size: 0.85em;
@@ -501,7 +429,7 @@ kbd {
    ======================================== */
 
 .settings-page .card {
-    transition: box-shadow 0.2s ease;
+    transition: box-shadow var(--motion-fast) var(--ease-enter);
 }
 
 .settings-page .card:hover {
@@ -512,6 +440,7 @@ kbd {
    Animation
    ======================================== */
 
+/* The one fadeIn of the app: the confirmation layer (modal.css) and .fade-in use it. */
 @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -597,13 +526,13 @@ kbd {
 }
 
 .kanban-column {
-    min-width: 280px;
-    max-width: 320px;
+    min-width: 17.5rem;
+    max-width: 20rem;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
     background: var(--jl-bg-card);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     max-height: 100%;
 }
 
@@ -624,11 +553,11 @@ kbd {
 .kanban-card {
     background: var(--jl-bg-secondary);
     border: 1px solid var(--jl-border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     padding: 0.75rem;
     margin-bottom: 0.5rem;
     cursor: grab;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    transition: box-shadow var(--motion-fast) var(--ease-enter), transform var(--motion-fast) var(--ease-enter);
     color: var(--jl-text-primary);
 }
 
@@ -657,42 +586,79 @@ kbd {
     min-height: 0;
 }
 
-[data-theme="dark"] .rbc-calendar,
-.jl-root.dark-theme .rbc-calendar {
+/* Calendar: every colour comes from the theme tokens, so both themes keep their contrast. */
+.rbc-calendar {
     color: var(--jl-text-primary);
 }
 
-[data-theme="dark"] .rbc-toolbar button,
-.jl-root.dark-theme .rbc-toolbar button {
+.rbc-header {
+    padding: var(--space-2);
+    font-weight: 600;
+}
+
+.rbc-header,
+.rbc-month-view,
+.rbc-time-view,
+.rbc-day-bg,
+.rbc-month-row,
+.rbc-time-content,
+.rbc-timeslot-group {
+    border-color: var(--jl-border-color);
+}
+
+.rbc-calendar .rbc-off-range-bg {
+    background: var(--surface-muted);
+}
+
+.rbc-calendar .rbc-off-range,
+.rbc-calendar .rbc-off-range .rbc-button-link {
+    color: var(--text-muted);
+}
+
+.rbc-calendar .rbc-today {
+    background-color: color-mix(in srgb, var(--primary-color) 10%, transparent);
+}
+
+.rbc-event {
+    padding: 2px 0.3125rem;
+}
+
+.rbc-event:focus-visible,
+.rbc-button-link:focus-visible,
+.rbc-show-more:focus-visible {
+    outline: var(--focus-width) solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.rbc-show-more {
+    color: var(--primary-color);
+    background: transparent;
+}
+
+.rbc-calendar .rbc-toolbar button {
     color: var(--jl-text-primary);
-    border-color: var(--jl-border-color);
+    border-color: var(--control-border);
+    border-radius: var(--radius-xs);
+    transition: background-color var(--motion-fast) var(--ease-enter);
 }
 
-[data-theme="dark"] .rbc-header,
-.jl-root.dark-theme .rbc-header {
-    border-color: var(--jl-border-color);
+.rbc-calendar .rbc-toolbar button:hover,
+.rbc-calendar .rbc-toolbar button:focus {
+    background-color: var(--surface-muted);
+    color: var(--jl-text-primary);
 }
 
-[data-theme="dark"] .rbc-month-view,
-[data-theme="dark"] .rbc-time-view,
-.jl-root.dark-theme .rbc-month-view,
-.jl-root.dark-theme .rbc-time-view {
-    border-color: var(--jl-border-color);
+.rbc-calendar .rbc-toolbar button.rbc-active,
+.rbc-calendar .rbc-toolbar button.rbc-active:hover,
+.rbc-calendar .rbc-toolbar button:active {
+    background-color: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: var(--text-on-brand);
 }
 
-[data-theme="dark"] .rbc-day-bg,
-.jl-root.dark-theme .rbc-day-bg {
-    border-color: var(--jl-border-color);
-}
-
-[data-theme="dark"] .rbc-off-range-bg,
-.jl-root.dark-theme .rbc-off-range-bg {
-    background: rgba(0, 0, 0, 0.2);
-}
-
-[data-theme="dark"] .rbc-today,
-.jl-root.dark-theme .rbc-today {
-    background-color: rgba(79, 195, 247, 0.15);
+.rbc-toolbar-label {
+    font-weight: 600;
+    font-size: 1.1rem;
 }
 
 /* ========================================
@@ -703,6 +669,7 @@ kbd {
 }
 
 .modal-backdrop {
+    background-color: var(--overlay-backdrop);
     z-index: 1040;
 }
 
@@ -710,3 +677,129 @@ kbd {
 .cmd-overlay {
     z-index: 9999 !important;
 }
+
+
+/* Rail and command bar: see shell.css. */
+
+
+/* ProfileMenu */
+.profile-menu {
+    position: relative;
+}
+
+.profile-avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--radius-full);
+    background: var(--brand-primary);
+    color: var(--text-on-brand);
+    border: none;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: transform var(--motion-fast) var(--ease-enter), box-shadow var(--motion-fast) var(--ease-enter);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.profile-avatar:hover {
+    transform: scale(1.05);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
+.profile-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: 0.5rem;
+    background: var(--card-bg);
+    border-radius: var(--radius-md);
+    box-shadow: var(--overlay-shadow);
+    min-width: var(--jl-sidebar-width);
+    z-index: 1000;
+    animation: lp-menu-enter var(--motion-menu) var(--ease-enter);
+}
+
+@keyframes lp-menu-enter {
+    from { opacity: 0; transform: translateY(calc(-2 * var(--motion-distance))); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.profile-dropdown-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+}
+
+.profile-dropdown-avatar {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-full);
+    background: var(--brand-primary);
+    color: var(--text-on-brand);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+}
+
+.profile-dropdown-info {
+    flex: 1;
+}
+
+.profile-dropdown-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.profile-dropdown-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.profile-dropdown-items {
+    padding: 0.25rem 0;
+}
+
+.profile-dropdown-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0.5rem 1rem;
+    border: none;
+    background: none;
+    text-align: left;
+    font-size: 0.875rem;
+    color: var(--text-color);
+    cursor: pointer;
+    transition: background-color var(--motion-press) var(--ease-enter);
+}
+
+.profile-dropdown-item:hover {
+    background: var(--surface-muted);
+}
+
+.dropdown-divider {
+    margin: 0.25rem 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.jl-skip-link { position: fixed; top: var(--space-2); left: var(--space-2); z-index: 9999; transform: translateY(-160%); padding: var(--space-3) var(--space-4); background: var(--card-bg); color: var(--primary-color); border-radius: var(--radius-sm); }
+.jl-skip-link:focus { transform: translateY(0); }
+
+/* Domain state chips (suite contract §4): tinted background, accent border, text and icon. */
+.lp-state-chip { --chip-tone: var(--text-muted); display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border: 1px solid color-mix(in srgb, var(--chip-tone) 45%, transparent); border-radius: var(--radius-full); background: color-mix(in srgb, var(--chip-tone) 12%, transparent); color: var(--chip-tone); font-size: .75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.lp-state-chip[data-tone="success"] { --chip-tone: var(--success-color); }
+.lp-state-chip[data-tone="warning"] { --chip-tone: var(--warning-color); }
+.lp-state-chip[data-tone="danger"] { --chip-tone: var(--danger-color); }
+.lp-state-chip[data-tone="info"] { --chip-tone: var(--info-color); }
+.lp-state-chip[data-tone="stage"] { --chip-tone: var(--primary-color); }
+
+/* Project hierarchy: subprojects follow their parent and carry an accent left border. */
+.project-card-subproject { --subproject-accent: color-mix(in srgb, var(--primary-color) 55%, transparent); border-left: 3px solid var(--subproject-accent); }
+/* Health colours the other three sides; Bootstrap's !important border colour must not hide the accent. */
+.project-card-subproject.border-danger, .project-card-subproject.border-warning { border-left-color: var(--subproject-accent) !important; }
+.project-card-parent { display: flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--text-muted); font-size: .75rem; }
+.project-card-parent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

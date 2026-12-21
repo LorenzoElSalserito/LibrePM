@@ -19,18 +19,18 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Implementazione UserSettingsService con gestione concorrenza robusta.
+ * Implementation of UserSettingsService that is safe under concurrency.
  *
- * PROBLEMA RISOLTO: Race condition con @MapsId
+ * Race condition with @MapsId:
  *
- * Quando UserSettings usa @MapsId, l'ID è derivato dalla relazione User e viene
- * impostato nel costruttore. Questo causa:
- * 1. JPA considera l'entità "detached" (ha già un ID)
- * 2. repository.save() chiama merge() invece di persist()
- * 3. merge() su un'entità inesistente causa StaleObjectStateException
+ * With @MapsId the ID is derived from the User relation and is set in
+ * the constructor. This causes:
+ * 1. JPA treats the entity as detached (it already has an ID)
+ * 2. repository.save() calls merge() instead of persist()
+ * 3. merge() on a non-existent entity throws StaleObjectStateException
  *
- * SOLUZIONE: Usare EntityManager.persist() direttamente per forzare un INSERT,
- * e gestire i conflitti con DataIntegrityViolationException.
+ * Fix: call EntityManager.persist() directly to force an INSERT,
+ * and handle conflicts with DataIntegrityViolationException.
  *
  * @author Lorenzo DM
  * @since 0.3.1
@@ -55,44 +55,42 @@ public class UserSettingsServiceImpl implements UserSettingsService {
     }
 
     /**
-     * Ottiene o crea settings per un utente con gestione concorrenza.
+     * Gets or creates the settings of a user, safely under concurrency.
      *
-     * Strategia:
-     * 1. Prima lettura: tenta di trovare settings esistenti
-     * 2. Se non esistono: tenta di crearli con persist()
-     * 3. Se conflitto (altro thread ha creato): recupera quelli esistenti
+     * Strategy:
+     * 1. First read: look for existing settings
+     * 2. If missing: try to create them with persist()
+     * 3. On conflict (another thread created them): fetch the existing ones
      */
     @Override
     @Transactional
     public UserSettings getOrCreateSettings(String userId) {
-        // Prima prova: lettura semplice (caso comune, settings già esistono)
+        // Plain read first (common case: the settings already exist)
         Optional<UserSettings> existing = settingsRepository.findByUserId(userId);
         if (existing.isPresent()) {
             log.debug("Settings esistenti trovati per utente: {}", userId);
             return existing.get();
         }
 
-        // Settings non esistono, tenta creazione
         log.info("Creazione settings di default per utente: {}", userId);
         return createOrFetchSettings(userId);
     }
 
     /**
-     * Crea settings o recupera quelli esistenti in caso di conflitto.
+     * Creates the settings, or fetches the existing ones on conflict.
      *
-     * Usa EntityManager.persist() per forzare INSERT invece di merge().
-     * Se un altro thread ha già creato i settings (DataIntegrityViolationException),
-     * pulisce la cache e recupera quelli esistenti.
+     * Uses EntityManager.persist() to force an INSERT instead of merge().
+     * If another thread already created the settings (DataIntegrityViolationException),
+     * clears the cache and fetches the existing ones.
      */
     private UserSettings createOrFetchSettings(String userId) {
         try {
             return createDefaultSettings(userId);
         } catch (DataIntegrityViolationException e) {
-            // Un altro thread ha creato i settings - recuperali
             log.debug("Conflitto creazione settings per utente {} - recupero esistenti: {}",
                     userId, e.getMessage());
 
-            // Pulisce la cache dell'EntityManager per evitare dati stale
+            // Clear the EntityManager cache to avoid stale data
             entityManager.flush();
             entityManager.clear();
 
@@ -103,11 +101,11 @@ public class UserSettingsServiceImpl implements UserSettingsService {
     }
 
     /**
-     * Crea settings di default per un utente.
+     * Creates default settings for a user.
      *
-     * IMPORTANTE: Usa entityManager.persist() invece di repository.save()
-     * perché con @MapsId l'entità ha già l'ID impostato e save() userebbe
-     * merge() causando StaleObjectStateException.
+     * IMPORTANT: uses entityManager.persist() instead of repository.save()
+     * because with @MapsId the entity already has its ID and save() would use
+     * merge(), causing StaleObjectStateException.
      */
     private UserSettings createDefaultSettings(String userId) {
         User user = userRepository.findById(userId)
@@ -121,7 +119,7 @@ public class UserSettingsServiceImpl implements UserSettingsService {
         settings.setAutoBackupEnabled(true);
         settings.setDailyWorkCapacityMinutes(480); // 8 ore
 
-        // CRITICO: persist() forza INSERT, non merge()
+        // CRITICAL: persist() forces an INSERT, not a merge()
         entityManager.persist(settings);
         entityManager.flush();
 

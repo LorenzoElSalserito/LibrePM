@@ -80,7 +80,7 @@ test('task create through planner UI, backend update and delete stay coherent', 
     const title = `UI task ${Date.now()}`;
     await dialog.locator('input[type="text"]').first().fill(title);
     const responsePromise = page.waitForResponse(response => response.url().endsWith(`/projects/${project.id}/tasks`) && response.request().method() === 'POST');
-    await dialog.getByRole('button', { name: /Crea Task|Create Task|Crea attività/i }).click();
+    await dialog.getByRole('button', { name: /Crea task|Create Task|Crea attività/i }).click();
     const response = await responsePromise;
     expect(response.status()).toBe(201);
     const task = await response.json();
@@ -131,7 +131,7 @@ test('diagnostics downloads a ZIP through settings and report endpoint returns P
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/\.zip$/);
     expect(await download.failure()).toBeNull();
-    const report = await request.get(`${api}/projects/${project.id}/report`);
+    const report = await request.get(`${api}/projects/${project.id}/report`, { headers: { 'X-User-Id': user.id } });
     expect(report.status()).toBe(200);
     expect(report.headers()['content-type']).toContain('application/pdf');
     expect((await report.body()).subarray(0, 4).toString()).toBe('%PDF');

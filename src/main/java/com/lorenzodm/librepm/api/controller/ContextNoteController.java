@@ -1,5 +1,7 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.security.ChecksOwnPermissions;
+import com.lorenzodm.librepm.security.CurrentUser;
 import com.lorenzodm.librepm.api.dto.request.CreateNoteRequest;
 import com.lorenzodm.librepm.api.dto.response.NoteResponse;
 import com.lorenzodm.librepm.api.mapper.NoteMapper;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
+@ChecksOwnPermissions
 @RequestMapping("/api")
 public class ContextNoteController {
 
@@ -31,7 +34,7 @@ public class ContextNoteController {
 
     @GetMapping("/tasks/{taskId}/notes")
     public ResponseEntity<List<NoteResponse>> listForTask(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String taskId) {
         
         List<Note> notes = noteService.listForTask(userId, taskId);
@@ -40,7 +43,7 @@ public class ContextNoteController {
 
     @PostMapping("/tasks/{taskId}/notes")
     public ResponseEntity<NoteResponse> createForTask(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String taskId,
             @Valid @RequestBody CreateNoteRequest request) {
         
@@ -55,7 +58,7 @@ public class ContextNoteController {
 
     @GetMapping("/projects/{projectId}/notes")
     public ResponseEntity<List<NoteResponse>> listForProject(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String projectId) {
         
         List<Note> notes = noteService.listForProject(userId, projectId);
@@ -64,7 +67,7 @@ public class ContextNoteController {
 
     @PostMapping("/projects/{projectId}/notes")
     public ResponseEntity<NoteResponse> createForProject(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String projectId,
             @Valid @RequestBody CreateNoteRequest request) {
         

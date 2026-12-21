@@ -14,6 +14,7 @@ import com.lorenzodm.librepm.repository.TaskRepository;
 import com.lorenzodm.librepm.repository.UserRepository;
 import com.lorenzodm.librepm.service.AssignmentService;
 import com.lorenzodm.librepm.service.NotificationService;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -32,18 +33,21 @@ public class AssignmentServiceImpl implements AssignmentService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final NotificationService notificationService;
+    private final PermissionChecker permissions;
 
     public AssignmentServiceImpl(
             AssignmentRepository assignmentRepository,
             TaskRepository taskRepository,
             UserRepository userRepository,
             RoleRepository roleRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            PermissionChecker permissions) {
         this.assignmentRepository = assignmentRepository;
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.notificationService = notificationService;
+        this.permissions = permissions;
     }
 
     @Override
@@ -58,6 +62,10 @@ public class AssignmentServiceImpl implements AssignmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Task non trovato: " + request.taskId()));
         User user = userRepository.findById(request.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("Utente non trovato: " + request.userId()));
+        // The assignee sees the task in their lists and notifications: they must be able to read its project.
+        if (task.getProject() == null || !permissions.hasPermission(user.getId(), task.getProject().getId(), "PROJECT_READ")) {
+            throw new ConflictException("L'utente assegnato non può leggere il progetto.");
+        }
 
         Assignment assignment = new Assignment();
         assignment.setTask(task);
@@ -79,7 +87,7 @@ public class AssignmentServiceImpl implements AssignmentService {
                     user, sender,
                     Notification.NotificationType.TASK_ASSIGNED,
                     "Sei stato assegnato al task: " + task.getTitle(),
-                    "TASK", task.getId());
+                    "TASK", task.getId(), task.getProject().getId(), task.getTitle());
         }
 
         return saved;

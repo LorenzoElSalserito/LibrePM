@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
+import { localeTag, labelled } from "../utils/format.js";
 
 export default function PendingApprovalsWidget() {
     const { t } = useTranslation();
@@ -30,7 +31,7 @@ export default function PendingApprovalsWidget() {
             toast.success(status === 'APPROVED' ? t("Approved") : t("Rejected"));
             loadApprovals();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -63,8 +64,8 @@ export default function PendingApprovalsWidget() {
                             <div className="text-muted" style={{ fontSize: '0.75rem' }}>
                                 {t("Requested by")} {a.requestedByName}
                             </div>
-                            <div className="text-muted" style={{ fontSize: '0.7rem' }}>
-                                {new Date(a.requestedAt).toLocaleDateString()}
+                            <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                                {new Date(a.requestedAt).toLocaleDateString(localeTag())}
                             </div>
                         </div>
                         <div className="btn-group btn-group-sm">

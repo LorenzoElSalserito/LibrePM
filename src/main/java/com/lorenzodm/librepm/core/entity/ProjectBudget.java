@@ -45,6 +45,14 @@ public class ProjectBudget {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    /** The spending share, in percent, that warns the person responsible; null means the default. */
+    @Column(name = "alert_threshold")
+    private Integer alertThreshold;
+
+    /** The highest share already reported for this budget; null when none is. */
+    @Column(name = "alert_notified")
+    private Integer alertNotified;
+
     public ProjectBudget() {
         this.id = UUID.randomUUID().toString();
         this.createdAt = Instant.now();
@@ -149,5 +157,21 @@ public class ProjectBudget {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Integer getAlertThreshold() {
+        return alertThreshold;
+    }
+
+    public void setAlertThreshold(Integer alertThreshold) {
+        this.alertThreshold = alertThreshold;
+    }
+
+    public Integer getAlertNotified() {
+        return alertNotified;
+    }
+
+    public void setAlertNotified(Integer alertNotified) {
+        this.alertNotified = alertNotified;
     }
 }

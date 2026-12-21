@@ -1,0 +1,63 @@
+/* Imports in Integrations: users from a sheet, OpenProject/Jira, wiki pages, workspace package and guided recovery.
+   The cards share the user-import grammar. Tokens only (tokens.css); both themes from the tokens. */
+
+.user-import-body { display: grid; gap: var(--space-3); }
+.user-import-mono { font-family: var(--bs-font-monospace); font-size: var(--font-size-sm); }
+
+.user-import-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-3);
+  margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.user-import-steps > li { display: grid; gap: var(--space-2); align-content: start; padding: var(--space-3);
+  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-muted);
+  counter-increment: step; }
+.user-import-step-title { font-weight: 600; }
+.user-import-step-title::before { content: counter(step) ". "; color: var(--primary-color); }
+.user-import-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+.user-import-preview { display: grid; gap: var(--space-3); padding-block-start: var(--space-3);
+  border-block-start: var(--border-width) solid var(--border-color); }
+.user-import-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); font-size: var(--font-size-sm); }
+.user-import-file { font-weight: 600; overflow-wrap: anywhere; }
+.user-import-good { color: var(--bs-success-text-emphasis); }
+.user-import-bad { color: var(--bs-danger-text-emphasis); font-weight: 600; }
+.user-import-edited { color: var(--bs-warning-text-emphasis); }
+
+.user-import-rows { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; max-block-size: 36rem; overflow-y: auto; }
+.user-import-row { display: grid; gap: var(--space-2); padding: var(--space-3); border: var(--border-width) solid var(--border-color);
+  border-inline-start-width: calc(var(--border-width) * 4); border-radius: var(--radius-md); background: var(--card-bg); }
+.user-import-row.is-invalid { border-inline-start-color: var(--danger-color); }
+.user-import-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.user-import-row-number { font-weight: 600; }
+.user-import-badge-good { background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
+.user-import-badge-bad { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+.user-import-badge-edited { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
+.user-import-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--space-2) var(--space-3); }
+.user-import-field { display: grid; gap: var(--space-1); align-content: start; min-inline-size: 0; }
+.user-import-field .form-label { margin: 0; font-size: var(--font-size-sm); color: var(--text-muted); }
+.user-import-error { margin: 0; font-size: var(--font-size-sm); color: var(--bs-danger-text-emphasis); }
+.user-import-empty { margin: 0; padding: var(--space-4); border: var(--border-width) dashed var(--border-color);
+  border-radius: var(--radius-md); color: var(--text-muted); text-align: center; }
+
+.user-import-result { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md);
+  background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
+.user-import-created { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-4); max-block-size: 16rem; overflow-y: auto; }
+.user-import-type { margin-inline-start: var(--space-2); background: var(--card-bg); color: var(--text-color);
+  border: var(--border-width) solid var(--border-color); font-weight: 500; }
+.external-import-title { font-weight: 600; overflow-wrap: anywhere; }
+.external-import-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0;
+  font-size: var(--font-size-sm); color: var(--text-muted); }
+.external-import-warnings { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-4);
+  font-size: var(--font-size-sm); color: var(--bs-warning-text-emphasis); }
+.wiki-import-tree .user-import-row { margin-inline-start: calc(var(--wiki-depth, 0) * var(--space-4)); }
+.wiki-import-path { color: var(--text-muted); overflow-wrap: anywhere; }
+
+.workspace-package-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-3); }
+.import-recovery { display: grid; gap: var(--space-3); padding: var(--space-3); border: var(--border-width) solid var(--border-color);
+  border-inline-start: calc(var(--border-width) * 4) solid var(--warning-color); border-radius: var(--radius-md); background: var(--surface-muted); }
+.import-recovery-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.import-recovery-case { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.import-recovery-entity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-recovery-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3); margin: 0; }
+.import-recovery-values dt { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-muted); }
+.import-recovery-value { margin: 0; padding: var(--space-2); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--card-bg); white-space: pre-wrap; overflow-wrap: anywhere; max-block-size: 10rem; overflow-y: auto; }
+.import-recovery-paused { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }

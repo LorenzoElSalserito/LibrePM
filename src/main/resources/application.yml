@@ -79,18 +79,16 @@ librepm:
     allow-credentials: true
     max-age-seconds: 3600
 
+  # Sessione autenticata su /api/** (nessun metodo di accesso web in questa versione)
+  auth:
+    enabled: false
+
 # OpenAPI / Swagger (PRD-14-FR-005)
 springdoc:
   api-docs:
     path: /api/docs/openapi
   swagger-ui:
     path: /api/docs
-
-  # OAuth2 / OIDC (quando lo attiveremo davvero, lo userà Spring Security)
-  auth:
-    enabled: false
-    registration-id: librepm
-    post-login-redirect: http://localhost:5173/
 
 # ============================================
 # Logging
@@ -103,10 +101,7 @@ logging:
     org.hibernate.SQL: DEBUG
   pattern:
     console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
-  file:
-    name: ${librepm.data.path}/logs/librepm.log
-    max-size: 10MB
-    max-history: 7
+  # Files, rotation and retention: logback-spring.xml.
 
 ---
 # ============================================
@@ -221,7 +216,6 @@ librepm:
     max-age-seconds: 3600
   auth:
     enabled: true
-    post-login-redirect: https://example.com/
 
 logging:
   level:

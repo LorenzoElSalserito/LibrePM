@@ -95,7 +95,6 @@ public class TaskMapper {
                 tags,
                 assets,
                 checklist,
-                t.getTotalFocusTimeMs(),
                 t.isOverdue(),
                 t.getType().name(),
                 t.getPlannedStart(),
@@ -114,7 +113,12 @@ public class TaskMapper {
                 t.getActualStart() != null ? t.getActualStart().toString() : null,
                 t.getActualEnd() != null ? t.getActualEnd().toString() : null,
                 t.getEstimatedEffortHours(),
-                t.getActualEffortHours()
+                t.getActualEffortHours(),
+                t.getReferenceNumber(),
+                t.getSchedulingMode().name(),
+                t.getSprintId(),
+                t.getVersionId(),
+                t.getProgress()
         );
     }
 

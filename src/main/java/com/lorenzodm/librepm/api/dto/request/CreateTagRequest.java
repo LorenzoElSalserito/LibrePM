@@ -4,8 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Request per creazione tag
- *
  * @author Lorenzo DM
  * @since 0.2.0
  */

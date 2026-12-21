@@ -1,33 +1,9 @@
+import i18n from "../i18n.js";
+import { localDay } from "../utils/time-tracking.js";
+
 /**
- * LibrePM API Client v0.1.0
- *
- * This module handles all communication with the Java backend.
- * It works in both Electron (desktop) and browser (web) modes.
- *
- * Features:
- * - Auto-discovery of backend port
- * - Centralized error handling
- * - Support for all v0.2.0 APIs (tags, markdown notes, reminders, assets)
- * - Fallback to Electron IPC for desktop-specific functions
- * - API paths aligned with RESTful backend (/api/users/{userId}/...)
- * - Bootstrap API for onboarding (v0.3.0)
- * - Local preference management (v0.3.0)
- * - Focus Timer API (v0.4.1)
- * - Checklist API (v0.4.3)
- * - Notes API (v0.7.1 - Refactored)
- * - Team API (v0.5.0)
- * - Analytics API (v0.5.0)
- * - Connections API (v0.6.0)
- * - Resource API (v0.6.0)
- * - Notifications API (v0.7.0)
- * - Project Charter & Executive Dashboard API (v0.8.0)
- * - Project Templates API (v0.1.0)
- * - Calendar Integrations API (v0.1.0)
- *
- * @module librepm
- * @author Lorenzo DM
- * @since 0.2.0
- * @updated 0.10.0 - Added Calendar/ICS API
+ * HTTP client for the Java backend, shared by Electron and browser builds.
+ * Resolves the backend URL and adds the current identity and CSRF headers.
  */
 
 // ========================================
@@ -70,12 +46,11 @@ async function initializeApi() {
             const port = await window.librepm.getBackendPort();
             if (port) {
                 API_BASE_URL = `http://localhost:${port}/api`;
-                console.log('[LibrePM API] Backend su porta:', port);
                 return API_BASE_URL;
             }
         }
     } catch (e) {
-        console.warn('[LibrePM API] Impossibile leggere porta da config:', e);
+        console.warn('[LibrePM API] Could not read the backend port from the configuration:', e);
     }
 
     // Try common ports
@@ -86,7 +61,6 @@ async function initializeApi() {
             const response = await fetch(testUrl, { method: 'GET', signal: AbortSignal.timeout(2000) });
             if (response.ok) {
                 API_BASE_URL = `http://localhost:${port}/api`;
-                console.log('[LibrePM API] Backend trovato su porta:', port);
                 return API_BASE_URL;
             }
         } catch (e) {
@@ -96,7 +70,6 @@ async function initializeApi() {
 
     // Fallback
     API_BASE_URL = `http://localhost:${DEFAULT_PORT}/api`;
-    console.log('[LibrePM API] Usando porta default:', DEFAULT_PORT);
     return API_BASE_URL;
 }
 
@@ -118,7 +91,7 @@ async function getApiUrl() {
  */
 function getUserBasePath() {
     if (!CURRENT_USER_ID) {
-        throw new Error('[LibrePM API] Utente non impostato. Chiamare setCurrentUser() o bootstrap.selectProfile() prima.');
+        throw new Error('[LibrePM API] No current user: call setCurrentUser() or bootstrapSelectProfile() first.');
     }
     return `/users/${CURRENT_USER_ID}`;
 }
@@ -202,7 +175,7 @@ async function apiRequest(endpoint, options = {}) {
             return JSON.parse(text);
         } catch (e) {
             // If not valid JSON but not empty, might be an error or plain text
-            console.warn('[LibrePM API] Risposta non JSON:', text);
+            console.warn('[LibrePM API] Response is not JSON:', text);
             return text;
         }
     } catch (error) {
@@ -211,9 +184,9 @@ async function apiRequest(endpoint, options = {}) {
         }
 
         // Network error
-        console.error('[LibrePM API] Errore di rete:', error);
+        console.error('[LibrePM API] Network error:', error);
         throw new ApiError(
-            'Impossibile contattare il server. Verifica che il backend sia avviato.',
+            i18n.t('api.unreachable'),
             0,
             { originalError: error.message }
         );
@@ -230,6 +203,41 @@ function attachmentHeaders() {
     const csrf = document.cookie.split("; ").find(value => value.startsWith("XSRF-TOKEN="));
     if (csrf) headers["X-XSRF-TOKEN"] = decodeURIComponent(csrf.slice("XSRF-TOKEN=".length));
     return headers;
+}
+
+/** Sends one file as the «file» field of a form and returns the JSON answer. */
+async function uploadFile(path, file, headers = {}) {
+    const baseUrl = await getApiUrl();
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await fetch(`${baseUrl}${path}`, {
+        method: 'POST', body: formData, credentials: 'include', headers: { ...attachmentHeaders(), ...headers },
+    });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new ApiError(errorData.message || 'Upload failed', response.status, errorData);
+    }
+    return response.json();
+}
+
+/** Fetches a file from the API and hands it to the browser as a download. */
+async function saveDownload(path, fileName) {
+    const baseUrl = await getApiUrl();
+    const response = await fetch(`${baseUrl}${path}`, { credentials: 'include', headers: attachmentHeaders() });
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new ApiError(errorData.message || 'Download failed', response.status, errorData);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName || 'download';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return blob;
 }
 
 /**
@@ -262,7 +270,7 @@ function saveLocalPreference(key, value) {
             localStorage.setItem(key, JSON.stringify(value));
         }
     } catch (e) {
-        console.warn('[LibrePM API] Errore salvataggio preferenza:', e);
+        console.warn('[LibrePM API] Could not save a local preference:', e);
     }
 }
 
@@ -289,7 +297,7 @@ function loadLocalPreference(key, defaultValue = null) {
         }
         return defaultValue;
     } catch (e) {
-        console.warn('[LibrePM API] Errore lettura preferenza:', e);
+        console.warn('[LibrePM API] Could not read a local preference:', e);
         return defaultValue;
     }
 }
@@ -305,14 +313,14 @@ function transferBridge() {
 
 /** Normalises a desktop transfer result: canceled -> { canceled: true }, errors -> ApiError. */
 function unwrapTransfer(result) {
-    if (!result) throw new ApiError('Export/import failed', 0);
+    if (!result) throw new ApiError(i18n.t('transfer.failed'), 0);
     if (result.canceled) return { canceled: true };
-    if (!result.ok) throw new ApiError(result.error || 'Export/import failed', 0, { code: result.code });
+    if (!result.ok) throw new ApiError(result.error || i18n.t('transfer.failed'), 0, { code: result.code });
     return result;
 }
 
 function requireCurrentUser() {
-    if (!CURRENT_USER_ID) throw new ApiError('No profile selected', 0);
+    if (!CURRENT_USER_ID) throw new ApiError(i18n.t('transfer.noProfile'), 0);
     return CURRENT_USER_ID;
 }
 
@@ -363,22 +371,6 @@ async function rawRequest(endpoint, { method = 'GET', body, contentType } = {}) 
 
 export const librepm = {
     // ========================================
-    // Logging (to console and/or Electron main process)
-    // ========================================
-    log: (...args) => {
-        console.log('[LibrePM]', ...args);
-        if (window.librepm?.log) window.librepm.log(...args);
-    },
-    warn: (...args) => {
-        console.warn('[LibrePM]', ...args);
-        if (window.librepm?.warn) window.librepm.warn(...args);
-    },
-    error: (...args) => {
-        console.error('[LibrePM]', ...args);
-        if (window.librepm?.error) window.librepm.error(...args);
-    },
-
-    // ========================================
     // Initialization and Auth
     // ========================================
 
@@ -389,8 +381,12 @@ export const librepm = {
         await initializeApi();
         return { baseUrl: API_BASE_URL };
     },
-    
+
     getApiUrl: () => API_BASE_URL, // Expose helper directly for getting URL synchronously (if initialized)
+    reconnectBackend: async () => {
+        API_BASE_URL = null;
+        return initializeApi();
+    },
 
     /**
      * Sets the current user ID.
@@ -398,7 +394,6 @@ export const librepm = {
      */
     setCurrentUser: (userId) => {
         CURRENT_USER_ID = userId;
-        console.log('[LibrePM API] Utente corrente impostato:', userId);
     },
 
     /**
@@ -453,13 +448,19 @@ export const librepm = {
      * @param {string} userId - ID of the profile to select.
      */
     bootstrapSelectProfile: async (userId) => {
-        const user = await apiRequest(`/bootstrap/select/${userId}`, {
-            method: 'POST',
-        });
+        let user;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                user = await apiRequest(`/bootstrap/select/${userId}`, { method: 'POST' });
+                break;
+            } catch (error) {
+                if (error.status !== 409 || error.data?.error !== 'DATABASE_BUSY' || attempt === 2) throw error;
+                await new Promise(resolve => setTimeout(resolve, 100 * 2 ** attempt));
+            }
+        }
         CURRENT_USER_ID = user.id;
         // Save locally for autologin
         saveLocalPreference(STORAGE_KEY_LAST_USER, userId);
-        console.log('[LibrePM API] Profilo selezionato:', user.displayName || user.username);
         return user;
     },
 
@@ -476,7 +477,6 @@ export const librepm = {
         CURRENT_USER_ID = user.id;
         // Save locally for autologin
         saveLocalPreference(STORAGE_KEY_LAST_USER, userId);
-        console.log('[LibrePM API] Login riuscito:', user.displayName || user.username);
         return user;
     },
 
@@ -541,9 +541,9 @@ export const librepm = {
     /**
      * Checks if the backend is active.
      */
-    healthCheck: async () => {
+    healthCheck: async (options = {}) => {
         try {
-            const result = await apiRequest('/health');
+            const result = await apiRequest('/health', options);
             return { ok: true, ...result };
         } catch (e) {
             return { ok: false, error: e.message };
@@ -610,20 +610,8 @@ export const librepm = {
         body: { currentPassword },
     }),
 
-    /**
-     * Lists remote identities for a user (OIDC/OAuth2 bindings).
-     */
     messagesList: (projectId, page = 0) => apiRequest(`${getUserBasePath()}/projects/${projectId}/messages?page=${page}`),
     messagesSend: (projectId, content) => apiRequest(`${getUserBasePath()}/projects/${projectId}/messages`, { method: 'POST', body: { content } }),
-
-    remoteIdentitiesList: (userId) => apiRequest(`/users/${userId}/identities`),
-
-    /**
-     * Unbinds a remote identity.
-     */
-    remoteIdentitiesUnbind: (userId, identityId) => apiRequest(`/users/${userId}/identities/${identityId}`, {
-        method: 'DELETE',
-    }),
 
     /**
      * Sets user active/inactive.
@@ -757,13 +745,13 @@ export const librepm = {
     },
 
     /**
-     * Creates a new project.
+     * Creates a new project. `options` may carry parentProjectId, status and lifecycleStage.
      */
-    projectsCreate: (name, description = '', color = null, icon = null) => {
+    projectsCreate: (name, description = '', options = {}) => {
         const basePath = getUserBasePath();
         return apiRequest(`${basePath}/projects`, {
             method: 'POST',
-            body: { name, description, color, icon },
+            body: { name, description, ...options },
         });
     },
 
@@ -789,11 +777,11 @@ export const librepm = {
     },
 
     /**
-     * Deletes a project (soft delete via archived).
+     * Deletes a project (owner only). Its subprojects move to the top level.
      */
     projectsDelete: (projectId) => {
-        // For now, we use archived=true as soft delete
-        return librepm.projectsSetArchived(projectId, true);
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/projects/${projectId}`, { method: 'DELETE' });
     },
 
     // ========================================
@@ -1022,6 +1010,12 @@ export const librepm = {
         return apiRequest(`${basePath}/projects/${projectId}/baselines`);
     },
 
+    /** One baseline with the approved dates of every task. */
+    baselinesGet: (projectId, baselineId) => {
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/projects/${projectId}/baselines/${baselineId}`);
+    },
+
     /**
      * Creates a new baseline (snapshot of current task state).
      */
@@ -1100,25 +1094,30 @@ export const librepm = {
         return apiRequest(`${basePath}/projects/${projectId}/tasks/${taskId}`);
     },
 
+    /** The project of a task known only by its id (deep links): 404 when it is missing or not readable. */
+    taskProject: (taskId) => apiRequest(`${getUserBasePath()}/tasks/${encodeURIComponent(taskId)}/project`),
+
     /**
      * Creates a new task.
      */
-    tasksCreate: (projectId, data) => {
+    tasksCreate: (projectId, data, options = {}) => {
         const basePath = getUserBasePath();
         return apiRequest(`${basePath}/projects/${projectId}/tasks`, {
             method: 'POST',
             body: data,
+            headers: options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {},
         });
     },
 
     /**
      * Updates a task.
      */
-    tasksUpdate: (projectId, taskId, data) => {
+    tasksUpdate: (projectId, taskId, data, options = {}) => {
         const basePath = getUserBasePath();
         return apiRequest(`${basePath}/projects/${projectId}/tasks/${taskId}`, {
             method: 'PUT',
             body: data,
+            headers: options.clearFields?.length ? { 'X-LibrePM-Clear-Fields': options.clearFields.join(',') } : {},
         });
     },
 
@@ -1132,6 +1131,30 @@ export const librepm = {
             body: { statusId },
         });
     },
+
+    // Sprints and board settings of a project (backlog = tasks with no sprint).
+    sprintsList: (projectId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/sprints`),
+    sprintsCreate: (projectId, data) => apiRequest(`${getUserBasePath()}/projects/${projectId}/sprints`, { method: 'POST', body: data }),
+    sprintsUpdate: (projectId, sprintId, data) => apiRequest(`${getUserBasePath()}/projects/${projectId}/sprints/${sprintId}`, { method: 'PUT', body: data }),
+    sprintsDelete: (projectId, sprintId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/sprints/${sprintId}`, { method: 'DELETE' }),
+    sprintsStart: (projectId, sprintId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/sprints/${sprintId}/start`, { method: 'POST' }),
+    sprintsClose: (projectId, sprintId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/sprints/${sprintId}/close`, { method: 'POST' }),
+    wipLimitsGet: (projectId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/board/wip-limits`),
+    wipLimitsReplace: (projectId, limits) => apiRequest(`${getUserBasePath()}/projects/${projectId}/board/wip-limits`, { method: 'PUT', body: limits }),
+
+    // Status changes allowed per task type (workspace-wide, like the statuses).
+    workflowTransitionsList: () => apiRequest('/workflow/transitions'),
+    workflowTransitionsReplace: (taskType, transitions) => apiRequest(`/workflow/transitions/${taskType}`, { method: 'PUT', body: transitions }),
+
+    // Versions of a project, the roadmap (one project or every readable one) and the reminders that came due.
+    versionsList: (projectId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/versions`),
+    versionsCreate: (projectId, data) => apiRequest(`${getUserBasePath()}/projects/${projectId}/versions`, { method: 'POST', body: data }),
+    versionsUpdate: (projectId, versionId, data) => apiRequest(`${getUserBasePath()}/projects/${projectId}/versions/${versionId}`, { method: 'PUT', body: data }),
+    versionsDelete: (projectId, versionId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/versions/${versionId}`, { method: 'DELETE' }),
+    versionsRelease: (projectId, versionId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/versions/${versionId}/release`, { method: 'POST' }),
+    versionsArchive: (projectId, versionId) => apiRequest(`${getUserBasePath()}/projects/${projectId}/versions/${versionId}/archive`, { method: 'POST' }),
+    roadmap: (projectId) => apiRequest(`${getUserBasePath()}/roadmap${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ""}`),
+    remindersDue: () => apiRequest(`${getUserBasePath()}/reminders/due`, { method: 'POST' }),
 
     /**
      * Requests a review for a task.
@@ -1181,12 +1204,37 @@ export const librepm = {
         return apiRequest(`${basePath}/projects/${projectId}/tasks/gantt`);
     },
 
-    /**
-     * Gets status change history for a task (PRD-01-FR-008).
-     */
-    tasksHistory: (projectId, taskId) => {
+    /** Days off of the working calendar between two dates (YYYY-MM-DD, both included). */
+    tasksGanttNonWorkingDays: (projectId, from, to) => {
         const basePath = getUserBasePath();
-        return apiRequest(`${basePath}/projects/${projectId}/tasks/${taskId}/history`);
+        return apiRequest(`${basePath}/projects/${projectId}/tasks/gantt/non-working-days?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+    },
+
+    /** Activity log of a task, newest first (PRD-03). */
+    tasksActivity: (projectId, taskId) => {
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/projects/${projectId}/tasks/${taskId}/activity`);
+    },
+
+    /** "Relates to" / "duplicates" links of a task (PRD-03). */
+    taskRelationsList: (projectId, taskId) => {
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/projects/${projectId}/tasks/${taskId}/relations`);
+    },
+
+    taskRelationsCreate: (projectId, taskId, targetTaskId, type) => {
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/projects/${projectId}/tasks/${taskId}/relations`, {
+            method: 'POST',
+            body: { targetTaskId, type },
+        });
+    },
+
+    taskRelationsDelete: (projectId, taskId, relationId) => {
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/projects/${projectId}/tasks/${taskId}/relations/${relationId}`, {
+            method: 'DELETE',
+        });
     },
 
     // ========================================
@@ -1239,7 +1287,7 @@ export const librepm = {
     // ========================================
 
     /**
-     * Full-text search across notes and tasks.
+     * Search across notes, tasks, wiki pages, documents, meetings, grant calls and stakeholders the user reads.
      */
     globalSearch: (query, types, projectId, limit = 20) => {
         const params = new URLSearchParams({ q: query, limit: String(limit) });
@@ -1265,24 +1313,8 @@ export const librepm = {
         return apiRequest(`/time-entries/${id}`, { method: 'DELETE' });
     },
 
-    timeEntriesByTask: (taskId) => {
-        return apiRequest(`/time-entries/task/${taskId}`);
-    },
-
-    timeEntriesByUser: (userId) => {
-        return apiRequest(`/time-entries/user/${userId}`);
-    },
-
     timeEntriesByProject: (projectId) => {
         return apiRequest(`/time-entries/project/${projectId}`);
-    },
-
-    timeEntriesTotalByTask: (taskId) => {
-        return apiRequest(`/time-entries/task/${taskId}/total`);
-    },
-
-    timeEntriesDeviation: (taskId) => {
-        return apiRequest(`/time-entries/task/${taskId}/deviation`);
     },
 
     timeEntriesProjectVariance: (projectId) => {
@@ -1383,11 +1415,12 @@ export const librepm = {
     /**
      * Creates a new item in the checklist.
      */
-    checklistCreate: (projectId, taskId, text) => {
+    checklistCreate: (projectId, taskId, text, options = {}) => {
         const basePath = getUserBasePath();
         return apiRequest(`${basePath}/projects/${projectId}/tasks/${taskId}/checklist`, {
             method: 'POST',
-            body: { text },
+            body: { text, ...(options.sortOrder != null ? { sortOrder: options.sortOrder } : {}) },
+            headers: options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {},
         });
     },
 
@@ -1463,7 +1496,7 @@ export const librepm = {
         const queryString = params.toString();
         return apiRequest(`/notes${queryString ? '?' + queryString : ''}`);
     },
-    
+
     /**
      * Gets the notes feed (Inbox, Sent, All).
      */
@@ -1479,12 +1512,12 @@ export const librepm = {
         const params = new URLSearchParams();
         params.append('parentType', data.parentType);
         params.append('parentId', data.parentId);
-        
+
         // Remove parentType/parentId from body as they are now query params
         const body = { ...data };
         delete body.parentType;
         delete body.parentId;
-        
+
         return apiRequest(`/notes?${params.toString()}`, {
             method: 'POST',
             body: body,
@@ -1599,6 +1632,20 @@ export const librepm = {
         return apiRequest('/roles');
     },
 
+    /** Every permission LibrePM checks: key, module, action and the project roles that grant it. */
+    rolesCatalog: () => apiRequest('/roles/catalog'),
+
+    /** What each member of the project can actually do: [{ userId, permissions: [key] }]. */
+    myProjectPermissions: (projectId) => {
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/projects/${projectId}/members/permissions/mine`);
+    },
+
+    projectMembersPermissions: (projectId) => {
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/projects/${projectId}/members/permissions`);
+    },
+
     // ========================================
     // Approvals API (v0.9.1)
     // ========================================
@@ -1704,18 +1751,12 @@ export const librepm = {
         const params = new URLSearchParams();
         if (projectId) params.append('projectId', projectId);
         params.append('range', range.toString());
-        
+
         const queryString = params.toString();
         return apiRequest(`${basePath}/analytics/focus-heatmap${queryString ? '?' + queryString : ''}`);
     },
 
-    /**
-     * Focus statistics by period.
-     */
-    focusStats: (period = 'week') => {
-        const basePath = getUserBasePath();
-        return apiRequest(`${basePath}/analytics/focus-stats?period=${period}`);
-    },
+    tagsStats: () => apiRequest('/tags/stats'),
 
     // ========================================
     // Notifications API (v0.7.0)
@@ -1749,6 +1790,137 @@ export const librepm = {
     notificationsMarkAllRead: () => {
         return apiRequest(`/notifications/read-all`, { method: 'POST' });
     },
+
+    /**
+     * The notification center: { unread, types: [...], projectId, page, size } narrow it; answers { items, total }.
+     * { after, afterId } (createdAt and id of the last one shown) ask for those after it instead of a page.
+     */
+    notificationsList: ({ unread = false, types = [], projectId = null, page = 0, size = 50, after = null, afterId = null } = {}) => {
+        const params = new URLSearchParams({ unread: String(unread), page: String(page), size: String(size) });
+        types.forEach((type) => params.append('types', type));
+        if (projectId) params.set('projectId', projectId);
+        if (after && afterId) {
+            params.set('after', after);
+            params.set('afterId', afterId);
+        }
+        return apiRequest(`/notifications?${params}`);
+    },
+
+    notificationsMarkUnread: (notificationId) => {
+        return apiRequest(`/notifications/${notificationId}/unread`, { method: 'POST' });
+    },
+
+    notificationsDelete: (notificationId) => {
+        return apiRequest(`/notifications/${notificationId}`, { method: 'DELETE' });
+    },
+
+    /** Whether the current user follows an item ({ watching, watchers }); kind is TASK, WIKI_PAGE, DOCUMENT, BUDGET or GRANT_CALL. */
+    watchState: (projectId, kind, entityId) => {
+        return apiRequest(`/projects/${projectId}/watchers/${kind}/${entityId}`);
+    },
+
+    watchSet: (projectId, kind, entityId, watching) => {
+        return apiRequest(`/projects/${projectId}/watchers/${kind}/${entityId}`, { method: watching ? 'PUT' : 'DELETE' });
+    },
+
+    /** The active people who read a project, who can be named with @. */
+    mentionable: (projectId) => {
+        return apiRequest(`/projects/${projectId}/mentionable`);
+    },
+
+    // ========================================
+    // Users from a members sheet (ODS, XLSX, CSV)
+    // ========================================
+
+    /** Downloads the template to fill in: «ods» (proposed first) or «xlsx». */
+    userImportTemplate: (format) => saveDownload(`/user-import/template/${format}`, `LibrePM-utenti.${format}`),
+
+    /** Reads a members sheet and reports every row; nothing is written. */
+    userImportPreview: (file) => uploadFile('/user-import/preview', file),
+
+    /** The dry run of an OpenProject or Jira export (CSV or XLSX): what each row becomes; nothing is written. */
+    externalImportPreview: (projectId, file) => uploadFile(`/projects/${projectId}/external-import/preview`, file),
+
+    /** Creates the tasks of an OpenProject or Jira export; the same key returns the first result. */
+    externalImport: (projectId, file, idempotencyKey) =>
+        uploadFile(`/projects/${projectId}/external-import`, file, { 'Idempotency-Key': idempotencyKey }),
+
+    /** The dry run of Markdown pages (one .md file or a ZIP of folders) for the wiki; nothing is written. */
+    wikiImportPreview: (projectId, file) => uploadFile(`/projects/${projectId}/wiki-import/preview`, file),
+
+    /** Creates the wiki pages of a Markdown file or ZIP; the same key returns the first result. */
+    wikiImport: (projectId, file, idempotencyKey) =>
+        uploadFile(`/projects/${projectId}/wiki-import`, file, { 'Idempotency-Key': idempotencyKey }),
+
+    /** Checks the rows as corrected; nothing is written. */
+    userImportCheck: (rows) => apiRequest('/user-import/check', { method: 'POST', body: { rows } }),
+
+    /** Creates the rows, all or none; the same key returns the first result instead of importing twice. */
+    userImportRows: (rows, idempotencyKey) => apiRequest('/user-import', {
+        method: 'POST', body: { rows }, headers: { 'Idempotency-Key': idempotencyKey },
+    }),
+
+    /** The workspace as a ZIP with a manifest of counts and checksums. */
+    workspacePackageExport: () =>
+        saveDownload(`/users/${requireCurrentUser()}/workspace/package`, `LibrePM-workspace-${transferStamp()}.zip`),
+
+    /** Checks a workspace package whole, then imports it; the same key returns the first result. */
+    workspacePackageImport: (file, idempotencyKey) =>
+        uploadFile(`/users/${requireCurrentUser()}/workspace/package`, file, { 'Idempotency-Key': idempotencyKey }),
+
+    /** The differences found after a workspace import, still to correct. */
+    importRecoveryCases: () => apiRequest('/import-recovery'),
+
+    /** Applies a correction if the saved value is still `seen`, then checks it again. */
+    importRecoveryResolve: (caseId, value, seen) =>
+        apiRequest(`/import-recovery/${caseId}/resolve`, { method: 'POST', body: { value, seen } }),
+
+    // ========================================
+    // Code repositories: local Git (read only), GitHub, GitLab
+    // ========================================
+
+    codeRepositories: (projectId) => apiRequest(`/projects/${projectId}/repositories`),
+
+    /** Creates a repository; when its webhook is on, the answer carries `webhookSecret`, shown only this once. */
+    codeRepositoryCreate: (projectId, data) =>
+        apiRequest(`/projects/${projectId}/repositories`, { method: 'POST', body: data }),
+
+    codeRepositoryUpdate: (projectId, repositoryId, data) =>
+        apiRequest(`/projects/${projectId}/repositories/${repositoryId}`, { method: 'PATCH', body: data }),
+
+    codeRepositoryDelete: (projectId, repositoryId) =>
+        apiRequest(`/projects/${projectId}/repositories/${repositoryId}`, { method: 'DELETE' }),
+
+    /** Local repository: links the newest commits and branches that name a task ({ commits, links }). */
+    codeRepositoryScan: (projectId, repositoryId) =>
+        apiRequest(`/projects/${projectId}/repositories/${repositoryId}/scan`, { method: 'POST' }),
+
+    /** GitHub or GitLab: asks the provider for the newest pull or merge requests ({ links }). */
+    codeRepositoryRefresh: (projectId, repositoryId) =>
+        apiRequest(`/projects/${projectId}/repositories/${repositoryId}/refresh`, { method: 'POST' }),
+
+    codeBranches: (projectId, repositoryId) => apiRequest(`/projects/${projectId}/repositories/${repositoryId}/branches`),
+
+    codeCommits: (projectId, repositoryId, ref, limit = 50) => {
+        const params = new URLSearchParams({ limit: String(limit) });
+        if (ref) params.set('ref', ref);
+        return apiRequest(`/projects/${projectId}/repositories/${repositoryId}/commits?${params}`);
+    },
+
+    codeTree: (projectId, repositoryId, ref, path = '') => {
+        const params = new URLSearchParams({ path });
+        if (ref) params.set('ref', ref);
+        return apiRequest(`/projects/${projectId}/repositories/${repositoryId}/tree?${params}`);
+    },
+
+    codeFile: (projectId, repositoryId, ref, path) => {
+        const params = new URLSearchParams({ path });
+        if (ref) params.set('ref', ref);
+        return apiRequest(`/projects/${projectId}/repositories/${repositoryId}/file?${params}`);
+    },
+
+    /** A task's «Development» section: { branchName, links }. */
+    taskCode: (projectId, taskId) => apiRequest(`/projects/${projectId}/tasks/${taskId}/code`),
 
     // ========================================
     // Tags API (v0.2.0)
@@ -1793,83 +1965,30 @@ export const librepm = {
      */
     tagsSearch: (query) => apiRequest(`/tags/search?q=${encodeURIComponent(query)}`),
 
-    /**
-     * Tag statistics (most used, unused).
-     */
-    tagsStats: () => apiRequest('/tags/stats'),
-
     // ========================================
     // Focus Sessions API
     // Endpoint: /api/users/{userId}/focus-sessions
     // ========================================
 
-    /**
-     * Starts a focus session.
-     */
-    focusStart: (taskId, options = {}) => {
+    /** Starts the person's timer on a task: one at a time (409 while another runs). */
+    focusStart: (taskId) => {
         const basePath = getUserBasePath();
-        return apiRequest(`${basePath}/focus-sessions/tasks/${taskId}/start`, {
-            method: 'POST',
-            body: options,
-        });
+        return apiRequest(`${basePath}/focus-sessions/tasks/${taskId}/start`, { method: 'POST' });
     },
 
     /**
-     * Stops the current focus session.
+     * Stops the timer. With { save: true, durationMinutes, activity, description, entryDate } it records a time
+     * entry and returns it; with { save: false } the time is discarded (no content).
      */
-    focusStop: (sessionId = null, options = {}) => {
+    focusStop: (sessionId, decision) => {
         const basePath = getUserBasePath();
-        // If sessionId is not provided, try to stop the current one
-        const endpoint = sessionId 
-            ? `${basePath}/focus-sessions/${sessionId}/stop`
-            : `${basePath}/focus-sessions/current/stop`;
-            
-        return apiRequest(endpoint, {
-            method: 'POST',
-            body: options,
-        });
+        return apiRequest(`${basePath}/focus-sessions/${sessionId}/stop`, { method: 'POST', body: decision });
     },
 
-    /**
-     * Gets the current focus session (if active).
-     */
-    focusRunning: () => {
-        const basePath = getUserBasePath();
-        return apiRequest(`${basePath}/focus-sessions/current`);
-    },
-
-    /**
-     * Gets all running focus sessions (multi-timer).
-     */
+    /** The running timer, as a list of at most one. */
     focusRunningAll: () => {
         const basePath = getUserBasePath();
         return apiRequest(`${basePath}/focus-sessions/running`);
-    },
-
-    /**
-     * Gets focus sessions (optionally filtered by taskId).
-     */
-    focusList: (taskId = null) => {
-        const basePath = getUserBasePath();
-        const params = taskId ? `?taskId=${taskId}` : '';
-        return apiRequest(`${basePath}/focus-sessions${params}`);
-    },
-
-    /**
-     * Session history for a task.
-     */
-    focusHistory: (taskId) => librepm.focusList(taskId),
-
-    /**
-     * History of all sessions.
-     */
-    focusHistoryAll: (options = {}) => {
-        const basePath = getUserBasePath();
-        const params = new URLSearchParams();
-        if (options.taskId) params.append('taskId', options.taskId);
-
-        const queryString = params.toString();
-        return apiRequest(`${basePath}/focus-sessions${queryString ? '?' + queryString : ''}`);
     },
 
     // ========================================
@@ -1919,55 +2038,6 @@ export const librepm = {
     },
 
     /**
-     * Uploads an asset.
-     */
-    assetsUpload: async (file, description = null, taskId = null) => {
-        const baseUrl = await getApiUrl();
-        const basePath = getUserBasePath();
-        const formData = new FormData();
-        formData.append('file', file);
-        if (description) {
-            formData.append('description', description);
-        }
-        if (taskId) {
-            formData.append('taskId', taskId);
-        }
-
-        const response = await fetch(`${baseUrl}${basePath}/assets/upload`, {
-            method: 'POST',
-            body: formData,
-            headers: CURRENT_USER_ID ? { 'X-User-Id': CURRENT_USER_ID } : {},
-        });
-
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new ApiError(
-                errorData.message || 'Errore upload asset',
-                response.status,
-                errorData
-            );
-        }
-
-        return response.json();
-    },
-
-    /**
-     * Multiple asset upload.
-     */
-    assetsUploadMultiple: async (files, description = null, taskId = null) => {
-        const results = [];
-        for (const file of files) {
-            try {
-                const result = await librepm.assetsUpload(file, description, taskId);
-                results.push(result);
-            } catch (e) {
-                console.error('[LibrePM API] Errore upload file:', file.name, e);
-            }
-        }
-        return results;
-    },
-
-    /**
      * Updates asset metadata.
      */
     assetsUpdate: (assetId, data) => {
@@ -2005,7 +2075,7 @@ export const librepm = {
     attachmentsListForTask: (taskId) => apiRequest(`/tasks/${taskId}/assets`),
 
     /** Uploads a file to a task (when taskId is set) or to a project. */
-    attachmentsUpload: async ({ projectId = null, taskId = null, file, description = null }) => {
+    attachmentsUpload: async ({ projectId = null, taskId = null, file, description = null, idempotencyKey = null }) => {
         const baseUrl = await getApiUrl();
         const formData = new FormData();
         formData.append('file', file);
@@ -2015,7 +2085,7 @@ export const librepm = {
             method: 'POST',
             body: formData,
             credentials: 'include',
-            headers: attachmentHeaders(),
+            headers: { ...attachmentHeaders(), ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
         });
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
@@ -2025,57 +2095,29 @@ export const librepm = {
     },
 
     /** Downloads an attachment (also one uploaded on another PC) and hands it to the browser as a file. */
-    attachmentsDownload: async (asset) => {
-        const baseUrl = await getApiUrl();
-        const response = await fetch(`${baseUrl}/assets/${asset.id}/download`, {
-            credentials: 'include',
-            headers: attachmentHeaders(),
-        });
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new ApiError(errorData.message || 'Download failed', response.status, errorData);
-        }
-        const blob = await response.blob();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = asset.fileName || 'download';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-        return blob;
-    },
+    attachmentsDownload: (asset) => saveDownload(`/assets/${asset.id}/download`, asset.fileName),
 
     attachmentsDelete: (assetId) => apiRequest(`/assets/${assetId}`, { method: 'DELETE' }),
 
-    // ========================================
-    // Reminders API (v0.2.0)
-    // TODO: Implement backend controller
-    // ========================================
-
-    /**
-     * Gets all active reminders.
-     */
-    remindersList: () => {
-        console.warn('[LibrePM API] remindersList: endpoint non ancora implementato');
-        return Promise.resolve([]);
-    },
-
-    /**
-     * Checks due reminders.
-     */
-    remindersCheckDue: () => {
-        console.warn('[LibrePM API] remindersCheckDue: endpoint non ancora implementato');
-        return Promise.resolve([]);
-    },
-
-    /**
-     * Marks a reminder as notified.
-     */
-    reminderMarkNotified: (taskId) => {
-        console.warn('[LibrePM API] reminderMarkNotified: endpoint non ancora implementato');
-        return Promise.resolve({ taskId, notified: true });
+    // File vault: versions of an attachment and the check of its bytes against the recorded SHA-256.
+    assetIntegrity: (projectId, assetId) => apiRequest(`/projects/${projectId}/assets/${assetId}/integrity`),
+    /** An earlier version, kept on the computer that received it. */
+    assetVersionDownload: (projectId, assetId, number, fileName) =>
+        saveDownload(`/projects/${projectId}/assets/${assetId}/versions/${number}/download`, fileName),
+    /** A new version of a file: it becomes the content everyone downloads; the previous one keeps its number. */
+    assetVersionUpload: async (projectId, assetId, file, comment = null) => {
+        const baseUrl = await getApiUrl();
+        const formData = new FormData();
+        formData.append('file', file);
+        if (comment) formData.append('comment', comment);
+        const response = await fetch(`${baseUrl}/projects/${projectId}/assets/${assetId}/versions`, {
+            method: 'POST', body: formData, credentials: 'include', headers: attachmentHeaders(),
+        });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new ApiError(errorData.message || 'Upload failed', response.status, errorData);
+        }
+        return response.json();
     },
 
     // ========================================
@@ -2095,73 +2137,31 @@ export const librepm = {
      */
     regenerateCalendarToken: () => {
         const basePath = getUserBasePath();
-        return apiRequest(`${basePath}/calendar/token`, { method: 'POST' });
+        return apiRequest(`${basePath}/calendar/token/regenerate`, { method: 'POST' });
+    },
+
+    /**
+     * Turns the ICS feed off: the address stops working until a new token is generated.
+     */
+    revokeCalendarToken: () => {
+        const basePath = getUserBasePath();
+        return apiRequest(`${basePath}/calendar/token`, { method: 'DELETE' });
     },
 
     // ========================================
-    // Database Export/Import
+    // Database
     // Endpoint: /api/db
     // ========================================
 
     /**
-     * Exports database as file.
-     */
-    exportDatabase: async (format = 'db', includeAssets = false) => {
-        const baseUrl = await getApiUrl();
-        const response = await fetch(
-            `${baseUrl}/db/export?format=${format}&includeAssets=${includeAssets}`,
-            {
-                headers: CURRENT_USER_ID ? { 'X-User-Id': CURRENT_USER_ID } : {},
-            }
-        );
-
-        if (!response.ok) {
-            throw new ApiError('Errore export database', response.status);
-        }
-
-        return response.blob();
-    },
-
-    /**
-     * Imports database from file.
-     */
-    importDatabase: async (file) => {
-        const baseUrl = await getApiUrl();
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const response = await fetch(`${baseUrl}/db/import`, {
-            method: 'POST',
-            body: formData,
-            headers: CURRENT_USER_ID ? { 'X-User-Id': CURRENT_USER_ID } : {},
-        });
-
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new ApiError(
-                errorData.message || 'Errore import database',
-                response.status,
-                errorData
-            );
-        }
-
-        return response.json();
-    },
-
-    /**
      * Database status.
      */
-    databaseStatus: () => apiRequest('/db/status'),
+    databaseStatus: (options = {}) => apiRequest('/db/status', options),
 
     /**
      * Get backup manifest info (entity counts, migration version, checksum).
      */
     dbBackupInfo: () => apiRequest('/db/backup-info'),
-
-    /**
-     * Query recent event journal entries.
-     */
-    eventJournalRecent: (limit = 100) => apiRequest(`/events/recent?limit=${limit}`),
 
     // Asset Versions
     assetVersionsList: (projectId, assetId) => apiRequest(`/projects/${projectId}/assets/${assetId}/versions`),
@@ -2174,11 +2174,6 @@ export const librepm = {
     evidencePacksAddItem: (projectId, packId, data) => apiRequest(`/projects/${projectId}/evidence-packs/${packId}/items`, { method: 'POST', body: data }),
     evidencePacksRemoveItem: (projectId, packId, itemId) => apiRequest(`/projects/${projectId}/evidence-packs/${packId}/items/${itemId}`, { method: 'DELETE' }),
     evidencePacksDelete: (projectId, packId) => apiRequest(`/projects/${projectId}/evidence-packs/${packId}`, { method: 'DELETE' }),
-
-    // Asset Links
-    assetLinksListByEntity: (entityType, entityId) => apiRequest(`/asset-links?entityType=${entityType}&entityId=${entityId}`),
-    assetLinksCreate: (assetId, entityType, entityId) => apiRequest('/asset-links', { method: 'POST', body: { assetId, entityType, entityId } }),
-    assetLinksDelete: (linkId) => apiRequest(`/asset-links/${linkId}`, { method: 'DELETE' }),
 
     // Phases
     phasesList: (projectId) => apiRequest(`/projects/${projectId}/phases`),
@@ -2227,18 +2222,6 @@ export const librepm = {
     statusReviewsUpdate: (projectId, reviewId, data) => apiRequest(`/projects/${projectId}/status-reviews/${reviewId}`, { method: 'PUT', body: data }),
     statusReviewsDelete: (projectId, reviewId) => apiRequest(`/projects/${projectId}/status-reviews/${reviewId}`, { method: 'DELETE' }),
 
-    // Rate Cards
-    rateCardsList: (scope, entityId) => apiRequest(`/rate-cards?scope=${scope}&entityId=${entityId}`),
-    rateCardsCreate: (data) => apiRequest('/rate-cards', { method: 'POST', body: data }),
-    rateCardsUpdate: (id, data) => apiRequest(`/rate-cards/${id}`, { method: 'PUT', body: data }),
-    rateCardsDelete: (id) => apiRequest(`/rate-cards/${id}`, { method: 'DELETE' }),
-    rateCardsResolve: (userId, projectId, roleId, date) => {
-        let url = `/rate-cards/resolve?userId=${userId}&date=${date}`;
-        if (projectId) url += `&projectId=${projectId}`;
-        if (roleId) url += `&roleId=${roleId}`;
-        return apiRequest(url);
-    },
-
     // Import Mapping Profiles
     importMappingProfilesList: (entityType) => {
         let url = '/import-mapping-profiles';
@@ -2262,17 +2245,20 @@ export const librepm = {
     scheduleRecalculate: (projectId) => apiRequest(`/projects/${projectId}/phases/recalculate`, { method: 'POST' }),
 
     // Sync Conflicts
+    dataReviewList: (status) => apiRequest(`/v1/data-review?status=${encodeURIComponent(status || 'OPEN')}`),
+    dataReviewCount: () => apiRequest('/v1/data-review/count'),
+    dataReviewResolve: (id, body) => apiRequest(`/v1/data-review/${encodeURIComponent(id)}/resolve`, { method: 'POST', body }),
     syncConflictsList: () => apiRequest('/sync/conflicts'),
     syncConflictsCount: () => apiRequest('/sync/conflicts/count'),
     syncConflictResolve: (conflictId, resolution) => apiRequest(`/sync/conflicts/${conflictId}/resolve`, { method: 'POST', body: resolution }),
-
-    // Baseline Compare
-    baselineCompare: (userId, projectId, baselineId) => apiRequest(`/users/${userId}/projects/${projectId}/baselines/${baselineId}/compare`),
 
     // Workspace Profiles
     workspaceProfilesList: () => apiRequest('/workspace-profiles'),
     workspaceProfileGet: (id) => apiRequest(`/workspace-profiles/${id}`),
     workspaceProfileAssign: (userId, profileId) => apiRequest(`/workspace-profiles/users/${userId}/profile`, { method: 'PUT', body: { profileId } }),
+    /** The user's modules: { planning, finance, grants, portfolio } → on/off. */
+    userModulesGet: (userId) => apiRequest(`/users/${userId}/modules`),
+    userModulesSet: (userId, changes) => apiRequest(`/users/${userId}/modules`, { method: 'PUT', body: changes }),
 
     // ========================================
     // Finance API (Phase 18)
@@ -2281,7 +2267,9 @@ export const librepm = {
     financeBudgetsList: (projectId) => apiRequest(`/projects/${projectId}/finance/budgets`),
     financeBudgetCreate: (projectId, data) => apiRequest(`/projects/${projectId}/finance/budgets`, { method: 'POST', body: data }),
     financeBudgetUpdate: (projectId, budgetId, data) => apiRequest(`/projects/${projectId}/finance/budgets/${budgetId}`, { method: 'PUT', body: data }),
-    financeBudgetApprove: (projectId, budgetId, approvedBy) => apiRequest(`/projects/${projectId}/finance/budgets/${budgetId}/approve`, { method: 'POST', body: { approvedBy } }),
+    financeBudgetApprove: (projectId, budgetId) => apiRequest(`/projects/${projectId}/finance/budgets/${budgetId}/approve`, { method: 'POST' }),
+    /** The spending share, a whole percent 1–100, at which the person responsible for the project is warned. */
+    financeBudgetThreshold: (projectId, budgetId, threshold) => apiRequest(`/projects/${projectId}/finance/budgets/${budgetId}/threshold`, { method: 'PUT', body: { threshold } }),
     financeBudgetNewVersion: (projectId, budgetId) => apiRequest(`/projects/${projectId}/finance/budgets/${budgetId}/new-version`, { method: 'POST' }),
     financeBudgetDelete: (projectId, budgetId) => apiRequest(`/projects/${projectId}/finance/budgets/${budgetId}`, { method: 'DELETE' }),
 
@@ -2295,14 +2283,38 @@ export const librepm = {
     financeFundingUpdate: (projectId, fundId, data) => apiRequest(`/projects/${projectId}/finance/funding/${fundId}`, { method: 'PUT', body: data }),
     financeFundingDelete: (projectId, fundId) => apiRequest(`/projects/${projectId}/finance/funding/${fundId}`, { method: 'DELETE' }),
 
-    financeAllocationCreate: (projectId, data) => apiRequest(`/projects/${projectId}/finance/allocations`, { method: 'POST', body: data }),
-    financeAllocationDelete: (projectId, allocId) => apiRequest(`/projects/${projectId}/finance/allocations/${allocId}`, { method: 'DELETE' }),
-
-    financeCostsList: (projectId, budgetLineId) => apiRequest(`/projects/${projectId}/finance/costs?budgetLineId=${budgetLineId}`),
+    financeCostsList: (projectId, budgetLineId) => apiRequest(`/projects/${projectId}/finance/costs${budgetLineId ? `?budgetLineId=${budgetLineId}` : ''}`),
+    financeCostUpdate: (projectId, costId, data) => apiRequest(`/projects/${projectId}/finance/costs/${costId}`, { method: 'PUT', body: data }),
     financeCostRecord: (projectId, data) => apiRequest(`/projects/${projectId}/finance/costs`, { method: 'POST', body: data }),
     financeCostDelete: (projectId, costId) => apiRequest(`/projects/${projectId}/finance/costs/${costId}`, { method: 'DELETE' }),
 
     financeAnalytics: (projectId) => apiRequest(`/projects/${projectId}/finance/analytics`),
+
+    // Metric registry: a project's metrics and those of every project the person reads (aggregates only).
+    metricsProject: (projectId) => apiRequest(`/projects/${projectId}/metrics`),
+    metricsPortfolio: () => apiRequest(`${getUserBasePath()}/portfolio/metrics`),
+    portfolioLate: () => apiRequest(`${getUserBasePath()}/portfolio/late`),
+    /**
+     * Downloads a report: budget, time-cost or grants of a project, or the person's portfolio. Values are checked by
+     * the server; the file name carries the report and the day.
+     */
+    reportDownload: (kind, { projectId, from, to, format = "ods", lang } = {}) => {
+        const path = kind === "portfolio" ? `/users/${requireCurrentUser()}/reports/portfolio` : `/projects/${projectId}/reports/${kind}`;
+        const query = new URLSearchParams({ format, ...(lang ? { lang } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) });
+        const extension = format === "markdown" ? "md" : format;
+        return saveDownload(`${path}?${query}`, `LibrePM-${kind}-${localDay()}.${extension}`);
+    },
+    // The person's dashboard: the widgets they keep, in order (null = the default layout).
+    dashboardLayoutGet: () => apiRequest(`${getUserBasePath()}/dashboard-layout`),
+    dashboardLayoutSave: (widgets) => apiRequest(`${getUserBasePath()}/dashboard-layout`, { method: "PUT", body: { widgets } }),
+    dashboardLayoutReset: () => apiRequest(`${getUserBasePath()}/dashboard-layout`, { method: "DELETE" }),
+    financeBudgetHistory: (projectId, budgetId) => apiRequest(`/projects/${projectId}/finance/budgets/${budgetId}/history`),
+    financeReport: (projectId, from, to) => apiRequest(`/projects/${projectId}/finance/report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+
+    financeRatesList: (projectId) => apiRequest(`/projects/${projectId}/finance/rates`),
+    financeRateCreate: (projectId, data) => apiRequest(`/projects/${projectId}/finance/rates`, { method: 'POST', body: data }),
+    financeRateUpdate: (projectId, rateId, data) => apiRequest(`/projects/${projectId}/finance/rates/${rateId}`, { method: 'PUT', body: data }),
+    financeRateDelete: (projectId, rateId) => apiRequest(`/projects/${projectId}/finance/rates/${rateId}`, { method: 'DELETE' }),
 
     // ========================================
     // Grants API (Phase 19)
@@ -2317,10 +2329,15 @@ export const librepm = {
     grantRequirementCreate: (projectId, callId, data) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/requirements`, { method: 'POST', body: JSON.stringify(data) }),
     grantRequirementUpdate: (projectId, callId, reqId, data) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/requirements/${reqId}`, { method: 'PUT', body: JSON.stringify(data) }),
     grantRequirementDelete: (projectId, callId, reqId) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/requirements/${reqId}`, { method: 'DELETE' }),
+    /** Eligible when every mandatory requirement is met: { eligible, mandatory, mandatoryMet, optional, optionalMet, missing }. */
+    grantEligibility: (projectId, callId) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/eligibility`),
+    /** A new project from an awarded call: { projectId, callId, created }. */
+    grantStartProject: (projectId, callId, data) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/start-project`, { method: 'POST', body: JSON.stringify(data) }),
 
     grantSubmissionsList: (projectId, callId) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/submissions`),
     grantSubmissionCreate: (projectId, callId, data) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/submissions`, { method: 'POST', body: JSON.stringify(data) }),
     grantSubmissionUpdate: (projectId, callId, subId, data) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/submissions/${subId}`, { method: 'PUT', body: JSON.stringify(data) }),
+    grantSubmissionDelete: (projectId, callId, subId) => apiRequest(`/projects/${projectId}/grants/calls/${callId}/submissions/${subId}`, { method: 'DELETE' }),
 
     grantObligationsList: (projectId) => apiRequest(`/projects/${projectId}/grants/obligations`),
     grantObligationCreate: (projectId, data) => apiRequest(`/projects/${projectId}/grants/obligations`, { method: 'POST', body: JSON.stringify(data) }),
@@ -2367,6 +2384,58 @@ export const librepm = {
     partnerDelete: (projectId, partnerId) => apiRequest(`/projects/${projectId}/stakeholders/partners/${partnerId}`, { method: 'DELETE' }),
 
     // ========================================
+    // Suite channel with AssociaGo (Settings › Suite)
+    // ========================================
+
+    /** The pairing with AssociaGo, this installation's suite address and the queue of events for AssociaGo. */
+    suiteStatus: () => apiRequest('/suite'),
+    /** A code for AssociaGo to type: eight characters, valid five minutes, used once. */
+    suitePairingCode: () => apiRequest('/suite/pairing-code', { method: 'POST' }),
+    /** Pairs with the code AssociaGo shows, at its address on this computer. */
+    suitePairWith: (code, suiteBaseUrl, certFingerprint) => apiRequest('/suite/pair', { method: 'POST', body: JSON.stringify({ code, suiteBaseUrl, certFingerprint }) }),
+    /** The suite on the local network: switch, address, port and this installation's certificate. */
+    suiteLan: () => apiRequest('/suite/lan'),
+    suiteLanSet: (settings) => apiRequest('/suite/lan', { method: 'PUT', body: JSON.stringify(settings) }),
+    suiteLanRegenerate: () => apiRequest('/suite/lan/regenerate', { method: 'POST' }),
+    suiteLanFingerprint: (suiteBaseUrl) => apiRequest('/suite/lan/fingerprint', { method: 'POST', body: JSON.stringify({ suiteBaseUrl }) }),
+    suiteAdoption: () => apiRequest('/suite/adoption'),
+    suiteAdoptionFetch: () => apiRequest('/suite/adoption/fetch', { method: 'POST' }),
+    suiteAdoptionPropose: (choices) => apiRequest('/suite/adoption/proposals', { method: 'POST', body: JSON.stringify({ choices }) }),
+    projectSuiteLinks: (projectId) => apiRequest(`/projects/${encodeURIComponent(projectId)}/suite-links`),
+    suiteUnpair: (peerId) => apiRequest(`/suite/peers/${encodeURIComponent(peerId)}`, { method: 'DELETE' }),
+    suiteRetryEvent: (eventId) => apiRequest(`/suite/outbox/${encodeURIComponent(eventId)}/retry`, { method: 'POST' }),
+
+    /** The switch of the local API (off by default) and this profile's personal tokens. */
+    localApiStatus: () => apiRequest('/local-api'),
+    /** Turning the API on needs the warning accepted. */
+    localApiSetEnabled: (enabled, acknowledged) => apiRequest('/local-api', { method: 'PUT', body: JSON.stringify({ enabled, acknowledged }) }),
+    /** The answer carries the token in `secret`, the only time it is shown. */
+    localApiCreateToken: (name, scopes, expiresInDays) => apiRequest('/local-api/tokens', { method: 'POST', body: JSON.stringify({ name, scopes, expiresInDays }) }),
+    localApiRevokeToken: (tokenId) => apiRequest(`/local-api/tokens/${encodeURIComponent(tokenId)}`, { method: 'DELETE' }),
+
+    /** The outbound webhooks of this profile and their last deliveries. */
+    webhooksStatus: () => apiRequest('/outbound-webhooks'),
+    /** The answer carries the signing secret in `secret`, the only time it is shown. */
+    webhooksCreate: ({ name, url, events, allowPrivateNetwork }) => apiRequest('/outbound-webhooks', { method: 'POST', body: JSON.stringify({ name, url, events, allowPrivateNetwork }) }),
+    webhooksDelete: (endpointId) => apiRequest(`/outbound-webhooks/${encodeURIComponent(endpointId)}`, { method: 'DELETE' }),
+    webhooksTest: (endpointId) => apiRequest(`/outbound-webhooks/${encodeURIComponent(endpointId)}/test`, { method: 'POST' }),
+    webhooksRetry: (deliveryId) => apiRequest(`/outbound-webhooks/deliveries/${encodeURIComponent(deliveryId)}/retry`, { method: 'POST' }),
+
+    /** Installed plugins, with who installed them and where they are used. */
+    pluginsList: () => apiRequest('/plugins'),
+    /** Checks a manifest's text: `{valid, problems, plugin, installedVersion?, newer?, removedFields?}`. */
+    pluginsPreview: (manifest) => apiRequest('/plugins/preview', { method: 'POST', body: JSON.stringify({ manifest }) }),
+    /** Installing means the person has seen what the plugin adds. */
+    pluginsInstall: (manifest) => apiRequest('/plugins', { method: 'POST', body: JSON.stringify({ manifest, acknowledged: true }) }),
+    pluginsRemove: (pluginId) => apiRequest(`/plugins/${encodeURIComponent(pluginId)}`, { method: 'DELETE' }),
+    /** `{canManage, plugins: [{plugin, enabled}]}` for the project. */
+    projectPlugins: (projectId) => apiRequest(`/projects/${encodeURIComponent(projectId)}/plugins`),
+    projectPluginSet: (projectId, pluginId, enabled) => apiRequest(`/projects/${encodeURIComponent(projectId)}/plugins/${encodeURIComponent(pluginId)}`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
+    pluginView: (projectId, pluginId, viewKey) => apiRequest(`/projects/${encodeURIComponent(projectId)}/plugins/${encodeURIComponent(pluginId)}/views/${encodeURIComponent(viewKey)}`),
+    taskPluginValues: (projectId, taskId) => apiRequest(`/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/plugin-values`),
+    taskPluginValuesSet: (projectId, taskId, pluginId, values) => apiRequest(`/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/plugin-values/${encodeURIComponent(pluginId)}`, { method: 'PUT', body: JSON.stringify({ values }) }),
+
+    // ========================================
     // Change Control API (Phase 20)
     // ========================================
 
@@ -2376,9 +2445,14 @@ export const librepm = {
     changeRequestDelete: (projectId, crId) => apiRequest(`/projects/${projectId}/changes/requests/${crId}`, { method: 'DELETE' }),
 
     branchesList: (projectId) => apiRequest(`/projects/${projectId}/changes/branches`),
+    branchMerge: (projectId, branchId) => apiRequest(`/projects/${projectId}/changes/branches/${branchId}/merge`, { method: 'POST' }),
     branchCreate: (projectId, data) => apiRequest(`/projects/${projectId}/changes/branches`, { method: 'POST', body: JSON.stringify(data) }),
     branchUpdate: (projectId, branchId, data) => apiRequest(`/projects/${projectId}/changes/branches/${branchId}`, { method: 'PUT', body: JSON.stringify(data) }),
     branchDelete: (projectId, branchId) => apiRequest(`/projects/${projectId}/changes/branches/${branchId}`, { method: 'DELETE' }),
+    /** What a branch would change, its impact, an optional baseline and what still blocks the merge; nothing is written. */
+    branchCompare: (projectId, branchId, baselineId) => apiRequest(`/projects/${projectId}/changes/branches/${branchId}/compare${baselineId ? `?baselineId=${encodeURIComponent(baselineId)}` : ''}`),
+    /** Submits the branch's change request (created and linked when missing) with the impact read in the comparison. */
+    branchPropose: (projectId, branchId, data) => apiRequest(`/projects/${projectId}/changes/branches/${branchId}/propose`, { method: 'POST', body: JSON.stringify(data) }),
 
     branchModificationsList: (projectId, branchId) => apiRequest(`/projects/${projectId}/changes/branches/${branchId}/modifications`),
     branchModificationCreate: (projectId, branchId, data) => apiRequest(`/projects/${projectId}/changes/branches/${branchId}/modifications`, { method: 'POST', body: JSON.stringify(data) }),
@@ -2429,6 +2503,55 @@ export const librepm = {
 
     programmeOverview: (progId) => apiRequest(`/programmes/${progId}/overview`),
 
+    // ========================================
+    // Meetings: agenda, participants, minutes, decisions and actions of a project
+    // ========================================
+
+    meetingsList: (projectId) => apiRequest(`/projects/${projectId}/meetings`),
+    /** Who a meeting can name: the people who read the project. */
+    meetingPeople: (projectId) => apiRequest(`/projects/${projectId}/meetings/people`),
+    meetingGet: (projectId, id) => apiRequest(`/projects/${projectId}/meetings/${id}`),
+    meetingCreate: (projectId, data) => apiRequest(`/projects/${projectId}/meetings`, { method: 'POST', body: data }),
+    /** scope: THIS, or FOLLOWING for this meeting and the later ones of its series. */
+    meetingUpdate: (projectId, id, data, scope = 'THIS') => apiRequest(`/projects/${projectId}/meetings/${id}?scope=${scope}`, { method: 'PUT', body: data }),
+    meetingDelete: (projectId, id, scope = 'THIS') => apiRequest(`/projects/${projectId}/meetings/${id}?scope=${scope}`, { method: 'DELETE' }),
+    /** Every part of a meeting (section, item, participant, decision, action) answers with the whole meeting. */
+    meetingPartAdd: (projectId, id, part, data) => apiRequest(`/projects/${projectId}/meetings/${id}/${part}`, { method: 'POST', body: data }),
+    meetingPartUpdate: (projectId, id, part, partId, data) => apiRequest(`/projects/${projectId}/meetings/${id}/${part}/${partId}`, { method: 'PUT', body: data }),
+    meetingPartDelete: (projectId, id, part, partId) => apiRequest(`/projects/${projectId}/meetings/${id}/${part}/${partId}`, { method: 'DELETE' }),
+    meetingChangeRequest: (projectId, id, decisionId) => apiRequest(`/projects/${projectId}/meetings/${id}/decisions/${decisionId}/change-request`, { method: 'POST' }),
+    meetingPdf: (projectId, id, lang) => apiRequest(`/projects/${projectId}/meetings/${id}/pdf?lang=${encodeURIComponent(lang)}`, { responseType: 'blob' }),
+    /** The meetings of every project the user reads, between two days (YYYY-MM-DD). */
+    meetingsCalendar: (from, to) => apiRequest(`/users/${requireCurrentUser()}/meetings?from=${from}&to=${to}`),
+
+    // ========================================
+    // Wiki and document register of a project
+    // ========================================
+
+    wikiPages: (projectId) => apiRequest(`/projects/${projectId}/wiki`),
+    wikiPage: (projectId, id) => apiRequest(`/projects/${projectId}/wiki/${id}`),
+    wikiCreate: (projectId, data) => apiRequest(`/projects/${projectId}/wiki`, { method: 'POST', body: data }),
+    /** Title and content need baseRevision, the version on screen: a page changed meanwhile answers 409. */
+    wikiUpdate: (projectId, id, data) => apiRequest(`/projects/${projectId}/wiki/${id}`, { method: 'PUT', body: data }),
+    wikiDelete: (projectId, id) => apiRequest(`/projects/${projectId}/wiki/${id}`, { method: 'DELETE' }),
+    wikiRevisions: (projectId, id) => apiRequest(`/projects/${projectId}/wiki/${id}/revisions`),
+    wikiCompare: (projectId, id, from, to) => apiRequest(`/projects/${projectId}/wiki/${id}/compare?from=${from}&to=${to}`),
+    wikiRestore: (projectId, id, number, baseRevision) => apiRequest(`/projects/${projectId}/wiki/${id}/revisions/${number}/restore`, { method: 'POST', body: { baseRevision } }),
+    documentsList: (projectId) => apiRequest(`/projects/${projectId}/documents`),
+    documentCreate: (projectId, data) => apiRequest(`/projects/${projectId}/documents`, { method: 'POST', body: data }),
+    documentUpdate: (projectId, id, data) => apiRequest(`/projects/${projectId}/documents/${id}`, { method: 'PUT', body: data }),
+    documentDelete: (projectId, id) => apiRequest(`/projects/${projectId}/documents/${id}`, { method: 'DELETE' }),
+    /** The bytes of an attachment, to hand them to the remote copy. */
+    attachmentBytes: async (assetId) => {
+        const baseUrl = await getApiUrl();
+        const response = await fetch(`${baseUrl}/assets/${assetId}/download`, { credentials: 'include', headers: attachmentHeaders() });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new ApiError(errorData.message || 'Download failed', response.status, errorData);
+        }
+        return new Uint8Array(await response.arrayBuffer());
+    },
+
     // PDF Report Generation
     reportGenerate: (projectId, type = 'EXECUTIVE_SUMMARY') => apiRequest(`/projects/${projectId}/report?type=${encodeURIComponent(type)}`, { responseType: 'blob' }),
 
@@ -2471,7 +2594,7 @@ export const librepm = {
         try {
             doc = JSON.parse(await file.text());
         } catch {
-            throw new ApiError('The file is not valid JSON', 0);
+            throw new ApiError(i18n.t('transfer.notJson'), 0);
         }
         const summary = await apiRequest(`/users/${userId}/workspace/import`, { method: 'POST', body: doc });
         return { summary };
@@ -2525,6 +2648,26 @@ export const librepm = {
         return { restarted: false };
     },
 
+    /** Full backup: database and attachments in one .zip with the SHA-256 of every file. */
+    transferExportBackup: async () => {
+        const bridge = window.librepm?.fullBackup;
+        if (bridge) return unwrapTransfer(await bridge.save());
+        const response = await rawRequest('/db/export?format=zip&includeAssets=true');
+        downloadBlob(await response.blob(), `LibrePM-backup-${transferStamp()}.zip`);
+        return {};
+    },
+
+    /** Restores a full backup after checking every file (same restart semantics as transferImportDb). */
+    transferRestoreBackup: async () => {
+        const bridge = window.librepm?.fullBackup;
+        if (bridge) return unwrapTransfer(await bridge.restore());
+        const file = await pickFile('.zip,application/zip');
+        if (!file) return { canceled: true };
+        const response = await rawRequest('/db/restore', { method: 'POST', body: file, contentType: 'application/octet-stream' });
+        const result = await response.json();
+        return { restarted: false, summary: { files: result?.files ?? 0, includesAssets: result?.includesAssets === true } };
+    },
+
     /** AES-256-GCM encrypted database backup. */
     transferExportEncrypted: async (passphrase) => {
         const bridge = transferBridge();
@@ -2546,7 +2689,7 @@ export const librepm = {
         try {
             doc = JSON.parse(await file.text());
         } catch {
-            throw new ApiError('The file is not a LibrePM encrypted backup', 0);
+            throw new ApiError(i18n.t('transfer.notEncryptedBackup'), 0);
         }
         await apiRequest('/db/import-encrypted', { method: 'POST',
             body: { ciphertext: doc?.ciphertext, salt: doc?.salt, iv: doc?.iv, passphrase } });

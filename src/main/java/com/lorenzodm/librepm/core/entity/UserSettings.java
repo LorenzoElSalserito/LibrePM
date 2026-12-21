@@ -7,21 +7,17 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Entity UserSettings - Impostazioni e preferenze utente
- *
- * Features:
- * - Tema (dark/light)
- * - Lingua (it/en)
- * - Notifiche abilitate
- * - Timer focus default
+ * User settings and preferences:
+ * - Theme (dark/light)
+ * - Language (one of the eight interface languages)
+ * - Notifications enabled
+ * - Default focus timer
  * - Auto-backup
- * - Calendar Token (PRD-15)
- * - Daily Work Capacity (PRD-13)
+ * - Calendar token
+ * - Daily work capacity
  *
  * @author Lorenzo DM
  * @since 0.2.0
- * @updated 0.5.0 - Aggiunto calendarToken
- * @updated 0.5.3 - Aggiunto dailyWorkCapacityMinutes
  */
 @Entity
 @Table(name = "user_settings")
@@ -40,7 +36,7 @@ public class UserSettings {
     private String theme = "dark"; // dark, light
 
     @Column(nullable = false, length = 10)
-    private String language = "it"; // it, en
+    private String language = "it"; // one of the eight interface languages
 
     @Column(nullable = false)
     private boolean notificationsEnabled = true;
@@ -58,7 +54,7 @@ public class UserSettings {
     private Instant lastBackupAt;
 
     @Column(length = 64)
-    private String calendarToken; // Token segreto per iCal feed
+    private String calendarToken; // Secret token for the iCal feed
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

@@ -7,5 +7,7 @@ public record ProjectMemberResponse(
         String role,
         String systemRoleId,
         String systemRoleName,
-        Instant joinedAt
+        Instant joinedAt,
+        /** Whether the member can read the project: only they can be given its tasks. */
+        boolean readsProject
 ) {}

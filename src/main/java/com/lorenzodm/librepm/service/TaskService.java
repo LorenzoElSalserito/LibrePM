@@ -10,6 +10,7 @@ import java.util.List;
 public interface TaskService {
 
     Task create(String userId, String projectId, CreateTaskRequest req);
+    Task create(String userId, String projectId, CreateTaskRequest req, String idempotencyKey);
 
     Task getOwned(String userId, String projectId, String taskId);
 
@@ -23,6 +24,7 @@ public interface TaskService {
     );
 
     Task update(String userId, String projectId, String taskId, UpdateTaskRequest req);
+    Task update(String userId, String projectId, String taskId, UpdateTaskRequest req, String clearFields);
 
     Task updateStatus(String userId, String projectId, String taskId, ChangeTaskStatusRequest req);
 

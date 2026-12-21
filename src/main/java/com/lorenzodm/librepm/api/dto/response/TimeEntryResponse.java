@@ -12,6 +12,7 @@ public record TimeEntryResponse(
         LocalDate entryDate,
         int durationMinutes,
         String type,
+        String activity,
         String description,
         Instant createdAt
 ) {}

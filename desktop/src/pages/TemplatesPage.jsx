@@ -3,6 +3,9 @@ import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import PortalModal from "../components/PortalModal.jsx";
 import { useTranslation } from 'react-i18next';
+import { useWorkflow } from "../hooks/useWorkflow.js";
+import { statusLabel } from "../utils/status-labels.js";
+import { labelOnly, labelled } from "../utils/format.js";
 
 /**
  * TemplatesPage - Gallery of Project Templates
@@ -11,17 +14,33 @@ import { useTranslation } from 'react-i18next';
  */
 export default function TemplatesPage({ shell }) {
     const { t } = useTranslation();
+    const { statuses } = useWorkflow();
     const [templates, setTemplates] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedTemplate, setSelectedTemplate] = useState(null);
     const [showPreviewModal, setShowPreviewModal] = useState(false);
     const [filterCategory, setFilterCategory] = useState("ALL");
     const [filterComplexity, setFilterComplexity] = useState("ALL");
-    
+
     // Instantiation State
     const [projectName, setProjectName] = useState("");
     const [projectDescription, setProjectDescription] = useState("");
+    // Empty = let the template decide (its default status, else "To Do").
+    const [initialStatus, setInitialStatus] = useState("");
     const [isCreating, setIsCreating] = useState(false);
+
+    const loadTemplates = useCallback(async () => {
+        try {
+            setLoading(true);
+            const list = await librepm.templatesList();
+            setTemplates(list || []);
+        } catch (e) {
+            toast.error(t("Error loading templates"));
+            console.error(e);
+        } finally {
+            setLoading(false);
+        }
+    }, [t]);
 
     useEffect(() => {
         shell?.setTitle?.(t("Template Gallery"));
@@ -41,25 +60,13 @@ export default function TemplatesPage({ shell }) {
         return () => {
             shell?.setHeaderActions?.(null);
         };
-    }, [shell, t]);
-
-    const loadTemplates = useCallback(async () => {
-        try {
-            setLoading(true);
-            const list = await librepm.templatesList();
-            setTemplates(list || []);
-        } catch (e) {
-            toast.error(t("Error loading templates"));
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    }, [t]);
+    }, [shell, t, loadTemplates]);
 
     const handleSelectTemplate = (template) => {
         setSelectedTemplate(template);
         setProjectName(`${t("New Project")} - ${template.name}`);
         setProjectDescription(template.description || "");
+        setInitialStatus("");
         setShowPreviewModal(true);
     };
 
@@ -68,23 +75,22 @@ export default function TemplatesPage({ shell }) {
 
         setIsCreating(true);
         try {
-            // Instantiate the project
-            // Assuming the endpoint returns the created project
             const newProject = await librepm.templatesInstantiate(selectedTemplate.id, {
                 projectName: projectName,
-                description: projectDescription
+                description: projectDescription,
+                ...(initialStatus ? { initialStatus } : {}),
             });
 
             toast.success(t("Project created successfully"));
             setShowPreviewModal(false);
-            
+
             // Refresh shell projects list and navigate to the new project
             await shell.refreshProjects();
             shell.setCurrentProject(newProject);
-            shell.navigate('dashboard'); // Or 'charter' or 'gantt' depending on template type? Let's go to Dashboard.
+            shell.navigate('dashboard');
 
         } catch (e) {
-            toast.error(t("Error creating project") + ": " + e.message);
+            toast.error(labelled(t("Error creating project"), e.message));
         } finally {
             setIsCreating(false);
         }
@@ -146,7 +152,7 @@ export default function TemplatesPage({ shell }) {
             {/* Filters */}
             <div className="row mb-4">
                 <div className="col-auto">
-                    <select className="form-select form-select-sm" value={filterCategory} onChange={e => setFilterCategory(e.target.value)}>
+                    <select aria-label={t("Category")} className="form-select form-select-sm" value={filterCategory} onChange={e => setFilterCategory(e.target.value)}>
                         <option value="ALL">{t("All Categories")}</option>
                         {categories.map(cat => (
                             <option key={cat} value={cat}>{cat.replace(/_/g, ' ')}</option>
@@ -154,7 +160,7 @@ export default function TemplatesPage({ shell }) {
                     </select>
                 </div>
                 <div className="col-auto">
-                    <select className="form-select form-select-sm" value={filterComplexity} onChange={e => setFilterComplexity(e.target.value)}>
+                    <select aria-label={t("Complexity")} className="form-select form-select-sm" value={filterComplexity} onChange={e => setFilterComplexity(e.target.value)}>
                         <option value="ALL">{t("All Complexity")}</option>
                         <option value="SIMPLE">{t("Simple")}</option>
                         <option value="MODERATE">{t("Moderate")}</option>
@@ -162,7 +168,7 @@ export default function TemplatesPage({ shell }) {
                     </select>
                 </div>
                 <div className="col-auto text-muted small d-flex align-items-center">
-                    {filteredTemplates.length} {t("templates")}
+                    {t("{{count}} templates", { count: filteredTemplates.length })}
                 </div>
             </div>
 
@@ -184,11 +190,11 @@ export default function TemplatesPage({ shell }) {
                                         </div>
                                         <div className="d-flex gap-1">
                                             {tpl.complexityLevel && (
-                                                <span className={`badge bg-${complexityColor(tpl.complexityLevel)}-subtle text-${complexityColor(tpl.complexityLevel)}`} style={{ fontSize: '0.65rem' }}>
+                                                <span className={`badge bg-${complexityColor(tpl.complexityLevel)}-subtle text-${complexityColor(tpl.complexityLevel)}`} style={{ fontSize: '0.75rem' }}>
                                                     {tpl.complexityLevel}
                                                 </span>
                                             )}
-                                            {tpl.templateScope === 'SYSTEM' && <span className="badge bg-secondary" style={{ fontSize: '0.65rem' }}>{t("System")}</span>}
+                                            {tpl.templateScope === 'SYSTEM' && <span className="badge bg-secondary" style={{ fontSize: '0.75rem' }}>{t("System")}</span>}
                                         </div>
                                     </div>
                                     <h6 className="card-title mb-1">{tpl.name}</h6>
@@ -198,12 +204,12 @@ export default function TemplatesPage({ shell }) {
                                     {capModules.length > 0 && (
                                         <div className="d-flex flex-wrap gap-1 mt-2">
                                             {capModules.map(mod => (
-                                                <span key={mod} className="badge bg-primary-subtle text-primary" style={{ fontSize: '0.6rem' }}>{mod}</span>
+                                                <span key={mod} className="badge bg-primary-subtle text-primary" style={{ fontSize: '0.75rem' }}>{mod}</span>
                                             ))}
                                         </div>
                                     )}
                                     {tpl.version && (
-                                        <div className="text-muted mt-2" style={{ fontSize: '0.7rem' }}>v{tpl.version}</div>
+                                        <div className="text-muted mt-2" style={{ fontSize: '0.75rem' }}>v{tpl.version}</div>
                                     )}
                                 </div>
                                 <div className="card-footer bg-transparent border-top-0 pb-3 pt-0">
@@ -226,10 +232,10 @@ export default function TemplatesPage({ shell }) {
 
             {/* Template Preview & Use Modal */}
             {showPreviewModal && selectedTemplate && (
-                <PortalModal onClick={() => setShowPreviewModal(false)} className="modal-lg">
+                <PortalModal onClick={() => setShowPreviewModal(false)} className="modal-lg" labelledBy="template-use-title">
                     <div className="modal-header">
-                        <h5 className="modal-title">{t("Use Template")}: {selectedTemplate.name}</h5>
-                        <button type="button" className="btn-close" onClick={() => setShowPreviewModal(false)}></button>
+                        <h5 className="modal-title" id="template-use-title">{labelled(t("Use Template"), selectedTemplate.name)}</h5>
+                        <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowPreviewModal(false)}></button>
                     </div>
                     <div className="modal-body">
                         <div className="row">
@@ -239,20 +245,20 @@ export default function TemplatesPage({ shell }) {
 
                                 {selectedTemplate.useCases && (
                                     <div className="mb-3">
-                                        <strong className="small">{t("Use Cases")}:</strong>
+                                        <strong className="small">{labelOnly(t("Use Cases"))}</strong>
                                         <p className="text-muted small mb-0">{selectedTemplate.useCases}</p>
                                     </div>
                                 )}
 
                                 {selectedTemplate.prerequisites && (
                                     <div className="mb-3">
-                                        <strong className="small">{t("Prerequisites")}:</strong>
+                                        <strong className="small">{labelOnly(t("Prerequisites"))}</strong>
                                         <p className="text-muted small mb-0">{selectedTemplate.prerequisites}</p>
                                     </div>
                                 )}
 
                                 <div className="mb-3">
-                                    <strong className="small">{t("What will be created")}:</strong>
+                                    <strong className="small">{labelOnly(t("What will be created"))}</strong>
                                     <ul className="small text-muted ps-3 mt-1">
                                         {(() => {
                                             try {
@@ -260,12 +266,12 @@ export default function TemplatesPage({ shell }) {
                                                     ? JSON.parse(selectedTemplate.structureJson) : (selectedTemplate.structureJson || {});
                                                 return (
                                                     <>
-                                                        {s.phases && <li>{s.phases.length} {t("phases")}</li>}
-                                                        {s.tasks && <li>{s.tasks.length} {t("tasks")}</li>}
-                                                        {s.statuses && <li>{s.statuses.length} {t("statuses")}</li>}
-                                                        {s.deliverables && <li>{s.deliverables.length} {t("deliverables")}</li>}
-                                                        {s.dependencies && <li>{s.dependencies.length} {t("dependencies")}</li>}
-                                                        {s.metrics && <li>{s.metrics.length} {t("metrics")}</li>}
+                                                        {s.phases && <li>{t("{{count}} phases", { count: s.phases.length })}</li>}
+                                                        {s.tasks && <li>{t("{{count}} tasks", { count: s.tasks.length })}</li>}
+                                                        {s.statuses && <li>{t("{{count}} statuses", { count: s.statuses.length })}</li>}
+                                                        {s.deliverables && <li>{t("{{count}} deliverables", { count: s.deliverables.length })}</li>}
+                                                        {s.dependencies && <li>{t("{{count}} dependencies", { count: s.dependencies.length })}</li>}
+                                                        {s.metrics && <li>{t("{{count}} metrics", { count: s.metrics.length })}</li>}
                                                     </>
                                                 );
                                             } catch {
@@ -287,23 +293,44 @@ export default function TemplatesPage({ shell }) {
                             <div className="col-md-6 ps-4">
                                 <h6 className="mb-3">{t("Project Configuration")}</h6>
                                 <div className="mb-3">
-                                    <label className="form-label">{t("Project Name")} <span className="text-danger">*</span></label>
-                                    <input 
-                                        type="text" 
-                                        className="form-control" 
+                                    <label className="form-label" htmlFor="template-project-name">{t("Project Name")} <span className="text-danger">*</span></label>
+                                    <input
+                                        id="template-project-name"
+                                        type="text"
+                                        required
+                                        className="form-control"
                                         value={projectName} 
                                         onChange={e => setProjectName(e.target.value)} 
                                         autoFocus
                                     />
                                 </div>
                                 <div className="mb-3">
-                                    <label className="form-label">{t("Description")}</label>
-                                    <textarea 
-                                        className="form-control" 
+                                    <label className="form-label" htmlFor="template-project-description">{t("Description")}</label>
+                                    <textarea
+                                        id="template-project-description"
+                                        className="form-control"
                                         rows="3" 
                                         value={projectDescription} 
-                                        onChange={e => setProjectDescription(e.target.value)} 
+                                        onChange={e => setProjectDescription(e.target.value)}
                                     />
+                                </div>
+                                <div className="mb-3">
+                                    <label className="form-label" htmlFor="template-initial-status">{t("Initial task status")}</label>
+                                    <select
+                                        id="template-initial-status"
+                                        className="form-select"
+                                        value={initialStatus}
+                                        onChange={e => setInitialStatus(e.target.value)}
+                                        aria-describedby="template-initial-status-help"
+                                    >
+                                        <option value="">{t("Template default")}</option>
+                                        {statuses.map(s => (
+                                            <option key={s.id} value={s.name}>{statusLabel(t, s.name)}</option>
+                                        ))}
+                                    </select>
+                                    <div id="template-initial-status-help" className="form-text">
+                                        {t("Status for every task created from the template, unless the template sets one for a specific task.")}
+                                    </div>
                                 </div>
                             </div>
                         </div>

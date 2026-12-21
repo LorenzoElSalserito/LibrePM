@@ -16,10 +16,15 @@ function flush(writes) {
   }
 }
 
+const OPTIONS = new Set(["--no-bump", "--force", "--major", "--minor", "--dry-run", "--set"]);
+
 function run(argv) {
   const args = new Set(argv);
   const setArg = argv.find((arg) => arg.startsWith("--set="));
   const setIndex = argv.indexOf("--set");
+  // An option this script does not know (even --help) must stop it, not fall through to a PATCH bump.
+  const unknown = argv.filter((arg, i) => !OPTIONS.has(arg) && !arg.startsWith("--set=") && !(setIndex >= 0 && i === setIndex + 1));
+  if (unknown.length) throw new Error(`opzione sconosciuta: ${unknown.join(" ")} (ammesse: ${[...OPTIONS, "--set=X.Y.Z"].join(", ")})`);
   const pkg = meta.readJson(meta.paths.packageJson);
   const lock = meta.readJson(meta.paths.packageLock);
   const gradle = fs.readFileSync(meta.paths.buildGradle, "utf8");

@@ -14,8 +14,23 @@ import java.util.regex.Pattern;
  */
 public final class SqliteToMariaDbMigrator {
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    private static final Pattern VARCHAR_SIZE = Pattern.compile("VARCHAR\\((\\d+)\\)");
+    private static final Pattern ID_PREFIXED = Pattern.compile("[0-9A-Fa-f-]{36}-.*");
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SqliteToMariaDbMigrator.class);
 
+    /** Attachment files are looked for in the {@code assets} folder next to the database, as LibrePM stores them. */
     public MigrationReport migrate(Path sqliteFile, DataSource target, boolean replace) throws SQLException {
+        Path assets = sqliteFile.toAbsolutePath().getParent().resolve("assets");
+        return migrate(sqliteFile, target, replace, Files.isDirectory(assets) ? assets : null);
+    }
+
+    /**
+     * @param assetsRoot folder holding the attachment files of the source database, or null. Attachment
+     *                   paths too long for MariaDB are shortened in the copy; when the file is found there,
+     *                   it is copied under the new name after the copy is committed. The source keeps its
+     *                   files and paths unchanged.
+     */
+    public MigrationReport migrate(Path sqliteFile, DataSource target, boolean replace, Path assetsRoot) throws SQLException {
         if (!Files.isRegularFile(sqliteFile)) {
             throw new IllegalArgumentException("SQLite source does not exist: " + sqliteFile);
         }
@@ -29,18 +44,32 @@ public final class SqliteToMariaDbMigrator {
                 execute(destination, "SET FOREIGN_KEY_CHECKS=0");
                 List<String> tables = sourceTables(source);
                 requireSafeTarget(destination);
+                Map<String, String> shortenedPaths = new HashMap<>();
+                List<Overflow> blocking = new ArrayList<>();
+                for (Overflow overflow : preflight(source, tables)) {
+                    if (overflow.table().equals("assets") && overflow.column().equals("file_path")) {
+                        String shortened = shortenAssetPath(overflow.value());
+                        if (shortenedPaths.containsValue(shortened)) blocking.add(overflow);
+                        else shortenedPaths.put(overflow.value(), shortened);
+                    } else {
+                        blocking.add(overflow);
+                    }
+                }
+                if (!blocking.isEmpty()) throw new PreflightException(blocking);
 
                 Map<String, Long> copied = new LinkedHashMap<>();
                 for (String table : tables) {
                     createTable(source, destination, table);
                     createdTables.add(table);
                 }
-                for (String table : tables) copied.put(table, copyRows(source, destination, table));
+                for (String table : tables) copied.put(table, copyRows(source, destination, table,
+                        table.equals("assets") ? shortenedPaths : Map.of()));
                 for (String table : tables) createIndexes(source, destination, table);
                 for (String table : tables) createForeignKeys(source, destination, table);
                 execute(destination, "SET FOREIGN_KEY_CHECKS=1");
                 verify(source, destination, tables, copied);
                 destination.commit();
+                copyShortenedFiles(shortenedPaths, assetsRoot);
                 long rows = copied.values().stream().mapToLong(Long::longValue).sum();
                 return new MigrationReport(tables.size(), rows, Collections.unmodifiableMap(copied));
             } catch (Exception error) {
@@ -78,7 +107,8 @@ public final class SqliteToMariaDbMigrator {
 
     private void requireSafeTarget(Connection target) throws SQLException {
         Set<String> existing = targetTables(target);
-        if (!existing.isEmpty()) throw new SQLException("MariaDB target is not empty; use a new empty database");
+        if (!existing.isEmpty() || DatabaseConnectionProbe.hasSchemaObjects(target))
+            throw new SQLException("MariaDB target is not empty; use a new empty database");
     }
 
     private Set<String> targetTables(Connection target) throws SQLException {
@@ -176,7 +206,87 @@ public final class SqliteToMariaDbMigrator {
         return normalized;
     }
 
-    private long copyRows(Connection source, Connection target, String table) throws SQLException {
+    /**
+     * Values longer than their MariaDB column. Checked before anything is created, so the copy
+     * either fits completely or does not start.
+     */
+    public List<Overflow> preflight(Path sqliteFile) throws SQLException {
+        try (Connection source = DriverManager.getConnection("jdbc:sqlite:" + sqliteFile.toAbsolutePath())) {
+            return preflight(source, sourceTables(source));
+        }
+    }
+
+    private List<Overflow> preflight(Connection source, List<String> tables) throws SQLException {
+        List<Overflow> result = new ArrayList<>();
+        for (String table : tables) {
+            Set<String> indexed = indexedColumns(source, table);
+            List<Column> columns = columns(source, table);
+            String key = columns.stream().filter(c -> c.primaryKeyOrder > 0).map(c -> quoteSqlite(c.name))
+                    .reduce((a, b) -> a + " || '/' || " + b).orElse("rowid");
+            for (Column column : columns) {
+                var size = VARCHAR_SIZE.matcher(mariaType(column, column.primaryKeyOrder > 0 || indexed.contains(column.name)));
+                if (!size.matches()) continue;
+                int limit = Integer.parseInt(size.group(1));
+                String name = quoteSqlite(column.name);
+                try (Statement statement = source.createStatement(); ResultSet rows = statement.executeQuery(
+                        "SELECT " + key + ", " + name + ", length(" + name + ") FROM " + quoteSqlite(table)
+                                + " WHERE length(" + name + ") > " + limit)) {
+                    while (rows.next()) result.add(new Overflow(table, column.name, rows.getString(1), rows.getString(2), rows.getInt(3), limit));
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Same layout as new uploads: the id prefix stays, the name keeps its last characters and extension.
+     * A name without the id prefix gets a short fingerprint of the full path instead, so two long names
+     * with the same ending stay different.
+     */
+    static String shortenAssetPath(String path) {
+        int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        String folder = slash < 0 ? "" : path.substring(0, slash + 1);
+        String name = path.substring(slash + 1);
+        boolean prefixed = ID_PREFIXED.matcher(name).matches();
+        String prefix = prefixed ? name.substring(0, 37) : fingerprint(path) + "-";
+        String rest = name.substring(prefixed ? 37 : 0);
+        int room = Math.max(16, 191 - folder.length() - prefix.length());
+        String shortened = folder + prefix + (rest.length() > room ? rest.substring(rest.length() - room) : rest);
+        return shortened.length() > 191 ? shortened.substring(shortened.length() - 191) : shortened;
+    }
+
+    private static String fingerprint(String value) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash, 0, 6);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Copies (never moves) each file found under its shortened name; files outside the folder are ignored.
+     * Runs after the commit, so a failure here only leaves a file to be fetched from the shared database.
+     */
+    static void copyShortenedFiles(Map<String, String> shortenedPaths, Path assetsRoot) {
+        if (assetsRoot == null) return;
+        Path root = assetsRoot.toAbsolutePath().normalize();
+        for (var entry : shortenedPaths.entrySet()) {
+            Path from = root.resolve(entry.getKey()).normalize();
+            Path to = root.resolve(entry.getValue()).normalize();
+            try {
+                if (from.startsWith(root) && to.startsWith(root) && Files.isRegularFile(from, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                        && !Files.exists(to)) {
+                    Files.createDirectories(to.getParent());
+                    Files.copy(from, to);
+                }
+            } catch (java.io.IOException e) {
+                log.warn("Attachment file not copied under its shorter name: {}", from.getFileName(), e);
+            }
+        }
+    }
+
+    private long copyRows(Connection source, Connection target, String table, Map<String, String> replacedPaths) throws SQLException {
         List<Column> columns = columns(source, table);
         String names = columns.stream().map(c -> quote(c.name)).reduce((a, b) -> a + "," + b).orElseThrow();
         String placeholders = String.join(",", Collections.nCopies(columns.size(), "?"));
@@ -186,6 +296,8 @@ public final class SqliteToMariaDbMigrator {
             while (rows.next()) {
                 for (int i = 1; i <= columns.size(); i++) {
                     Object value = rows.getObject(i);
+                    if (!replacedPaths.isEmpty() && columns.get(i - 1).name.equals("file_path") && value instanceof String text
+                            && replacedPaths.containsKey(text)) value = replacedPaths.get(text);
                     if (value instanceof byte[] bytes) write.setBytes(i, bytes); else write.setObject(i, value);
                 }
                 write.addBatch();
@@ -274,4 +386,27 @@ public final class SqliteToMariaDbMigrator {
 
     private record Column(String name, String type, boolean notNull, String defaultValue, int primaryKeyOrder, boolean autoIncrement) { }
     public record MigrationReport(int tables, long rows, Map<String, Long> rowsByTable) { }
+
+    /** A value that does not fit its MariaDB column: table, column, row key, length and limit. */
+    public record Overflow(String table, String column, String rowKey, String value, int length, int limit) {
+        public String describe() {
+            return table + "." + column + " (row " + rowKey + "): " + length + " characters, limit " + limit;
+        }
+    }
+
+    /** Thrown before the copy starts; lists every value that would not fit. */
+    public static final class PreflightException extends SQLException {
+        private final List<Overflow> overflows;
+
+        PreflightException(List<Overflow> overflows) {
+            super("Some values are too long for the MariaDB database. Shorten them in LibrePM and retry:\n"
+                    + String.join("\n", overflows.stream().limit(50).map(Overflow::describe).toList())
+                    + (overflows.size() > 50 ? "\n… and " + (overflows.size() - 50) + " more" : ""));
+            this.overflows = List.copyOf(overflows);
+        }
+
+        public List<Overflow> overflows() {
+            return overflows;
+        }
+    }
 }

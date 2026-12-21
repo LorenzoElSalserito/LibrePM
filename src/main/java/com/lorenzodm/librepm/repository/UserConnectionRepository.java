@@ -18,7 +18,6 @@ public interface UserConnectionRepository extends JpaRepository<UserConnection, 
            "(c.requester.id = :u2 AND c.target.id = :u1)")
     Optional<UserConnection> findConnection(@Param("u1") String userId1, @Param("u2") String userId2);
 
-    // Trova tutte le connessioni accettate (amici)
     @Query("SELECT c FROM UserConnection c WHERE " +
            "(c.requester.id = :userId OR c.target.id = :userId) AND c.status = 'ACCEPTED'")
     List<UserConnection> findAcceptedByUserId(@Param("userId") String userId);

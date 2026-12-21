@@ -15,16 +15,14 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * Controller REST per gestione Tag
- * 
  * Endpoints:
- * - POST   /api/tags          - Crea nuovo tag
- * - GET    /api/tags          - Lista tutti i tag dell'utente
- * - GET    /api/tags/{id}     - Dettagli tag
- * - PUT    /api/tags/{id}     - Aggiorna tag
- * - DELETE /api/tags/{id}     - Elimina tag
- * - GET    /api/tags/search   - Cerca tag per nome
- * - GET    /api/tags/stats    - Statistiche tag
+ * - POST   /api/tags          - Create a tag
+ * - GET    /api/tags          - List the user's tags
+ * - GET    /api/tags/{id}     - Tag details
+ * - PUT    /api/tags/{id}     - Update a tag
+ * - DELETE /api/tags/{id}     - Delete a tag
+ * - GET    /api/tags/search   - Search tags by name
+ * - GET    /api/tags/stats    - Tag statistics
  *
  * @author Lorenzo DM
  * @since 0.2.0
@@ -41,9 +39,6 @@ public class TagController {
         this.tagMapper = tagMapper;
     }
 
-    /**
-     * Crea nuovo tag
-     */
     @PostMapping
     public ResponseEntity<TagResponse> create(
             @CurrentUser String userId,
@@ -55,9 +50,6 @@ public class TagController {
                 .body(tagMapper.toResponse(tag));
     }
 
-    /**
-     * Lista tutti i tag dell'utente
-     */
     @GetMapping
     public ResponseEntity<List<TagResponse>> list(@CurrentUser String userId) {
         List<Tag> tags = tagService.listOwned(userId);
@@ -68,9 +60,6 @@ public class TagController {
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Dettagli tag per ID
-     */
     @GetMapping("/{id}")
     public ResponseEntity<TagResponse> getById(
             @CurrentUser String userId,
@@ -80,9 +69,6 @@ public class TagController {
         return ResponseEntity.ok(tagMapper.toResponse(tag));
     }
 
-    /**
-     * Aggiorna tag
-     */
     @PutMapping("/{id}")
     public ResponseEntity<TagResponse> update(
             @CurrentUser String userId,
@@ -93,9 +79,6 @@ public class TagController {
         return ResponseEntity.ok(tagMapper.toResponse(tag));
     }
 
-    /**
-     * Elimina tag
-     */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @CurrentUser String userId,
@@ -105,9 +88,6 @@ public class TagController {
         return ResponseEntity.noContent().build();
     }
 
-    /**
-     * Cerca tag per nome
-     */
     @GetMapping("/search")
     public ResponseEntity<List<TagResponse>> search(
             @CurrentUser String userId,
@@ -115,16 +95,12 @@ public class TagController {
         
         List<Tag> tags = tagService.search(userId, q);
         List<TagResponse> response = tags.stream()
-                .map(tagMapper::toResponseLight) // Usa versione light per performance
+                .map(tagMapper::toResponseLight) // Light version for performance
                 .toList();
         
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Statistiche tag
-     * Ritorna tag più usati e non usati
-     */
     @GetMapping("/stats")
     public ResponseEntity<TagStatsResponse> getStats(@CurrentUser String userId) {
         List<Tag> mostUsed = tagService.findMostUsed(userId, 10);

@@ -6,22 +6,30 @@
  * @updated 0.6.2 - Added Splash Screen & Custom Logo
  */
 
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification, safeStorage, screen } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
 const os = require("os");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const { createDataTransfer } = require("./data-transfer.cjs");
+const { createDatabaseConnection } = require("./database-connection.cjs");
+const recovery = require("./startup-recovery.cjs");
+const { installFileLogging } = require("./log-file.cjs");
+const { initialWindowSize } = require("./window-size.cjs");
+const { SCHEME, parseDeepLink, findDeepLink } = require("./deep-link.cjs");
+const { locatePeer, launchPeer, readRegistry } = require("./suite-peer.cjs");
+const { mcpLaunch } = require("./mcp-launch.cjs");
+const { writeDiscovery, removeDiscovery, readDiscovery } = require("./suite-discovery.cjs");
+const { registerRemoteStorage } = require("./remote-storage.cjs");
+const { installationSecretKey } = require("./secret-key.cjs");
 
 const isDev = process.env.NODE_ENV === "development" || !app.isPackaged;
 
-// If GPU/ANGLE issues reappear on Linux, start with:
-// LIBREPM_DISABLE_GPU=1 npm run dev
-if (process.env.LIBREPM_DISABLE_GPU === "1") {
-    app.disableHardwareAcceleration();
-    app.commandLine.appendSwitch("disable-gpu");
-}
+// Hardware acceleration is always off, as in AssociaGo: the interface needs no GPU, and GPU/ANGLE
+// drivers have frozen shared machines. Must run before the app is ready.
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch("disable-gpu");
 
 const BACKEND_DEFAULT_PORT = 8080;
 const BUG_REPORT_RECIPIENT = "commercial.lorenzodm@gmail.com";
@@ -30,10 +38,90 @@ const LOG_TEXT_LIMIT = 12000;
 
 let mainWindow = null;
 let splashWindow = null;
+
+// Suite deep links (librepm://open/<type>/<id>). The installed app runs once: a second launch, or a link opened
+// while LibrePM runs, reaches the open window. The link waits here until the signed-in shell takes it, so the
+// sign-in always comes first. Development runs register nothing, so they never take over the installed app.
+let pendingDeepLink = null;
+function receiveDeepLink(raw) {
+    if (!raw) return;
+    const link = parseDeepLink(raw);
+    if (!link) {
+        console.warn("[DeepLink] Ignored a link outside the allowed list");
+        return;
+    }
+    console.log(`[DeepLink] ${link.type}`);
+    pendingDeepLink = link;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+        try { mainWindow.webContents.send("app:deep-link"); } catch { /* The window may be closing. */ }
+        hardFocus(mainWindow, "deep-link", true);
+    }
+}
+if (app.isPackaged) {
+    if (!app.requestSingleInstanceLock()) app.exit(0);
+    app.on("second-instance", (_event, argv) => {
+        receiveDeepLink(findDeepLink(argv));
+        if (mainWindow && !mainWindow.isDestroyed()) hardFocus(mainWindow, "second-instance", true);
+    });
+    app.setAsDefaultProtocolClient(SCHEME);
+}
+app.on("open-url", (event, url) => { event.preventDefault(); receiveDeepLink(url); });
+receiveDeepLink(findDeepLink(process.argv));
+// Only the application's own main frame may take links or open the other app.
+function fromMainFrame(event) {
+    return event.sender === mainWindow?.webContents && event.senderFrame === mainWindow?.webContents.mainFrame
+        && trustedRenderer(event.senderFrame.url);
+}
+ipcMain.handle("deep-link:take", (event) => {
+    if (!fromMainFrame(event)) return null;
+    const link = pendingDeepLink;
+    pendingDeepLink = null;
+    return link;
+});
+// The rail offers "Open AssociaGo" only when AssociaGo is installed, so people who use one app never see the other.
+// The rail asks again whenever the window gets focus; the answer is kept for half a minute.
+let peerLookup = { at: 0, found: null };
+function findPeer() {
+    if (Date.now() - peerLookup.at < 30_000) return peerLookup.found;
+    const found = locatePeer({
+        platform: process.platform,
+        env: process.env,
+        home: os.homedir(),
+        registry: (key, value) => readRegistry(spawnSync, key, value),
+        fs: { exists: (file) => fs.existsSync(file), readdir: (dir) => fs.readdirSync(dir), readFile: (file) => fs.readFileSync(file, "utf8") },
+    });
+    peerLookup = { at: Date.now(), found };
+    return found;
+}
+ipcMain.handle("suite:peer-installed", (event) => fromMainFrame(event) && findPeer() !== null);
+// How an AI assistant starts the MCP server of the local API (Settings › Local API); LibrePM never starts it itself.
+ipcMain.handle("mcp:launch", (event) => {
+    if (!fromMainFrame(event)) return null;
+    try {
+        return mcpLaunch({ userData: app.getPath("userData"), dataPath: getLibrePMHome(), execPath: process.execPath, appImage: process.env.APPIMAGE, source: __dirname, fs });
+    } catch (error) {
+        console.warn("[MCP] Could not prepare the server files:", error?.message);
+        return null;
+    }
+});
+// The address AssociaGo published on this computer, when it runs: only loopback addresses are read.
+ipcMain.handle("suite:discover-peer", (event) => (fromMainFrame(event) ? readDiscovery(app.getPath("appData"), "associago") : null));
+ipcMain.handle("suite:open-peer", async (event) => {
+    if (!fromMainFrame(event)) return false;
+    try { return await launchPeer(findPeer(), { shell, spawn }); } catch (error) {
+        console.warn("[Suite] Could not open AssociaGo:", error?.message);
+        return false;
+    }
+});
 let backendPort = BACKEND_DEFAULT_PORT;
 let backendProcess = null;
 let latestStartupFailure = null;
 let startupFailureUserMessage = null;
+let databaseManager = null;
+let startupTask = null;
+let startupGeneration = 0;
+let databaseSetupRequested = false;
+const databaseChildren = new Set();
 const rendererLogBuffer = [];
 const backendLogBuffer = [];
 const mainLogBuffer = [];
@@ -171,7 +259,11 @@ function openBugReportEmail(source = "general") {
 // ----------------------------
 
 function getLibrePMHome() {
-    return path.join(os.homedir(), ".librepm");
+    const configured = process.env.LIBREPM_DATA_PATH?.trim();
+    if (configured) return path.resolve(configured);
+    return isDev
+        ? path.resolve(__dirname, "..", "..", ".librepm-dev")
+        : path.join(os.homedir(), ".librepm");
 }
 
 function getBackendPortFile() {
@@ -198,12 +290,16 @@ function tryParseBackendPort(content) {
     return null;
 }
 
-function waitForBackendPort(retries = 120, delay = 1000) {
+function waitForBackendPort(retries = 120, delay = 1000, isRunning = () => true) {
     return new Promise((resolve) => {
         const portFile = getBackendPortFile();
         let attempts = 0;
 
         const check = () => {
+            if (!isRunning()) {
+                resolve(null);
+                return;
+            }
             attempts++;
             try {
                 if (fs.existsSync(portFile)) {
@@ -296,9 +392,15 @@ function buildStartupFailureUserMessage(details = {}) {
 }
 
 function getBackendJar() {
-    // In dev mode, we might not want to spawn the backend if we are running it separately
-    // But if we wanted to, we'd look in ../build/libs
-    if (isDev) return null; 
+    if (isDev) {
+        if (process.env.LIBREPM_DEV_BACKEND_JAR) {
+            const explicitJar = path.resolve(process.env.LIBREPM_DEV_BACKEND_JAR);
+            return fs.existsSync(explicitJar) ? explicitJar : null;
+        }
+        const { version } = require("../package.json");
+        const jar = path.resolve(__dirname, "..", "..", "build", "libs", `LibrePM-${version}.jar`);
+        return fs.existsSync(jar) ? jar : null;
+    }
 
     // In production, look for bundled JAR
     // We configured electron-builder to put backend-libs in resources
@@ -318,20 +420,180 @@ function getBackendJar() {
     return null;
 }
 
-function startBackend() {
-    if (isDev) {
-        console.log("[Main] Dev mode: Skipping backend spawn (assume running externally)");
-        // Try to read port immediately, assuming it's already running
-        return waitForBackendPort(60, 500).then(p => {
-            backendPort = p || BACKEND_DEFAULT_PORT;
+function trustedRenderer(value) {
+    try {
+        const url = new URL(value);
+        if (isDev) return url.origin === "http://127.0.0.1:5173" && ["/", "/index.html"].includes(url.pathname);
+        return url.protocol === "file:" && path.resolve(require("node:url").fileURLToPath(url)) === path.resolve(__dirname, "..", "dist", "index.html");
+    } catch { return false; }
+}
+
+function loadRenderer(window, databaseSetup) {
+    if (isDev) window.loadURL(`http://127.0.0.1:5173/${databaseSetup ? "?databaseSettings=1" : ""}`);
+    else window.loadFile(path.join(__dirname, "..", "dist", "index.html"), { query: databaseSetup ? { databaseSettings: "1" } : {} });
+}
+
+function beginStartup(isRetry) {
+    if (startupTask) return startupTask;
+    const task = attemptStartup(isRetry).finally(() => { if (startupTask === task) startupTask = null; });
+    startupTask = task;
+    return task;
+}
+
+function runDatabaseTool(java, jar, flag, environment) {
+    return new Promise((resolve) => {
+        let output = "";
+        let timedOut = false;
+        let finished = false;
+        let escalation;
+        const child = spawn(java, [`-Dlibrepm.data.path=${getLibrePMHome()}`, "-jar", jar, flag], {
+            cwd: path.dirname(jar), env: environment, stdio: ["ignore", "pipe", "pipe"], shell: false,
+        });
+        databaseChildren.add(child);
+        const finish = (result) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timer);
+            clearTimeout(escalation);
+            databaseChildren.delete(child);
+            resolve(result);
+        };
+        const timer = setTimeout(() => {
+            timedOut = true;
+            child.kill();
+            escalation = setTimeout(() => child.kill("SIGKILL"), 2000);
+        }, flag === "--provision-mariadb" ? 180000 : 20000);
+        const collect = (data) => { output = (output + String(data)).slice(-64000); };
+        child.stdout.on("data", collect);
+        child.stderr.on("data", collect);
+        child.once("error", () => finish({ ok: false, code: "DB_RUNTIME_UNAVAILABLE", nativeFailure: true }));
+        child.once("close", (code) => {
+            if (timedOut) return finish({ ok: false, code: "DB_TIMEOUT" });
+            const line = output.split(/\r?\n/).findLast(value => value.startsWith("LIBREPM_DATABASE_RESULT="));
+            if (code === 0 && line) {
+                try { return finish(JSON.parse(line.slice("LIBREPM_DATABASE_RESULT=".length))); }
+                catch { return finish({ ok: false, code: "DB_CONNECTION_FAILED" }); }
+            }
+            if (code === 0 && flag === "--provision-mariadb") return finish({ ok: true });
+            finish({ ok: false, code: "DB_CONNECTION_FAILED", nativeFailure: looksLikeNativeJavaRuntimeFailure(output) });
+        });
+    });
+}
+
+async function executeDatabaseTool(flag, environment) {
+    const jar = getBackendJar();
+    if (!jar) return { ok: false, code: "DB_RUNTIME_UNAVAILABLE" };
+    const choices = isDev ? [getSystemJavaExecutable()] : [...new Set([getBundledJavaExecutable(), getSystemJavaExecutable()].filter(Boolean))];
+    for (const java of choices) {
+        const result = await runDatabaseTool(java, jar, flag, environment);
+        if (!result.nativeFailure) return result;
+    }
+    return { ok: false, code: "DB_RUNTIME_UNAVAILABLE" };
+}
+
+async function restartForDatabase(environment) {
+    if (isDev && process.env.LIBREPM_DEV_EXTERNAL_BACKEND === "1") throw Object.assign(new Error("DB_EXTERNALLY_MANAGED"), { code: "DB_EXTERNALLY_MANAGED" });
+    startupGeneration++;
+    const pending = startupTask;
+    await stopBackendAndWait(10000);
+    if (pending) await pending;
+    backendPort = 0;
+    await startBackend(environment);
+    const child = backendProcess;
+    const owned = () => {
+        if (!child || child.exitCode !== null || child.signalCode !== null) return false;
+        try {
+            const connection = JSON.parse(fs.readFileSync(getBackendPortFile(), "utf8"));
+            return connection.pid === child.pid && connection.port === backendPort;
+        } catch { return false; }
+    };
+    if (!owned() || !await waitForBackendReady(backendPort, 60, 500, owned)) {
+        await stopBackendAndWait(10000);
+        throw Object.assign(new Error("DB_RESTART_FAILED"), { code: "DB_RESTART_FAILED" });
+    }
+    databaseSetupRequested = false;
+}
+
+function getDatabaseManager() {
+    if (!app.isReady()) throw new Error("DB_NOT_READY");
+    if (!databaseManager) databaseManager = createDatabaseConnection({ directory: getLibrePMHome(), storage: safeStorage,
+        execute: executeDatabaseTool, restart: restartForDatabase, confirm: confirmDatabaseChange });
+    return databaseManager;
+}
+
+async function confirmDatabaseChange(operation, configuration, language) {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const english = language === "en";
+    const initialize = operation === "initialize";
+    const target = configuration.engine === "sqlite" ? "SQLite" : `${configuration.host}:${configuration.port}/${configuration.database}`;
+    const result = await dialog.showMessageBox(mainWindow, {
+        type: "question", defaultId: 1, cancelId: 1,
+        title: english ? "Database configuration" : "Configurazione database",
+        message: initialize ? (english ? "Initialize this empty database?" : "Inizializzare questo database vuoto?")
+            : (english ? "Apply the connection and restart the local backend?" : "Applicare la connessione e riavviare il backend locale?"),
+        detail: `${target}\n${initialize
+            ? (english ? "Creates the LibrePM schema. No local data is copied. Initialization remains even if activation fails." : "Crea lo schema LibrePM. Nessun dato locale viene copiato. L’inizializzazione rimane anche se l’attivazione non riesce.")
+            : (english ? "Existing databases are preserved. You will sign in to the selected database again." : "Gli archivi esistenti vengono conservati. Dovrai accedere nuovamente al database selezionato.")}`,
+        buttons: english ? [initialize ? "Initialize" : "Apply", "Cancel"] : [initialize ? "Inizializza" : "Applica", "Annulla"],
+    });
+    return result.response === 0;
+}
+
+// Interface zoom, an accessibility setting: closed list of factors, main frame only.
+const ZOOM_LEVELS = [25, 50, 75, 100, 125, 150, 200];
+ipcMain.handle("ui:set-zoom", (event, percent) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow?.webContents.mainFrame || !trustedRenderer(event.senderFrame.url))
+        throw new Error("Zoom is restricted to the application main frame");
+    if (!ZOOM_LEVELS.includes(percent)) throw new Error("Unsupported zoom level");
+    event.sender.setZoomFactor(percent / 100);
+    return percent;
+});
+
+for (const [channel, method] of Object.entries({ "database:read": "read", "database:test": "test", "database:initialize": "initialize", "database:apply": "apply" })) {
+    ipcMain.handle(channel, async (event, input) => {
+        if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow?.webContents.mainFrame || !trustedRenderer(event.senderFrame.url))
+            throw new Error("Database configuration is restricted to the application main frame");
+        try {
+            if (method === "read") return { ok: true, configuration: { ...getDatabaseManager().read(), managed: !(isDev && process.env.LIBREPM_DEV_EXTERNAL_BACKEND === "1") } };
+            if (isDev && process.env.LIBREPM_DEV_EXTERNAL_BACKEND === "1") return { ok: false, code: "DB_EXTERNALLY_MANAGED" };
+            return await getDatabaseManager()[method](input);
+        } catch (error) { return { ok: false, code: /^DB_[A-Z_]+$/.test(error.code || "") ? error.code : "DB_OPERATION_FAILED", backendRestarted: error.backendRestarted === true }; }
+    });
+}
+
+// Remote copies of documents (suite contract "Suite remote storage v1"), main frame only like the database settings.
+registerRemoteStorage({ ipcMain, dialog, safeStorage, directory: () => getLibrePMHome(), window: () => mainWindow, trusted: fromMainFrame });
+
+app.on("before-quit", () => { for (const child of databaseChildren) child.kill(); });
+
+async function startBackend(environmentOverride) {
+    if (isDev && process.env.LIBREPM_DEV_EXTERNAL_BACKEND === "1") {
+        return waitForBackendPort(120, 500).then(port => {
+            if (!port) throw new Error("Backend esterno non trovato: controllare LIBREPM_DATA_PATH e avviare Java.");
+            backendPort = port;
         });
     }
 
+    let environment;
+    try { environment = environmentOverride || getDatabaseManager().runtimeEnvironment(); }
+    catch (error) {
+        startupFailureUserMessage = "Configurazione database non disponibile. Apri Configura database per correggere parametri o password.";
+        throw error;
+    }
+    environment = withSecretKey(environment);
     const jarPath = getBackendJar();
     if (!jarPath) {
         console.error("[Main] Cannot start backend: JAR not found.");
-        startupFailureUserMessage = "LibrePM non trova il backend incluso nel pacchetto.";
+        startupFailureUserMessage = isDev
+            ? "Backend di sviluppo assente. Eseguire npm run dev per compilarlo."
+            : "LibrePM non trova il backend incluso nel pacchetto.";
         return Promise.reject(new Error("Bundled backend JAR not found."));
+    }
+
+    if (isDev) {
+        return tryStartBackendWithJava(getSystemJavaExecutable(), "development", jarPath, environment).then(result => {
+            if (!result.ok) throw new Error(result.error?.message || result.output || "Backend di sviluppo non avviato.");
+        });
     }
 
     const bundledJava = getBundledJavaExecutable();
@@ -346,7 +608,7 @@ function startBackend() {
 
     return (async () => {
         if (bundledJava) {
-            startupDetails.bundledResult = await tryStartBackendWithJava(bundledJava, "bundled", jarPath);
+            startupDetails.bundledResult = await tryStartBackendWithJava(bundledJava, "bundled", jarPath, environment);
             if (startupDetails.bundledResult.ok) {
                 if (startupDetails.bundledResult.port == null) {
                     console.warn("[Main] Bundled Java started but backend port was not found yet.");
@@ -377,7 +639,7 @@ function startBackend() {
         }
 
         startupDetails.systemTried = true;
-        startupDetails.systemResult = await tryStartBackendWithJava(systemJava, "system", jarPath);
+        startupDetails.systemResult = await tryStartBackendWithJava(systemJava, "system", jarPath, environment);
         if (startupDetails.systemResult.ok) {
             appendLog(mainLogBuffer, "startup-warning", "Using system Java as backend runtime fallback.");
             if (startupDetails.systemResult.port == null) {
@@ -396,11 +658,12 @@ function startBackend() {
     })();
 }
 
-function waitForBackendReady(port, retries = 480, delay = 20000) {
+function waitForBackendReady(port, retries = 480, delay = 20000, canContinue = () => true) {
     return new Promise((resolve) => {
         let attempts = 0;
 
         const check = () => {
+            if (!canContinue()) { resolve(false); return; }
             attempts++;
             if (attempts > 99) {
                 updateSplashStatus(`Preparazione Workspace in corso, potrebbe volerci del tempo... (${attempts}/${retries})`);
@@ -410,6 +673,7 @@ function waitForBackendReady(port, retries = 480, delay = 20000) {
 
             const req = http.get(`http://localhost:${port}/api/health`, { timeout: 3000 }, (res) => {
                 res.resume();
+                if (!canContinue()) { resolve(false); return; }
                 if (res.statusCode >= 200 && res.statusCode < 300) {
                     console.log(`[Main] Backend ready on port ${port} (attempt ${attempts})`);
                     resolve(true);
@@ -422,7 +686,7 @@ function waitForBackendReady(port, retries = 480, delay = 20000) {
             req.on("timeout", () => { req.destroy(); retryOrFail(); });
 
             function retryOrFail() {
-                if (attempts >= retries) {
+                if (!canContinue() || attempts >= retries) {
                     console.warn(`[Main] Backend not ready after ${retries} attempts on port ${port}`);
                     resolve(false);
                 } else {
@@ -443,13 +707,27 @@ function stopBackend() {
     }
 }
 
-function spawnBackendProcess(javaExec, source, jarPath) {
+/** The backend's environment with the installation key of its secret store, when the system keychain holds one. */
+function withSecretKey(environment) {
+    try {
+        const key = installationSecretKey({ directory: getLibrePMHome(), storage: safeStorage });
+        return key ? { ...environment, LIBREPM_SECRET_KEY: key } : environment;
+    } catch (error) {
+        console.warn("[Main] Secret store key unavailable:", error.message);
+        return environment;
+    }
+}
+
+function spawnBackendProcess(javaExec, source, jarPath, environment) {
     console.log(`[Main] Spawning backend (${source}): ${javaExec} -jar ${jarPath}`);
 
     const dataPath = getLibrePMHome();
     if (!fs.existsSync(dataPath)) {
         fs.mkdirSync(dataPath, { recursive: true });
     }
+
+    // A report from an earlier failed update is replaced by this start's outcome.
+    recovery.clearStartupFailure(dataPath);
 
     const portFile = getBackendPortFile();
     if (fs.existsSync(portFile)) {
@@ -463,9 +741,12 @@ function spawnBackendProcess(javaExec, source, jarPath) {
     const child = spawn(javaExec, [
         `-Dlibrepm.data.path=${dataPath}`,
         "-jar",
-        jarPath
+        jarPath,
+        "--server.address=127.0.0.1",
+        "--server.port=0"
     ], {
         cwd: path.dirname(jarPath),
+        env: environment,
         detached: false,
         stdio: "pipe"
     });
@@ -510,7 +791,7 @@ function attachBackendLogging(child, source, state) {
     });
 }
 
-async function tryStartBackendWithJava(javaExec, source, jarPath) {
+async function tryStartBackendWithJava(javaExec, source, jarPath, environment) {
     const state = {
         source,
         output: "",
@@ -521,7 +802,7 @@ async function tryStartBackendWithJava(javaExec, source, jarPath) {
 
     let child;
     try {
-        child = spawnBackendProcess(javaExec, source, jarPath);
+        child = spawnBackendProcess(javaExec, source, jarPath, environment);
     } catch (error) {
         state.error = error;
         return {
@@ -546,7 +827,7 @@ async function tryStartBackendWithJava(javaExec, source, jarPath) {
         };
     }
 
-    const port = await waitForBackendPort();
+    const port = await waitForBackendPort(120, 1000, () => !state.error && !state.closed);
     if (port) {
         backendPort = port;
         return {
@@ -558,9 +839,11 @@ async function tryStartBackendWithJava(javaExec, source, jarPath) {
     }
 
     return {
-        ok: true,
+        ok: false,
         source,
         port: null,
+        error: state.error || new Error("Backend terminated or did not publish its port within 120 seconds."),
+        code: state.code,
         output: state.output
     };
 }
@@ -573,38 +856,39 @@ async function tryStartBackendWithJava(javaExec, source, jarPath) {
 // Splash Screen Helpers
 // ----------------------------
 
-function updateSplashStatus(text) {
+function renderSplashState(message, error = false) {
     if (!splashWindow || splashWindow.isDestroyed()) return;
-    const escaped = text.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    splashWindow.webContents.executeJavaScript(
-        `(function(){ var s = document.getElementById('status'); if(s){ s.textContent='${escaped}'; s.className='status'; } })()`
-    ).catch(() => {});
+    const contents = splashWindow.webContents;
+    const render = () => {
+        if (contents.isDestroyed()) return;
+        contents.executeJavaScript(`(() => {
+            const state = ${JSON.stringify({ message, error })};
+            document.body.dataset.state = state.error ? 'error' : 'loading';
+            const status = document.getElementById('status');
+            status.textContent = state.message;
+            status.className = state.error ? 'status warning' : 'status';
+            status.setAttribute('role', state.error ? 'alert' : 'status');
+            status.setAttribute('aria-live', state.error ? 'assertive' : 'polite');
+            document.getElementById('loader').style.display = state.error ? 'none' : '';
+            for (const id of ['retryBtn', 'bugBtn']) document.getElementById(id).style.display = state.error ? 'inline-block' : 'none';
+        })()`).catch(() => {});
+    };
+    if (contents.isLoadingMainFrame()) contents.once('did-finish-load', render);
+    else render();
 }
 
-function showSplashWarning(message) {
-    if (!splashWindow || splashWindow.isDestroyed()) return;
-    const escaped = message.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    splashWindow.webContents.executeJavaScript(`(function(){
-        var s = document.getElementById('status');
-        if(s){ s.textContent='${escaped}'; s.className='status warning'; }
-        var l = document.getElementById('loader');
-        if(l){ l.style.display='none'; }
-        var b = document.getElementById('retryBtn');
-        if(b){ b.style.display='inline-block'; }
-        var bug = document.getElementById('bugBtn');
-        if(bug){ bug.style.display='inline-block'; }
-    })()`).catch(() => {});
-}
+function updateSplashStatus(text) { renderSplashState(text); }
+function showSplashWarning(message) { renderSplashState(message, true); }
 
 function createSplashWindow() {
     splashWindow = new BrowserWindow({
-        width: 400,
-        height: 340,
+        width: 520,
+        height: 560,
         frame: false,
-        transparent: true,
+        backgroundColor: "#102d48",
         alwaysOnTop: true,
         resizable: false,
-        icon: path.join(__dirname, "..", "src/assets", "icon.svg"),
+        icon: path.join(__dirname, "window-icon.png"),
         webPreferences: {
             preload: path.join(__dirname, "splash-preload.cjs"),
             nodeIntegration: false,
@@ -620,14 +904,22 @@ function createSplashWindow() {
     });
 }
 
-function createWindow() {
+function createWindow({ databaseSetup = false } = {}) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+        if (databaseSetup) loadRenderer(mainWindow, true);
+        mainWindow.show();
+        return;
+    }
+    const opening = initialWindowSize(screen.getPrimaryDisplay().workAreaSize);
     mainWindow = new BrowserWindow({
-        width: 1600,
-        height: 1000,
-        minWidth: 800,
-        minHeight: 600,
+        width: opening.width,
+        height: opening.height,
+        center: true,
+        minWidth: 480,
+        minHeight: 360,
         title: "LibrePM",
-        icon: path.join(__dirname, "..", "src/assets", "Logo.svg"), // Use SVG icon
+        // 256 px: a 1080 px image is too large for the X11 window icon property, so the taskbar showed none.
+        icon: path.join(__dirname, "window-icon.png"),
         show: false, // Hidden initially, shown when ready
         webPreferences: {
             preload: path.join(__dirname, "preload.cjs"),
@@ -657,13 +949,13 @@ function createWindow() {
     });
 
     if (isDev) {
-        mainWindow.loadURL("http://127.0.0.1:5173/");
+        loadRenderer(mainWindow, databaseSetup);
         if (mainWindow.webContents.isDevToolsOpened()) {
             mainWindow.webContents.closeDevTools();
         }
         mainWindow.webContents.openDevTools({ mode: 'detach', activate: false });
     } else {
-        mainWindow.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+        loadRenderer(mainWindow, databaseSetup);
     }
 
     mainWindow.once('ready-to-show', () => {
@@ -682,9 +974,14 @@ function createWindow() {
     });
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        shell.openExternal(url);
+        if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url);
         return { action: "deny" };
     });
+    for (const event of ["will-navigate", "will-redirect"]) {
+        mainWindow.webContents.on(event, (navigation, url) => {
+            if (!trustedRenderer(url)) navigation.preventDefault();
+        });
+    }
     mainWindow.webContents.on("did-fail-load", (_e, code, desc, url) => {
         console.error("[Main] did-fail-load", { code, desc, url });
     });
@@ -717,7 +1014,63 @@ function createWindow() {
 // Startup orchestration
 // ----------------------------
 
+/** A failed data update leaves a report: offer restore, logs, diagnostics or quit. */
+async function offerUpgradeRecovery() {
+    const dataPath = getLibrePMHome();
+    const report = recovery.readStartupFailure(dataPath);
+    if (!report) return false;
+    const locale = app.getLocale();
+    const m = (key, values) => recovery.message(locale, key, values);
+    if (splashWindow && !splashWindow.isDestroyed()) splashWindow.hide();
+    const backup = recovery.restorableBackup(dataPath, report);
+    const buttons = [], actions = [];
+    if (backup) { buttons.push(m("restore")); actions.push("restore"); }
+    buttons.push(m("openLogs")); actions.push("logs");
+    buttons.push(m("exportDiagnostics")); actions.push("diagnostics");
+    buttons.push(m("quit")); actions.push("quit");
+    for (;;) {
+        const { response } = await dialog.showMessageBox({
+            type: "error", title: m("title"), noLink: true,
+            message: m(recovery.failureMessageKey(report, backup)),
+            detail: m("detail", { from: report.fromVersion ?? "-", target: report.targetVersion ?? "-",
+                backup: report.backup ? path.basename(report.backup) : m("noBackup"), error: report.error ?? "" }),
+            buttons, defaultId: actions.indexOf("diagnostics"), cancelId: actions.indexOf("quit")
+        });
+        const action = actions[response];
+        if (action === "logs") { await shell.openPath(path.join(dataPath, "logs")); continue; }
+        if (action === "diagnostics") {
+            const { canceled, filePath } = await dialog.showSaveDialog({ title: m("diagnosticsTitle"),
+                defaultPath: path.join(app.getPath("documents"), `librepm-diagnostics-${recovery.stamp()}.txt`) });
+            if (!canceled && filePath) {
+                let lines = [...mainLogBuffer, ...backendLogBuffer];
+                try { lines = lines.concat(fs.readFileSync(path.join(dataPath, "logs", "librepm.log"), "utf8").split("\n").slice(-2000)); } catch { /* no file log */ }
+                fs.writeFileSync(filePath, recovery.diagnosticsText(lines, report));
+                await dialog.showMessageBox({ type: "info", message: m("diagnosticsSaved", { file: filePath }), buttons: [m("ok")] });
+            }
+            continue;
+        }
+        if (action === "restore") {
+            const confirm = await dialog.showMessageBox({ type: "warning", message: m("restoreConfirm"),
+                detail: m("restoreConfirmDetail"), buttons: [m("restoreConfirmButton"), m("cancel")], defaultId: 1, cancelId: 1, noLink: true });
+            if (confirm.response !== 0) continue;
+            stopBackend();
+            try {
+                const result = recovery.restorePreUpgradeBackup(dataPath, report);
+                await dialog.showMessageBox({ type: "info", message: m("restoreDone"),
+                    detail: result.kept ? m("restoreKept", { file: result.kept }) : "", buttons: [m("ok")] });
+            } catch (error) {
+                await dialog.showMessageBox({ type: "error", message: m("restoreFailed", { error: error.message }), buttons: [m("ok")] });
+                continue;
+            }
+        }
+        app.quit();
+        return true;
+    }
+}
+
+
 async function attemptStartup(isRetry = false) {
+    const generation = ++startupGeneration;
     try {
         startupFailureUserMessage = null;
 
@@ -732,18 +1085,19 @@ async function attemptStartup(isRetry = false) {
             if (p) backendPort = p;
         }
 
+        if (generation !== startupGeneration || databaseSetupRequested) return;
         console.log("[Main] Backend port:", backendPort);
 
-        // 2. Wait until backend HTTP is actually responsive
-        //    Initial: 480 retries * 20s = 20 min
-        //    Retry:    240 retries * 10s = 10 min
-        const retries = isRetry ? 240 : 480;
-        const delay   = isRetry ? 10000 : 20000;
-        const ready = await waitForBackendReady(backendPort, retries, delay);
+        // Wait for HTTP readiness after the backend has published its port.
+        const retries = isDev ? 120 : (isRetry ? 240 : 480);
+        const delay   = isDev ? 500 : (isRetry ? 10000 : 20000);
+        const ready = await waitForBackendReady(backendPort, retries, delay, () => generation === startupGeneration && !databaseSetupRequested);
+        if (generation !== startupGeneration || databaseSetupRequested) return;
 
         if (ready) {
             latestStartupFailure = null;
             startupFailureUserMessage = null;
+            publishSuiteAddress();
             updateSplashStatus("Caricamento interfaccia...");
             createWindow();
         } else {
@@ -751,20 +1105,33 @@ async function attemptStartup(isRetry = false) {
             startupFailureUserMessage = "LibrePM non riesce ancora a contattare il backend locale. Riprova tra poco. Se il problema persiste, verifica il runtime Java o segnala il bug.";
             appendLog(mainLogBuffer, "startup-warning", latestStartupFailure);
             console.warn("[Main] Backend not ready after health-check loop");
+            if (await offerUpgradeRecovery()) return;
             showSplashWarning(startupFailureUserMessage);
         }
     } catch (e) {
+        if (generation !== startupGeneration || databaseSetupRequested) return;
         latestStartupFailure = e?.stack || e?.message || String(e);
         if (!startupFailureUserMessage) {
             startupFailureUserMessage = "LibrePM non e' riuscito ad avviare il backend locale. Verifica Java di sistema o usa un pacchetto compatibile con la tua distribuzione.";
         }
         appendLog(mainLogBuffer, "startup-error", latestStartupFailure);
         console.error("[Main] Startup error:", e);
+        if (await offerUpgradeRecovery()) return;
         showSplashWarning(startupFailureUserMessage);
     }
 }
 
+if (isDev) {
+    const profileDir = path.join(getLibrePMHome(), "electron");
+    fs.mkdirSync(profileDir, { recursive: true });
+    app.setPath("userData", profileDir);
+}
+
+process.on("SIGINT", () => app.quit());
+process.on("SIGTERM", () => app.quit());
+
 app.whenReady().then(async () => {
+    installFileLogging(path.join(getLibrePMHome(), "logs"));
     console.log("[Main] LibrePM starting...");
     console.log("[Main] isDev:", isDev);
     console.log("[Main] cwd:", process.cwd());
@@ -777,13 +1144,21 @@ app.whenReady().then(async () => {
     createSplashWindow();
 
     // 2. Start backend + health-check (small delay so splash renders first)
-    setTimeout(() => attemptStartup(false), 500);
+    setTimeout(() => { if (!databaseSetupRequested) beginStartup(false); }, 500);
 
     // 3. Handle manual retry from splash
     ipcMain.on("splash:retry", () => {
         console.log("[Main] Retry requested from splash");
         latestStartupFailure = null;
-        attemptStartup(true);
+        beginStartup(true);
+    });
+    ipcMain.on("splash:database-settings", (event) => {
+        if (event.sender !== splashWindow?.webContents || event.senderFrame !== splashWindow?.webContents.mainFrame
+            || event.senderFrame.url !== require("node:url").pathToFileURL(path.join(__dirname, "splash.html")).href) return;
+        databaseSetupRequested = true;
+        startupGeneration++;
+        stopBackendAndWait(10000).catch(() => {});
+        createWindow({ databaseSetup: true });
     });
 
     app.on("activate", () => {
@@ -800,8 +1175,21 @@ app.on("window-all-closed", () => {
 });
 
 app.on("will-quit", () => {
+    withdrawSuiteAddress();
     stopBackend();
 });
+
+// The suite's other app finds LibrePM through this file while the backend answers (no token in it).
+function publishSuiteAddress() {
+    try {
+        writeDiscovery(app.getPath("appData"), "librepm", backendPort);
+    } catch (error) {
+        console.warn("[Suite] Discovery file not written:", error?.message || error);
+    }
+}
+function withdrawSuiteAddress() {
+    try { removeDiscovery(app.getPath("appData"), "librepm"); } catch { /* Nothing to remove. */ }
+}
 
 // ----------------------------
 // IPC - Core
@@ -870,6 +1258,24 @@ ipcMain.handle("librepm:focus-window", () => {
     throttledHardFocus(win, "ipc:librepm:focus-window", false);
     return true;
 });
+
+// Task reminders: a system notification; clicking it brings the window forward.
+ipcMain.handle("notification:show", (event, { title, body } = {}) => {
+    if (!fromMainFrame(event) || !Notification.isSupported()) return false;
+    const notification = new Notification({
+        title: String(title || "LibrePM").slice(0, 120),
+        body: String(body || "").slice(0, 300),
+    });
+    notification.on("click", () => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+    });
+    notification.show();
+    return true;
+});
+ipcMain.handle("notification:requestPermission", (event) => fromMainFrame(event) && Notification.isSupported());
 
 ipcMain.handle("backend:getPort", () => backendPort);
 
@@ -1010,10 +1416,10 @@ function stopBackendAndWait(timeoutMs = 20000) {
 
 /**
  * Applies a staged database import: restart the backend (it backs up the current DB and swaps in
- * the staged one at startup). In dev mode the backend runs externally and must be restarted by hand.
+ * the staged one at startup). Externally managed development backends require a manual restart.
  */
 async function restartBackendForImport() {
-    if (isDev) {
+    if (isDev && process.env.LIBREPM_DEV_EXTERNAL_BACKEND === "1") {
         console.warn("[Main] Dev mode: restart the external backend to apply the staged import");
         return { restarted: false };
     }

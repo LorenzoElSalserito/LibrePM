@@ -1,31 +1,57 @@
 import { useState, useEffect } from "react";
 import { librepm } from "@api/librepm.js";
+import { SWITCHABLE_MODULES } from "../utils/permissions.js";
 import { toast } from "react-toastify";
 import { useTranslation } from 'react-i18next';
 import { useModal } from "../hooks/useModal.js";
 import NotificationPreferencesPanel from "../components/NotificationPreferencesPanel.jsx";
 import { useDataTransfer } from "../hooks/useDataTransfer.js";
 import { TransferStatus, TransferLabel } from "../components/DataTransferStatus.jsx";
+import DatabaseSettings from "../components/DatabaseSettings.jsx";
+import RemoteStorageSettings from "../components/RemoteStorageSettings.jsx";
+import SuiteSettings from "../components/SuiteSettings.jsx";
+import LocalApiSettings from "../components/LocalApiSettings.jsx";
+import PluginsSettings from "../components/PluginsSettings.jsx";
+import { DONATION_URL } from "../utils/support.js";
+import { ZOOM_LEVELS, applyZoom, savedZoom } from "../utils/zoom.js";
+import { DENSITIES, applyDensity, savedDensity } from "../utils/density.js";
+import { AVAILABLE_LANGUAGES, languageCode } from "../languages.js";
+import CalendarFeedCard from "../components/CalendarFeedCard.jsx";
+import WorkflowSettings from "../components/agile/WorkflowSettings.jsx";
+import { labelled } from "../utils/format.js";
 
-const DONATION_URL = "https://www.paypal.com/paypalme/lorenzodemarco92";
+function PasswordInput({ id, placeholder, width }) {
+    const { t } = useTranslation();
+    const [visible, setVisible] = useState(false);
+    return (
+        <div className="input-group input-group-sm" style={width ? { width } : undefined}>
+            <input
+                type={visible ? "text" : "password"}
+                className="form-control"
+                placeholder={placeholder}
+                id={id}
+            />
+            <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={() => setVisible(value => !value)}
+                title={visible ? t("Hide password") : t("Show password")}
+                aria-label={visible ? t("Hide password") : t("Show password")}
+            >
+                <i className={`bi ${visible ? "bi-eye-slash" : "bi-eye"}`}></i>
+            </button>
+        </div>
+    );
+}
 
-/**
- * SettingsPage - Pagina impostazioni utente
- *
- * Features:
- * - Tema (chiaro/scuro) con applicazione immediata
- * - Lingua
- * - Notifiche
- * - Focus Timer defaults
- * - Backup automatico
- * - Import/Export database (PRD-01)
- * - iCal Export (PRD-15)
- * - Connessione DB Esterno (PRD-01)
- *
- * @author Lorenzo DM
- * @since 0.5.2
- * @updated 0.5.3 - Aggiunta UI iCal e DB Esterno
- */
+/** Modules a user can switch off; the pages they hide are listed in the hint. */
+const MODULE_HINTS = {
+    planning: "Gantt chart and resource planning.",
+    finance: "Budgets, costs and funding.",
+    grants: "Calls, eligibility and submissions.",
+    portfolio: "Programmes and projects at a glance.",
+};
+
 export default function SettingsPage({ shell }) {
     const { t, i18n } = useTranslation();
     const modal = useModal();
@@ -36,26 +62,31 @@ export default function SettingsPage({ shell }) {
     // State
     // ========================================
 
-    const [settings, setSettings] = useState({
-        theme: "dark",
-        language: "it",
+    const [zoom, setZoom] = useState(savedZoom);
+    const [density, setDensity] = useState(savedDensity);
+    useEffect(() => {
+        const follow = (event) => setZoom(event.detail);
+        window.addEventListener("librepm:zoom", follow);
+        return () => window.removeEventListener("librepm:zoom", follow);
+    }, []);
+    // What the app already shows until the saved settings arrive: the page appears at once, without a wrong value.
+    const [settings, setSettings] = useState(() => ({
+        theme: document.documentElement.getAttribute("data-theme") || "dark",
+        language: languageCode(i18n.resolvedLanguage || i18n.language),
         notificationsEnabled: true,
         focusTimerDefaultMinutes: 25,
         autoBackupEnabled: true,
         backupIntervalDays: 7,
-        calendarToken: "", // PRD-15
-    });
+    }));
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [hasChanges, setHasChanges] = useState(false);
-    const [icalUrl, setIcalUrl] = useState("");
-    const [visiblePasswords, setVisiblePasswords] = useState({});
 
     // Workspace Profiles
     const [wsProfiles, setWsProfiles] = useState([]);
     const [currentWsProfileId, setCurrentWsProfileId] = useState(
-        shell?.currentUser?.workspaceProfileId || 'wp-personal'
+        shell?.currentUser?.workspaceProfileId ?? null
     );
 
     // ========================================
@@ -72,7 +103,6 @@ export default function SettingsPage({ shell }) {
         };
     }, [shell, t]);
 
-    // Carica impostazioni (solo al mount)
     useEffect(() => {
         async function loadSettings() {
             try {
@@ -85,17 +115,10 @@ export default function SettingsPage({ shell }) {
                         backupIntervalDays: data.backupIntervalDays || 7,
                     }));
 
-                    // Imposta la lingua in i18next
                     if (data.language) {
                         i18n.changeLanguage(data.language);
                     }
 
-                    // Genera URL iCal se token presente
-                    if (data.calendarToken) {
-                        const baseUrl = await librepm.init().then(r => r.baseUrl);
-                        const userId = librepm.getCurrentUser();
-                        setIcalUrl(`${baseUrl}/calendar/${userId}/feed.ics?token=${data.calendarToken}`);
-                    }
                 }
                 // Load workspace profiles
                 try {
@@ -105,7 +128,7 @@ export default function SettingsPage({ shell }) {
                     console.warn("[SettingsPage] Could not load workspace profiles:", wpErr.message);
                 }
             } catch (e) {
-                console.error("[SettingsPage] Errore caricamento:", e);
+                console.error("[SettingsPage] Could not load the settings:", e);
             } finally {
                 setLoading(false);
             }
@@ -129,33 +152,6 @@ export default function SettingsPage({ shell }) {
         if (key === "language") {
             i18n.changeLanguage(value);
         }
-    };
-
-    const togglePasswordVisibility = (key) => {
-        setVisiblePasswords(prev => ({ ...prev, [key]: !prev[key] }));
-    };
-
-    const PasswordInput = ({ id, visibilityKey, placeholder, width }) => {
-        const visible = !!visiblePasswords[visibilityKey];
-        return (
-            <div className="input-group input-group-sm" style={width ? { width } : undefined}>
-                <input
-                    type={visible ? "text" : "password"}
-                    className="form-control"
-                    placeholder={placeholder}
-                    id={id}
-                />
-                <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => togglePasswordVisibility(visibilityKey)}
-                    title={visible ? t("Hide password") : t("Show password")}
-                    aria-label={visible ? t("Hide password") : t("Show password")}
-                >
-                    <i className={`bi ${visible ? "bi-eye-slash" : "bi-eye"}`}></i>
-                </button>
-            </div>
-        );
     };
 
     const applyThemePreview = (theme) => {
@@ -185,8 +181,8 @@ export default function SettingsPage({ shell }) {
 
             toast.success(t("Saved"));
         } catch (e) {
-            console.error("[SettingsPage] Errore salvataggio:", e);
-            toast.error(t("Error saving settings") + ": " + e.message);
+            console.error("[SettingsPage] Could not save the settings:", e);
+            toast.error(labelled(t("Error saving settings"), e.message));
         } finally {
             setSaving(false);
         }
@@ -212,57 +208,34 @@ export default function SettingsPage({ shell }) {
             }
             toast.success(t("Settings restored"));
         } catch (e) {
-            console.error("[SettingsPage] Errore reset:", e);
-            toast.error(t("Error resetting settings") + ": " + e.message);
+            console.error("[SettingsPage] Could not restore the defaults:", e);
+            toast.error(labelled(t("Error resetting settings"), e.message));
         }
-    };
-
-    const handleRotateCalendarToken = async () => {
-        const confirmed = await modal.confirm({ title: t("Regenerating the token will require updating the link on all your external calendars. Continue?") });
-        if (!confirmed) return;
-        
-        try {
-            const userId = librepm.getCurrentUser();
-            const response = await fetch(`${await librepm.init().then(r => r.baseUrl)}/calendar/${userId}/rotate-token`, {
-                method: 'POST',
-                headers: { 'X-User-Id': userId }
-            });
-            
-            if (response.ok) {
-                const data = await response.json();
-                const baseUrl = await librepm.init().then(r => r.baseUrl);
-                setIcalUrl(`${baseUrl}/calendar/${userId}/feed.ics?token=${data.token}`);
-                toast.success(t("Token regenerated"));
-            }
-        } catch (e) {
-            toast.error(t("Error rotating token"));
-        }
-    };
-
-    const copyToClipboard = (text) => {
-        navigator.clipboard.writeText(text);
-        toast.success(t("Copied to clipboard"));
     };
 
     const handleChangeWorkspaceProfile = async (profileId) => {
         try {
             const userId = librepm.getCurrentUser();
-            await librepm.workspaceProfileAssign(userId, profileId);
+            const assigned = await librepm.workspaceProfileAssign(userId, profileId);
             setCurrentWsProfileId(profileId);
-
-            // Update workspace modules in AppShell
-            const profile = wsProfiles.find(p => p.id === profileId);
-            if (profile?.modulesJson && shell?.setWorkspaceModules) {
-                const modules = typeof profile.modulesJson === 'string'
-                    ? JSON.parse(profile.modulesJson)
-                    : profile.modulesJson;
-                shell.setWorkspaceModules(modules);
-            }
-
+            // The profile switches its modules on or off; the navigation follows.
+            if (assigned?.modules) shell?.setWorkspaceModules?.(assigned.modules);
             toast.success(t("Workspace profile updated"));
         } catch (e) {
             console.error("[SettingsPage] Error changing workspace profile:", e);
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
+        }
+    };
+
+    // The switch moves at once; if the server refuses, it goes back and says why.
+    const handleToggleModule = async (module, on) => {
+        const before = shell?.workspaceModules ?? {};
+        shell?.setWorkspaceModules?.({ ...before, [module]: on });
+        try {
+            shell?.setWorkspaceModules?.(await librepm.userModulesSet(librepm.getCurrentUser(), { [module]: on }));
+        } catch (e) {
+            shell?.setWorkspaceModules?.(before);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -270,534 +243,525 @@ export default function SettingsPage({ shell }) {
         window.librepm?.reportBug?.("settings");
     };
 
-    if (loading) {
-        return (
-            <div className="d-flex justify-content-center align-items-center py-5">
-                <div className="spinner-border text-primary" role="status">
-                    <span className="visually-hidden">{t("Loading...")}</span>
-                </div>
-            </div>
-        );
-    }
-
+    // While the saved settings load, the form is shown and locked: no spinner in its place, no jump when they arrive.
     return (
-        <div className="settings-page container-fluid py-3" style={{ maxWidth: 800 }}>
-            <div className="d-flex justify-content-between align-items-center mb-4">
-                <h4 className="mb-0">
-                    <i className="bi bi-gear me-2"></i>
-                    {t("Settings")}
-                </h4>
-
-                <div className="d-flex gap-2">
-                    <button
-                        className="btn btn-outline-secondary btn-sm"
-                        onClick={handleReset}
-                    >
-                        <i className="bi bi-arrow-counterclockwise me-1"></i>
-                        {t("Restore Defaults")}
-                    </button>
-
-                    <button
-                        className={`btn btn-sm ${hasChanges ? "btn-success" : "btn-outline-secondary"}`}
-                        onClick={handleSave}
-                        disabled={!hasChanges || saving}
-                    >
-                        {saving ? (
-                            <span className="spinner-border spinner-border-sm me-1"></span>
-                        ) : (
-                            <i className="bi bi-check-lg me-1"></i>
-                        )}
-                        {saving ? t("Saving...") : t("Save Changes")}
-                    </button>
-                </div>
-            </div>
-
-            {/* Aspetto */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-palette me-2"></i>
-                    {t("Appearance")}
-                </div>
-                <div className="card-body">
-                    <div className="row mb-3">
-                        <label className="col-sm-4 col-form-label">{t("Theme")}</label>
-                        <div className="col-sm-8">
-                            <select
-                                className="form-select"
-                                value={settings.theme}
-                                onChange={(e) => handleChange("theme", e.target.value)}
-                            >
-                                <option value="light">{t("Light")}</option>
-                                <option value="dark">{t("Dark")}</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="row">
-                        <label className="col-sm-4 col-form-label">{t("Language")}</label>
-                        <div className="col-sm-8">
-                            <select
-                                className="form-select"
-                                value={settings.language}
-                                onChange={(e) => handleChange("language", e.target.value)}
-                            >
-                                <option value="it">{t("Italian")}</option>
-                                <option value="en">{t("English")}</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Workspace Profile */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-layout-sidebar me-2"></i>
-                    {t("Workspace Profile")}
-                </div>
-                <div className="card-body">
-                    <p className="small text-muted mb-3">
-                        {t("Choose a workspace profile to customize which modules and navigation items are visible.")}
-                    </p>
-                    <div className="row g-2">
-                        {wsProfiles.map(profile => {
-                            const isActive = profile.id === currentWsProfileId;
-                            let modules = {};
-                            try {
-                                modules = typeof profile.modulesJson === 'string'
-                                    ? JSON.parse(profile.modulesJson)
-                                    : (profile.modulesJson || {});
-                            } catch { /* ignore */ }
-                            const enabledModules = Object.entries(modules)
-                                .filter(([, v]) => v === true)
-                                .map(([k]) => k);
-                            return (
-                                <div key={profile.id} className="col-md-6 col-lg-4">
-                                    <div
-                                        className={`card h-100 cursor-pointer ${isActive ? 'border-primary' : ''}`}
-                                        style={{ cursor: 'pointer', transition: 'border-color 0.2s' }}
-                                        onClick={() => handleChangeWorkspaceProfile(profile.id)}
-                                    >
-                                        <div className="card-body p-3">
-                                            <div className="d-flex align-items-center mb-2">
-                                                <strong className="flex-grow-1">{t(`workspace.${profile.name}`, profile.name)}</strong>
-                                                {isActive && (
-                                                    <span className="badge bg-primary">
-                                                        <i className="bi bi-check-lg"></i>
-                                                    </span>
-                                                )}
-                                            </div>
-                                            {profile.description && (
-                                                <p className="small text-muted mb-2">{t(`workspace.${profile.name}.desc`, profile.description)}</p>
-                                            )}
-                                            <div className="d-flex flex-wrap gap-1">
-                                                {enabledModules.map(mod => (
-                                                    <span key={mod} className="badge bg-secondary-subtle text-secondary" style={{ fontSize: '0.7rem' }}>
-                                                        {t(`module.${mod}`, mod)}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            </div>
-
-            {/* Security */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-shield-lock me-2"></i>
-                    {t("Security")}
-                </div>
-                <div className="card-body">
-                    <h6 className="mb-3">{t("Change Password")}</h6>
-                    <div className="row g-2 mb-3">
-                        <div className="col-md-4">
-                            <PasswordInput
-                                id="sec-old-pw"
-                                visibilityKey="sec-old-pw"
-                                placeholder={t("Current Password")}
-                            />
-                        </div>
-                        <div className="col-md-4">
-                            <PasswordInput
-                                id="sec-new-pw"
-                                visibilityKey="sec-new-pw"
-                                placeholder={t("New Password")}
-                            />
-                        </div>
-                        <div className="col-md-4">
-                            <PasswordInput
-                                id="sec-confirm-pw"
-                                visibilityKey="sec-confirm-pw"
-                                placeholder={t("Confirm Password")}
-                            />
-                        </div>
-                    </div>
+        <div className="settings-page container-fluid py-3" style={{ maxWidth: "50rem" }} aria-busy={loading}>
+            {loading && <div className="visually-hidden" role="status">{t("Loading...")}</div>}
+            <fieldset disabled={loading}>
+                {/* The page title is the header's h1: here only the page's own actions. */}
+                <div className="d-flex justify-content-end align-items-center mb-4">
                     <div className="d-flex gap-2">
                         <button
-                            className="btn btn-primary btn-sm"
-                            onClick={async () => {
-                                const oldPw = document.getElementById('sec-old-pw').value;
-                                const newPw = document.getElementById('sec-new-pw').value;
-                                const confirmPw = document.getElementById('sec-confirm-pw').value;
-                                if (newPw !== confirmPw) { toast.error(t("Passwords do not match")); return; }
-                                if (newPw.length < 4) { toast.error(t("Password must be at least 4 characters")); return; }
+                            className="btn btn-outline-secondary btn-sm"
+                            onClick={handleReset}
+                        >
+                            <i className="bi bi-arrow-counterclockwise me-1"></i>
+                            {t("Restore Defaults")}
+                        </button>
+
+                        <button
+                            className={`btn btn-sm ${hasChanges ? "btn-success" : "btn-outline-secondary"}`}
+                            onClick={handleSave}
+                            disabled={!hasChanges || saving}
+                        >
+                            {saving ? (
+                                <span className="spinner-border spinner-border-sm me-1"></span>
+                            ) : (
+                                <i className="bi bi-check-lg me-1"></i>
+                            )}
+                            {saving ? t("Saving...") : t("Save Changes")}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Appearance */}
+                <div className="card mb-4">
+                    <div className="card-header">
+                        <i className="bi bi-palette me-2"></i>
+                        {t("Appearance")}
+                    </div>
+                    <div className="card-body">
+                        <div className="row mb-3">
+                            <label className="col-sm-4 col-form-label" htmlFor="appearance-theme">{t("Theme")}</label>
+                            <div className="col-sm-8">
+                                <select
+                                    className="form-select"
+                                    id="appearance-theme"
+                                    value={settings.theme}
+                                    onChange={(e) => handleChange("theme", e.target.value)}
+                                >
+                                    <option value="light">{t("Light")}</option>
+                                    <option value="dark">{t("Dark")}</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="row mb-3">
+                            <label className="col-sm-4 col-form-label" htmlFor="appearance-zoom">{t("Interface zoom")}</label>
+                            <div className="col-sm-8">
+                                <select className="form-select" id="appearance-zoom" value={zoom}
+                                    onChange={(e) => setZoom(applyZoom(Number(e.target.value)))}>
+                                    {ZOOM_LEVELS.map((level) => <option key={level} value={level}>{level}%</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="row mb-3">
+                            <label className="col-sm-4 col-form-label" htmlFor="appearance-density">{t("density.label")}</label>
+                            <div className="col-sm-8">
+                                <select className="form-select" id="appearance-density" value={density} aria-describedby="appearance-density-hint"
+                                    onChange={(e) => setDensity(applyDensity(e.target.value))}>
+                                    {DENSITIES.map((value) => <option key={value} value={value}>{t(`density.${value}`)}</option>)}
+                                </select>
+                                <div className="form-text" id="appearance-density-hint">{t("density.hint")}</div>
+                            </div>
+                        </div>
+
+                        <div className="row">
+                            <label className="col-sm-4 col-form-label" htmlFor="appearance-language">{t("Language")}</label>
+                            <div className="col-sm-8">
+                                <select
+                                    className="form-select"
+                                    id="appearance-language"
+                                    value={settings.language}
+                                    onChange={(e) => handleChange("language", e.target.value)}
+                                >
+                                    {AVAILABLE_LANGUAGES.map((language) => (
+                                        <option key={language.code} value={language.code} lang={language.code}>{language.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Workspace Profile */}
+                <div className="card mb-4">
+                    <div className="card-header">
+                        <i className="bi bi-layout-sidebar me-2"></i>
+                        {t("Workspace Profile")}
+                    </div>
+                    <div className="card-body">
+                        <p className="small text-muted mb-3">
+                            {t("Choose a workspace profile to customize which modules and navigation items are visible.")}
+                        </p>
+                        <div className="row g-2">
+                            {wsProfiles.map(profile => {
+                                let modules = {};
                                 try {
-                                    await librepm.usersChangePassword(librepm.getCurrentUser(), oldPw, newPw);
-                                    toast.success(t("Password changed"));
-                                    document.getElementById('sec-old-pw').value = '';
-                                    document.getElementById('sec-new-pw').value = '';
-                                    document.getElementById('sec-confirm-pw').value = '';
-                                } catch (e) {
-                                    toast.error(t("Error") + ": " + e.message);
-                                }
-                            }}
-                        >
-                            {t("Change Password")}
-                        </button>
-                        <button
-                            className="btn btn-outline-warning btn-sm"
-                            onClick={async () => {
-                                const oldPw = document.getElementById('sec-old-pw').value;
-                                try {
-                                    await librepm.usersRemovePassword(librepm.getCurrentUser(), oldPw);
-                                    toast.success(t("Password removed"));
-                                    document.getElementById('sec-old-pw').value = '';
-                                } catch (e) {
-                                    toast.error(t("Error") + ": " + e.message);
-                                }
-                            }}
-                        >
-                            {t("Remove Password")}
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Linked Identities (OIDC/OAuth2 — prepared for future) */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-person-badge me-2"></i>
-                    {t("Linked Identities")}
-                </div>
-                <div className="card-body">
-                    <p className="small text-muted mb-3">
-                        {t("Connect external accounts to sign in with Google, Microsoft or other providers.")}
-                    </p>
-                    <div className="d-flex flex-wrap gap-2">
-                        {["Google", "Microsoft", "Keycloak"].map((provider) => (
-                            <button key={provider} className="btn btn-outline-secondary" disabled
-                                    title={t("Available in a future version")}>
-                                <i className={`bi bi-${provider === "Google" ? "google" : provider === "Microsoft" ? "microsoft" : "key"} me-1`}></i>
-                                {t("Link")} {provider}
-                            </button>
-                        ))}
-                    </div>
-                    <small className="text-muted d-block mt-2">
-                        <i className="bi bi-info-circle me-1"></i>
-                        {t("Available in a future version")}
-                    </small>
-                </div>
-            </div>
-
-            {/* Calendario Esterno (iCal) */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-calendar-check me-2"></i>
-                    {t("External Calendar (iCal)")}
-                </div>
-                <div className="card-body">
-                    <p className="small text-muted">
-                        {t("Use this link to sync your tasks with Google Calendar, Outlook or Apple Calendar.")}
-                    </p>
-                    <div className="input-group mb-3">
-                        <input 
-                            type="text" 
-                            className="form-control" 
-                            value={icalUrl} 
-                            readOnly 
-                            onClick={(e) => e.target.select()}
-                        />
-                        <button className="btn btn-outline-secondary" onClick={() => copyToClipboard(icalUrl)}>
-                            <i className="bi bi-clipboard"></i> {t("Copy")}
-                        </button>
-                    </div>
-                    <button className="btn btn-sm btn-outline-danger" onClick={handleRotateCalendarToken}>
-                        <i className="bi bi-arrow-repeat me-1"></i> {t("Regenerate Token")}
-                    </button>
-                </div>
-            </div>
-
-            {/* External database support is configured by administrators through environment variables. */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-database me-2"></i>
-                    {t("External Database")}
-                </div>
-                <div className="card-body">
-                    <div className="alert alert-info small">
-                        <i className="bi bi-info-circle me-2"></i>
-                        {transfer.caps.engine === "mariadb"
-                            ? t("This workspace uses a shared MariaDB database configured by the administrator.")
-                            : t("You are currently using the local SQLite database.")}
-                    </div>
-                    <div className="row g-3">
-                        <div className="col-md-6">
-                            <label className="form-label">{t("Database Type")}</label>
-                            <select className="form-select" disabled>
-                                <option>{t("SQLite (Local)")}</option>
-                                <option>{t("MariaDB (External, administrator configuration)")}</option>
-                            </select>
+                                    modules = typeof profile.modulesJson === 'string'
+                                        ? JSON.parse(profile.modulesJson)
+                                        : (profile.modulesJson || {});
+                                } catch { /* ignore */ }
+                                // Chosen and still as the profile left it: after a module is switched by hand, or before
+                                // any choice, no profile is shown as the current one.
+                                const isActive = profile.id === currentWsProfileId && SWITCHABLE_MODULES.every(
+                                    (module) => (modules[module] !== false) === (shell?.workspaceModules?.[module] !== false));
+                                const enabledModules = SWITCHABLE_MODULES.filter((module) => modules[module] !== false);
+                                return (
+                                    <div key={profile.id} className="col-md-6 col-lg-4">
+                                        <button
+                                            type="button"
+                                            className={`card h-100 w-100 text-start jl-profile-option ${isActive ? 'border-primary' : ''}`}
+                                            aria-pressed={isActive}
+                                            onClick={() => handleChangeWorkspaceProfile(profile.id)}
+                                        >
+                                            <span className="card-body p-3 d-block">
+                                                <span className="d-flex align-items-center mb-2">
+                                                    <strong className="flex-grow-1">{t(`workspace.${profile.name}`, profile.name)}</strong>
+                                                    {isActive && (
+                                                        <span className="badge bg-primary">
+                                                            <i className="bi bi-check-lg" aria-hidden="true"></i>
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                {profile.description && (
+                                                    <span className="small text-muted mb-2 d-block">{t(`workspace.${profile.name}.desc`, profile.description)}</span>
+                                                )}
+                                                <span className="d-flex flex-wrap gap-1">
+                                                    {enabledModules.map(mod => (
+                                                        <span key={mod} className="badge bg-secondary-subtle text-secondary">
+                                                            {t(`module.${mod}`, mod)}
+                                                        </span>
+                                                    ))}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </div>
+                                );
+                            })}
                         </div>
-                        <div className="col-md-6">
-                            <label className="form-label">{t("Host")}</label>
-                            <input type="text" className="form-control" placeholder="localhost" disabled />
-                        </div>
-                        <div className="col-12">
-                            <button className="btn btn-secondary btn-sm" disabled aria-disabled="true">
-                                {t("Connect to External DB")}
-                            </button>
-                        </div>
+
+                        <fieldset className="jl-modules mt-4">
+                            <legend className="jl-modules-title">{t("Modules")}</legend>
+                            <p className="small text-muted mb-3">
+                                {t("A module switched off leaves the menu. Finance and grants also close their data to you until you switch them on again; nothing is deleted.")}
+                            </p>
+                            {SWITCHABLE_MODULES.map((module) => (
+                                <div key={module} className="form-check form-switch jl-module-switch">
+                                    <input className="form-check-input" type="checkbox" role="switch" id={`module-${module}`}
+                                        aria-describedby={`module-${module}-hint`}
+                                        checked={shell?.workspaceModules?.[module] !== false}
+                                        onChange={(event) => handleToggleModule(module, event.target.checked)} />
+                                    <label className="form-check-label" htmlFor={`module-${module}`}>{t(`module.${module}`)}</label>
+                                    <div id={`module-${module}-hint`} className="small text-muted">{t(MODULE_HINTS[module])}</div>
+                                </div>
+                            ))}
+                        </fieldset>
                     </div>
                 </div>
-            </div>
 
-            {/* Backup */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-cloud-download me-2"></i>
-                    {t("Backup and Synchronization")}
-                </div>
-                <div className="card-body">
-                    <div className="form-check form-switch mb-3">
-                        <input
-                            className="form-check-input"
-                            type="checkbox"
-                            id="autoBackupEnabled"
-                            checked={settings.autoBackupEnabled}
-                            onChange={(e) => handleChange("autoBackupEnabled", e.target.checked)}
-                        />
-                        <label className="form-check-label" htmlFor="autoBackupEnabled">
-                            {t("Automatic Backup")}
-                        </label>
+                {/* Security */}
+                <div className="card mb-4">
+                    <div className="card-header">
+                        <i className="bi bi-shield-lock me-2"></i>
+                        {t("Security")}
                     </div>
-
-                    <TransferStatus busy={transfer.busy} />
-
-                    <h6 className="mb-1"><i className="bi bi-database me-2" aria-hidden="true"></i>{t("Database file (.db)")}</h6>
-                    <p className="small text-muted mb-2">
-                        {t("Full copy of the local database, including every profile. Restoring replaces all current data; a backup of the current database is kept.")}
-                    </p>
-                    {!transfer.caps.loading && !transfer.caps.fileTransferSupported && (
-                        <div className="alert alert-warning small py-2" role="note" data-testid="db-transfer-unavailable">
-                            <i className="bi bi-info-circle me-2" aria-hidden="true"></i>
-                            {t("Database file backups are not available with the shared database. Use the JSON export/import in Integrations instead.")}
+                    <div className="card-body">
+                        <h6 className="mb-3">{t("Change Password")}</h6>
+                        <div className="row g-2 mb-3">
+                            <div className="col-md-4">
+                                <PasswordInput
+                                    id="sec-old-pw"
+                                    placeholder={t("Current Password")}
+                                />
+                            </div>
+                            <div className="col-md-4">
+                                <PasswordInput
+                                    id="sec-new-pw"
+                                    placeholder={t("New Password")}
+                                />
+                            </div>
+                            <div className="col-md-4">
+                                <PasswordInput
+                                    id="sec-confirm-pw"
+                                    placeholder={t("Confirm Password")}
+                                />
+                            </div>
                         </div>
-                    )}
-                    <div className="d-flex gap-2 flex-wrap">
-                        <button
-                            type="button"
-                            className="btn btn-outline-primary"
-                            onClick={transfer.exportDb}
-                            disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
-                            data-testid="settings-export-db"
-                        >
-                            <TransferLabel active={transfer.busy === "exportDb"} icon="bi-box-arrow-up">{t("Export Database (.db)")}</TransferLabel>
-                        </button>
-                        <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            onClick={transfer.importDb}
-                            disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
-                            data-testid="settings-import-db"
-                        >
-                            <TransferLabel active={transfer.busy === "importDb"} icon="bi-box-arrow-in-down">{t("Import Database (.db)")}</TransferLabel>
-                        </button>
-                    </div>
-
-                    <hr />
-                    <h6 className="mb-1"><i className="bi bi-shield-lock me-2" aria-hidden="true"></i>{t("Encrypted backup")}</h6>
-                    <p className="small text-muted mb-2">
-                        {t("The export will be encrypted with AES-256-GCM. Keep the passphrase safe.")}{" "}
-                        {t("To restore it, enter the same passphrase and choose Import encrypted backup.")}
-                    </p>
-                    <div className="row g-2 align-items-end">
-                        <div className="col-12 col-sm-auto">
-                            <label htmlFor="encryptPassphrase" className="form-label small mb-1">{t("Passphrase")}</label>
-                            <PasswordInput
-                                id="encryptPassphrase"
-                                visibilityKey="encrypt-passphrase"
-                                placeholder={t("Passphrase")}
-                                width={240}
-                            />
-                        </div>
-                        <div className="col-auto d-flex gap-2 flex-wrap">
+                        <div className="d-flex gap-2">
                             <button
-                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={async () => {
+                                    const oldPw = document.getElementById('sec-old-pw').value;
+                                    const newPw = document.getElementById('sec-new-pw').value;
+                                    const confirmPw = document.getElementById('sec-confirm-pw').value;
+                                    if (newPw !== confirmPw) { toast.error(t("Passwords do not match")); return; }
+                                    if (newPw.length < 4) { toast.error(t("Password must be at least 4 characters")); return; }
+                                    try {
+                                        await librepm.usersChangePassword(librepm.getCurrentUser(), oldPw, newPw);
+                                        toast.success(t("Password changed"));
+                                        document.getElementById('sec-old-pw').value = '';
+                                        document.getElementById('sec-new-pw').value = '';
+                                        document.getElementById('sec-confirm-pw').value = '';
+                                    } catch (e) {
+                                        toast.error(labelled(t("Error"), e.message));
+                                    }
+                                }}
+                            >
+                                {t("Change Password")}
+                            </button>
+                            <button
                                 className="btn btn-outline-warning btn-sm"
-                                disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
-                                data-testid="settings-export-encrypted"
-                                onClick={() => transfer.exportEncrypted(document.getElementById("encryptPassphrase")?.value || "")}
+                                onClick={async () => {
+                                    const oldPw = document.getElementById('sec-old-pw').value;
+                                    try {
+                                        await librepm.usersRemovePassword(librepm.getCurrentUser(), oldPw);
+                                        toast.success(t("Password removed"));
+                                        document.getElementById('sec-old-pw').value = '';
+                                    } catch (e) {
+                                        toast.error(labelled(t("Error"), e.message));
+                                    }
+                                }}
                             >
-                                <TransferLabel active={transfer.busy === "exportEncrypted"} icon="bi-lock">{t("Export Encrypted")}</TransferLabel>
+                                {t("Remove Password")}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Workflow: status changes allowed per task type */}
+                <div className="card mb-4">
+                    <div className="card-header">
+                        <i className="bi bi-diagram-3 me-2" aria-hidden="true"></i>
+                        {t("Workflow")}
+                    </div>
+                    <div className="card-body">
+                        <WorkflowSettings />
+                    </div>
+                </div>
+
+                <CalendarFeedCard />
+
+                <DatabaseSettings activeEngine={transfer.caps.engine} />
+
+                <RemoteStorageSettings />
+
+                <SuiteSettings />
+
+                <LocalApiSettings />
+                <PluginsSettings />
+
+                {/* Backup */}
+                <div className="card mb-4">
+                    <div className="card-header">
+                        <i className="bi bi-cloud-download me-2"></i>
+                        {t("Backup and Synchronization")}
+                    </div>
+                    <div className="card-body">
+                        <div className="form-check form-switch mb-3">
+                            <input
+                                className="form-check-input"
+                                type="checkbox"
+                                id="autoBackupEnabled"
+                                checked={settings.autoBackupEnabled}
+                                onChange={(e) => handleChange("autoBackupEnabled", e.target.checked)}
+                            />
+                            <label className="form-check-label" htmlFor="autoBackupEnabled">
+                                {t("Automatic Backup")}
+                            </label>
+                        </div>
+
+                        <TransferStatus busy={transfer.busy} />
+
+                        <section aria-labelledby="full-backup-title" data-testid="full-backup">
+                            <h6 className="mb-1" id="full-backup-title"><i className="bi bi-archive me-2" aria-hidden="true"></i>{t("Full backup (database and attachments)")}</h6>
+                            <p className="small text-muted mb-2">
+                                {t("One .zip with the database, every attachment and the fingerprint of each file. Restoring checks every file before touching anything; the current data and attachments are kept aside.")}
+                            </p>
+                            <div className="d-flex gap-2 flex-wrap mb-3">
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-primary"
+                                    onClick={transfer.exportBackup}
+                                    disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
+                                    data-testid="settings-export-backup"
+                                >
+                                    <TransferLabel active={transfer.busy === "exportBackup"} icon="bi-archive">{t("Save a full backup (.zip)")}</TransferLabel>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-danger"
+                                    onClick={transfer.restoreBackup}
+                                    disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
+                                    data-testid="settings-restore-backup"
+                                >
+                                    <TransferLabel active={transfer.busy === "restoreBackup"} icon="bi-arrow-counterclockwise">{t("Restore a full backup")}</TransferLabel>
+                                </button>
+                            </div>
+                        </section>
+
+                        <hr />
+                        <h6 className="mb-1"><i className="bi bi-database me-2" aria-hidden="true"></i>{t("Database file (.db)")}</h6>
+                        <p className="small text-muted mb-2">
+                            {t("Full copy of the local database, including every profile. Restoring replaces all current data; a backup of the current database is kept.")}
+                        </p>
+                        {!transfer.caps.loading && !transfer.caps.fileTransferSupported && (
+                            <div className="alert alert-warning small py-2" role="note" data-testid="db-transfer-unavailable">
+                                <i className="bi bi-info-circle me-2" aria-hidden="true"></i>
+                                {t("Database file backups are not available with the shared database. Use the JSON export/import in Integrations instead.")}
+                            </div>
+                        )}
+                        <div className="d-flex gap-2 flex-wrap">
+                            <button
+                                type="button"
+                                className="btn btn-outline-primary"
+                                onClick={transfer.exportDb}
+                                disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
+                                data-testid="settings-export-db"
+                            >
+                                <TransferLabel active={transfer.busy === "exportDb"} icon="bi-box-arrow-up">{t("Export Database (.db)")}</TransferLabel>
                             </button>
                             <button
                                 type="button"
-                                className="btn btn-outline-danger btn-sm"
+                                className="btn btn-outline-danger"
+                                onClick={transfer.importDb}
                                 disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
-                                data-testid="settings-import-encrypted"
-                                onClick={() => transfer.importEncrypted(document.getElementById("encryptPassphrase")?.value || "")}
+                                data-testid="settings-import-db"
                             >
-                                <TransferLabel active={transfer.busy === "importEncrypted"} icon="bi-unlock">{t("Import encrypted backup")}</TransferLabel>
+                                <TransferLabel active={transfer.busy === "importDb"} icon="bi-box-arrow-in-down">{t("Import Database (.db)")}</TransferLabel>
                             </button>
                         </div>
+
+                        <hr />
+                        <h6 className="mb-1"><i className="bi bi-shield-lock me-2" aria-hidden="true"></i>{t("Encrypted backup")}</h6>
+                        <p className="small text-muted mb-2">
+                            {t("The export will be encrypted with AES-256-GCM. Keep the passphrase safe.")}{" "}
+                            {t("To restore it, enter the same passphrase and choose Import encrypted backup.")}
+                        </p>
+                        <div className="row g-2 align-items-end">
+                            <div className="col-12 col-sm-auto">
+                                <label htmlFor="encryptPassphrase" className="form-label small mb-1">{t("Passphrase")}</label>
+                                <PasswordInput
+                                    id="encryptPassphrase"
+                                    placeholder={t("Passphrase")}
+                                    width={240}
+                                />
+                            </div>
+                            <div className="col-auto d-flex gap-2 flex-wrap">
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-warning btn-sm"
+                                    disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
+                                    data-testid="settings-export-encrypted"
+                                    onClick={() => transfer.exportEncrypted(document.getElementById("encryptPassphrase")?.value || "")}
+                                >
+                                    <TransferLabel active={transfer.busy === "exportEncrypted"} icon="bi-lock">{t("Export Encrypted")}</TransferLabel>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-danger btn-sm"
+                                    disabled={!!transfer.busy || !transfer.caps.fileTransferSupported}
+                                    data-testid="settings-import-encrypted"
+                                    onClick={() => transfer.importEncrypted(document.getElementById("encryptPassphrase")?.value || "")}
+                                >
+                                    <TransferLabel active={transfer.busy === "importEncrypted"} icon="bi-unlock">{t("Import encrypted backup")}</TransferLabel>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            {/* Notification Preferences */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-bell me-2"></i>
-                    {t("Notification Preferences")}
-                </div>
-                <div className="card-body">
-                    <NotificationPreferencesPanel />
-                </div>
-            </div>
-
-            {/* Diagnostics */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-clipboard2-pulse me-2"></i>
-                    {t("Diagnostics")}
-                </div>
-                <div className="card-body">
-                    <p className="card-text small text-muted">
-                        {t("Generate a diagnostic bundle for troubleshooting. This package does NOT contain personal data or project contents.")}
-                    </p>
-                    <button className="btn btn-outline-info" onClick={async () => {
-                        try {
-                            const blob = await librepm.diagnosticsGenerate();
-                            const a = document.createElement("a");
-                            a.href = URL.createObjectURL(blob);
-                            a.download = `librepm-diagnostics-${new Date().toISOString().split("T")[0]}.zip`;
-                            a.click();
-                            URL.revokeObjectURL(a.href);
-                            toast.success(t("Diagnostics bundle generated"));
-                        } catch (e) {
-                            toast.error(t("Error") + ": " + e.message);
-                        }
-                    }}>
-                        <i className="bi bi-download me-2"></i>
-                        {t("Generate Diagnostics Bundle")}
-                    </button>
-                </div>
-            </div>
-
-            {/* Bug Report */}
-            <div className="card mb-4">
-                <div className="card-header">
-                    <i className="bi bi-bug me-2"></i>
-                    {t("Bug Report")}
-                </div>
-                <div className="card-body">
-                    <p className="card-text small text-muted">
-                        {t("Found a bug? Help us improve LibrePM by reporting it!")}
-                    </p>
-                    <button className="btn btn-warning" onClick={handleBugReport}>
-                        <i className="bi bi-envelope me-2"></i>
-                        {t("Report a Bug")}
-                    </button>
-                </div>
-            </div>
-
-            {/* Info */}
-            <div className="card mb-4">
-                <div className="card-header d-flex align-items-center justify-content-between gap-2">
-                    <div>
-                        <i className="bi bi-info-circle me-2"></i>
-                        {t("Information")}
+                {/* Notification Preferences */}
+                <div className="card mb-4">
+                    <div className="card-header">
+                        <i className="bi bi-bell me-2"></i>
+                        {t("Notification Preferences")}
                     </div>
-                    <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
-                        v{__APP_VERSION__}
-                    </span>
+                    <div className="card-body">
+                        <NotificationPreferencesPanel />
+                    </div>
                 </div>
-                <div className="card-body">
-                    <div className="d-grid gap-2">
-                        <div className="d-flex justify-content-between gap-3">
-                            <span className="text-muted">{t("Version")}</span>
-                            <span className="fw-semibold text-end">LibrePM v{__APP_VERSION__}</span>
+
+                {/* Diagnostics */}
+                <div className="card mb-4">
+                    <div className="card-header">
+                        <i className="bi bi-clipboard2-pulse me-2"></i>
+                        {t("Diagnostics")}
+                    </div>
+                    <div className="card-body">
+                        <p className="card-text small text-muted">
+                            {t("Generate a diagnostic bundle for troubleshooting. This package does NOT contain personal data or project contents.")}
+                        </p>
+                        <button className="btn btn-outline-info" onClick={async () => {
+                            try {
+                                const blob = await librepm.diagnosticsGenerate();
+                                const a = document.createElement("a");
+                                a.href = URL.createObjectURL(blob);
+                                a.download = `librepm-diagnostics-${new Date().toISOString().split("T")[0]}.zip`;
+                                a.click();
+                                URL.revokeObjectURL(a.href);
+                                toast.success(t("Diagnostics bundle generated"));
+                            } catch (e) {
+                                toast.error(labelled(t("Error"), e.message));
+                            }
+                        }}>
+                            <i className="bi bi-download me-2"></i>
+                            {t("Generate Diagnostics Bundle")}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Bug Report */}
+                <div className="card mb-4">
+                    <div className="card-header">
+                        <i className="bi bi-bug me-2"></i>
+                        {t("Bug Report")}
+                    </div>
+                    <div className="card-body">
+                        <p className="card-text small text-muted">
+                            {t("Found a bug? Help us improve LibrePM by reporting it!")}
+                        </p>
+                        <button className="btn btn-warning" onClick={handleBugReport}>
+                            <i className="bi bi-envelope me-2"></i>
+                            {t("Report a Bug")}
+                        </button>
+                    </div>
+                </div>
+
+                {/* Info */}
+                <div className="card mb-4">
+                    <div className="card-header d-flex align-items-center justify-content-between gap-2">
+                        <div>
+                            <i className="bi bi-info-circle me-2"></i>
+                            {t("Information")}
                         </div>
-                        <div className="d-flex justify-content-between gap-3">
-                            <span className="text-muted">{t("Copyright")}</span>
-                            <span className="text-end">© Lorenzo DM 2026</span>
-                        </div>
-                        <div className="d-flex justify-content-between gap-3">
-                            <span className="text-muted">{t("License")}</span>
-                            <span className="text-end">AGPLv3</span>
-                        </div>
-                        <div className="d-flex justify-content-between gap-3">
-                            <span className="text-muted">{t("Website")}</span>
-                            <a className="text-end" href="https://www.lorenzodm.it" target="_blank" rel="noopener noreferrer">
-                                https://www.lorenzodm.it
+                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
+                            v{__APP_VERSION__}
+                        </span>
+                    </div>
+                    <div className="card-body">
+                        <div className="d-grid gap-2">
+                            <div className="d-flex justify-content-between gap-3">
+                                <span className="text-muted">{t("Version")}</span>
+                                <span className="fw-semibold text-end">LibrePM v{__APP_VERSION__}</span>
+                            </div>
+                            <div className="d-flex justify-content-between gap-3">
+                                <span className="text-muted">{t("Copyright")}</span>
+                                <span className="text-end">© Lorenzo DM 2026</span>
+                            </div>
+                            <div className="d-flex justify-content-between gap-3">
+                                <span className="text-muted">{t("License")}</span>
+                                <span className="text-end">AGPLv3</span>
+                            </div>
+                            <div className="d-flex justify-content-between gap-3">
+                                <span className="text-muted">{t("Website")}</span>
+                                <a className="text-end" href="https://www.lorenzodm.it" target="_blank" rel="noopener noreferrer">
+                                    https://www.lorenzodm.it
+                                </a>
+                            </div>
+                            <div className="d-flex justify-content-between gap-3">
+                                <span className="text-muted">{t("Support")}</span>
+                                <span className="text-end">{t("If you like LibrePM, please consider supporting its development!")}</span>
+                            </div>
+                            <div className="d-flex justify-content-between gap-3">
+                                <span className="text-muted">{t("Platform")}</span>
+                                <span className="text-end">{librepm.isElectron() ? t("Desktop (Electron)") : t("Web")}</span>
+                            </div>
+                            <a
+                                className="btn btn-outline-primary btn-sm align-self-start mt-2"
+                                href={DONATION_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                <i className="bi bi-heart me-1"></i>
+                                {t("Donations")}
                             </a>
                         </div>
-                        <div className="d-flex justify-content-between gap-3">
-                            <span className="text-muted">{t("Support")}</span>
-                            <span className="text-end">{t("If you like LibrePM, please consider supporting its development!")}</span>
-                        </div>
-                        <div className="d-flex justify-content-between gap-3">
-                            <span className="text-muted">{t("Platform")}</span>
-                            <span className="text-end">{librepm.isElectron() ? t("Desktop (Electron)") : t("Web")}</span>
-                        </div>
-                        <a
-                            className="btn btn-outline-primary btn-sm align-self-start mt-2"
-                            href={DONATION_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            <i className="bi bi-heart me-1"></i>
-                            {t("Donations")}
-                        </a>
                     </div>
                 </div>
-            </div>
 
-            {/* Your Data / Privacy */}
-            <div className="card">
-                <div className="card-header">
-                    <h6 className="mb-0"><i className="bi bi-shield-lock me-2"></i>{t("Your Data")}</h6>
-                </div>
-                <div className="card-body">
-                    <p className="text-muted small mb-3">{t("Manage your personal data and privacy preferences.")}</p>
-                    <div className="d-flex gap-2 flex-wrap">
-                        <button className="btn btn-outline-primary btn-sm"
-                            onClick={async () => {
-                                try {
-                                    await librepm.complianceDsrCreate({ userId: currentUser?.id, requestType: 'EXPORT', description: 'User data export request' });
-                                    toast.success(t("Data export requested"));
-                                } catch (e) { toast.error(t("Error") + ': ' + e.message); }
-                            }}>
-                            <i className="bi bi-download me-1"></i>{t("Export My Data")}
-                        </button>
-                        <button className="btn btn-outline-warning btn-sm"
-                            onClick={async () => {
-                                if (!window.confirm(t("Are you sure you want to request data deletion? This action cannot be undone."))) return;
-                                try {
-                                    await librepm.complianceDsrCreate({ userId: currentUser?.id, requestType: 'DELETE', description: 'User data deletion request' });
-                                    toast.success(t("Deletion request submitted"));
-                                } catch (e) { toast.error(t("Error") + ': ' + e.message); }
-                            }}>
-                            <i className="bi bi-trash me-1"></i>{t("Request Data Deletion")}
-                        </button>
+                {/* Your Data / Privacy */}
+                <div className="card">
+                    <div className="card-header">
+                        <h6 className="mb-0"><i className="bi bi-shield-lock me-2"></i>{t("Your Data")}</h6>
+                    </div>
+                    <div className="card-body">
+                        <p className="text-muted small mb-3">{t("Manage your personal data and privacy preferences.")}</p>
+                        <div className="d-flex gap-2 flex-wrap">
+                            <button className="btn btn-outline-primary btn-sm"
+                                onClick={async () => {
+                                    try {
+                                        await librepm.complianceDsrCreate({ userId: currentUser?.id, requestType: 'EXPORT', description: 'User data export request' });
+                                        toast.success(t("Data export requested"));
+                                    } catch (e) { toast.error(labelled(t("Error"), e.message)); }
+                                }}>
+                                <i className="bi bi-download me-1"></i>{t("Export My Data")}
+                            </button>
+                            <button className="btn btn-outline-warning btn-sm"
+                                onClick={async () => {
+                                    if (!window.confirm(t("Are you sure you want to request data deletion? This action cannot be undone."))) return;
+                                    try {
+                                        await librepm.complianceDsrCreate({ userId: currentUser?.id, requestType: 'DELETE', description: 'User data deletion request' });
+                                        toast.success(t("Deletion request submitted"));
+                                    } catch (e) { toast.error(labelled(t("Error"), e.message)); }
+                                }}>
+                                <i className="bi bi-trash me-1"></i>{t("Request Data Deletion")}
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </fieldset>
         </div>
     );
 }

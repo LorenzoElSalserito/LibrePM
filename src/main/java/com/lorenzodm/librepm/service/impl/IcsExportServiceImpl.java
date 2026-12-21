@@ -3,20 +3,28 @@ package com.lorenzodm.librepm.service.impl;
 import com.lorenzodm.librepm.api.dto.request.UpdateCalendarFeedRequest;
 import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.CalendarFeedToken;
+import com.lorenzodm.librepm.core.entity.Meeting;
 import com.lorenzodm.librepm.core.entity.Task;
 import com.lorenzodm.librepm.core.entity.User;
 import com.lorenzodm.librepm.repository.CalendarFeedTokenRepository;
+import com.lorenzodm.librepm.repository.MeetingRepository;
 import com.lorenzodm.librepm.repository.TaskRepository;
 import com.lorenzodm.librepm.repository.UserRepository;
+import com.lorenzodm.librepm.repository.UserSettingsRepository;
 import com.lorenzodm.librepm.service.IcsExportService;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * ICS calendar feed implementation (PRD-14-FR-001, FR-002, BR-001).
@@ -28,19 +36,30 @@ public class IcsExportServiceImpl implements IcsExportService {
 
     private static final DateTimeFormatter ICS_DATE_FMT =
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter ICS_LOCAL_FMT =
+            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
     private static final DateTimeFormatter ICS_DATE_ONLY_FMT =
             DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final CalendarFeedTokenRepository tokenRepository;
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
+    private final PermissionChecker permissions;
+    private final UserSettingsRepository settingsRepository;
+    private final MeetingRepository meetingRepository;
 
     public IcsExportServiceImpl(CalendarFeedTokenRepository tokenRepository,
                                  UserRepository userRepository,
-                                 TaskRepository taskRepository) {
+                                 TaskRepository taskRepository,
+                                 PermissionChecker permissions,
+                                 UserSettingsRepository settingsRepository,
+                                 MeetingRepository meetingRepository) {
+        this.settingsRepository = settingsRepository;
+        this.meetingRepository = meetingRepository;
         this.tokenRepository = tokenRepository;
         this.userRepository = userRepository;
         this.taskRepository = taskRepository;
+        this.permissions = permissions;
     }
 
     @Override
@@ -54,6 +73,23 @@ public class IcsExportServiceImpl implements IcsExportService {
         CalendarFeedToken token = tokenRepository.findByUserId(userId)
                 .orElseGet(() -> createToken(userId));
         token.setToken(generateToken());
+        token.setDeletedAt(null);
+        return tokenRepository.save(token);
+    }
+
+    /**
+     * Turns the feed off: the link stops working (404) until the person asks for a new one. The older address of
+     * the settings page dies with it, so no copy of the feed keeps running.
+     */
+    @Override
+    public CalendarFeedToken revokeToken(String userId) {
+        CalendarFeedToken token = getOrCreateToken(userId);
+        token.setToken(generateToken());
+        token.setDeletedAt(Instant.now());
+        settingsRepository.findById(userId).ifPresent(settings -> {
+            settings.setCalendarToken(UUID.randomUUID().toString());
+            settingsRepository.save(settings);
+        });
         return tokenRepository.save(token);
     }
 
@@ -69,6 +105,7 @@ public class IcsExportServiceImpl implements IcsExportService {
     @Transactional
     public String generateIcsContent(String rawToken) {
         CalendarFeedToken feedToken = tokenRepository.findByToken(rawToken)
+                .filter(found -> found.getDeletedAt() == null)
                 .orElse(null);
         if (feedToken == null) return null;
 
@@ -91,6 +128,7 @@ public class IcsExportServiceImpl implements IcsExportService {
         if (includedTypes.contains("Task")) {
             appendTaskEvents(ics, userId);
         }
+        appendMeetingEvents(ics, userId);
 
         ics.append("END:VCALENDAR\r\n");
         return ics.toString();
@@ -114,15 +152,51 @@ public class IcsExportServiceImpl implements IcsExportService {
                UUID.randomUUID().toString().replace("-", "");
     }
 
+    /**
+     * The meetings of the projects the person reads, from three months back to two years ahead, at their local time
+     * (floating, as typed in the app). A cancelled meeting stays in the calendar marked as cancelled.
+     */
+    private void appendMeetingEvents(StringBuilder ics, String userId) {
+        Set<String> projects = permissions.readableProjects(userId).stream()
+                .filter(projectId -> permissions.hasPermission(userId, projectId, "MEETING_READ"))
+                .collect(Collectors.toSet());
+        if (projects.isEmpty()) return;
+        LocalDate today = LocalDate.now();
+        for (Meeting meeting : meetingRepository.findByProjectIdInAndStartsAtBetweenOrderByStartsAtAsc(projects,
+                today.minusMonths(3).atStartOfDay(), today.plusYears(2).atStartOfDay())) {
+            ics.append("BEGIN:VEVENT\r\n");
+            ics.append("UID:librepm-meeting-").append(meeting.getId()).append("@librepm.app\r\n");
+            ics.append("DTSTAMP:").append(ICS_DATE_FMT.format(Instant.now())).append("\r\n");
+            ics.append("SUMMARY:").append(sanitize(meeting.getTitle())).append("\r\n");
+            ics.append("DTSTART:").append(ICS_LOCAL_FMT.format(meeting.getStartsAt())).append("\r\n");
+            ics.append("DTEND:").append(ICS_LOCAL_FMT.format(meeting.getEndsAt())).append("\r\n");
+            if (meeting.getLocation() != null) ics.append("LOCATION:").append(sanitize(meeting.getLocation())).append("\r\n");
+            if (meeting.getDescription() != null) ics.append("DESCRIPTION:").append(sanitize(meeting.getDescription())).append("\r\n");
+            ics.append("STATUS:").append("CANCELLED".equals(meeting.getStatus()) ? "CANCELLED" : "CONFIRMED").append("\r\n");
+            ics.append("END:VEVENT\r\n");
+        }
+    }
+
     private void appendTaskEvents(StringBuilder ics, String userId) {
-        List<Task> tasks = taskRepository.findByAssignedToId(userId);
+        // A subscribed calendar keeps refreshing: only tasks of projects the person still reads.
+        // Archived tasks are left out; the milestones of those projects are in even when assigned to someone else.
+        Set<String> readable = permissions.readableProjects(userId);
+        List<Task> tasks = new ArrayList<>(taskRepository.findByAssignedToId(userId).stream()
+                .filter(task -> !task.isArchived())
+                .filter(task -> task.getProject() != null && readable.contains(task.getProject().getId())).toList());
+        if (!readable.isEmpty()) {
+            Set<String> listed = tasks.stream().map(Task::getId).collect(Collectors.toSet());
+            taskRepository.findByProjectIdInAndTypeAndArchivedFalse(readable, Task.Type.MILESTONE).stream()
+                    .filter(milestone -> !listed.contains(milestone.getId())).forEach(tasks::add);
+        }
         for (Task task : tasks) {
             if (task.getDeadline() == null && task.getPlannedStart() == null) continue;
 
             ics.append("BEGIN:VEVENT\r\n");
             ics.append("UID:librepm-task-").append(task.getId()).append("@librepm.app\r\n");
             ics.append("DTSTAMP:").append(ICS_DATE_FMT.format(Instant.now())).append("\r\n");
-            ics.append("SUMMARY:").append(sanitize(task.getTitle())).append("\r\n");
+            ics.append("SUMMARY:").append(task.getType() == Task.Type.MILESTONE ? "◆ " : "")
+                    .append(sanitize(task.getTitle())).append("\r\n");
 
             if (task.getDescription() != null && !task.getDescription().isBlank()) {
                 ics.append("DESCRIPTION:").append(sanitize(task.getDescription())).append("\r\n");

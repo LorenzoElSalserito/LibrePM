@@ -6,13 +6,11 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Entity AppPreference - Preferenze globali dell'applicazione
+ * Global application preferences, not tied to a specific user:
+ * - autologin_enabled: enables automatic login to the last profile
+ * - last_user_id: ID of the last selected user
  *
- * Usato per memorizzare preferenze non legate a un utente specifico:
- * - autologin_enabled: abilita login automatico all'ultimo profilo
- * - last_user_id: ID dell'ultimo utente selezionato
- *
- * Struttura key-value per flessibilità futura.
+ * Key-value structure for future flexibility.
  *
  * @author Lorenzo DM
  * @since 0.3.0
@@ -22,14 +20,14 @@ import java.util.Objects;
 public class AppPreference {
 
     /**
-     * Chiave della preferenza (es. "autologin_enabled", "last_user_id")
+     * Preference key (e.g. "autologin_enabled", "last_user_id")
      */
     @Id
-    @Column(length = 100)
+    @Column(name = "`key`", length = 100)
     private String key;
 
     /**
-     * Valore della preferenza (stringa, sarà convertita nel tipo appropriato)
+     * Preference value (a string, converted to the appropriate type)
      */
     @Column(nullable = false, length = 500)
     private String value;
@@ -37,11 +35,9 @@ public class AppPreference {
     @Column(nullable = false)
     private Instant updatedAt;
 
-    // Costanti per chiavi predefinite
     public static final String KEY_AUTOLOGIN_ENABLED = "autologin_enabled";
     public static final String KEY_LAST_USER_ID = "last_user_id";
 
-    // Costruttori
     public AppPreference() {
     }
 
@@ -77,16 +73,10 @@ public class AppPreference {
 
     // Helper methods
 
-    /**
-     * Interpreta il valore come booleano
-     */
     public boolean getValueAsBoolean() {
         return "true".equalsIgnoreCase(value) || "1".equals(value);
     }
 
-    /**
-     * Imposta un valore booleano
-     */
     public void setValueAsBoolean(boolean val) {
         this.value = val ? "true" : "false";
     }

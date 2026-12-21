@@ -1,14 +1,14 @@
-# Capitolo 17: Gestione Portfolio 🗂️
+# Capitolo 17: Portfolio e programmi
 
-La pagina **Portfolio** ti permette di raggruppare più progetti in **programmi** e di seguirli insieme, con milestone comuni.
+La pagina **Portfolio** raggruppa progetti in **programmi** e consente di consultarne le milestone comuni.
 
 A differenza di Finanza, Bandi e Controllo Modifiche, questa pagina **non dipende dal progetto attivo**: lavora su tutti i tuoi progetti.
 
-> **⚠️ Attenzione:** In questa pagina i pulsanti di eliminazione agiscono **subito, senza chiedere conferma**.
+> **Attenzione:** In questa pagina i pulsanti di eliminazione agiscono **subito, senza chiedere conferma**.
 
 ---
 
-## 📚 Programmi
+## Programmi
 
 Un programma è un insieme di progetti correlati, gestiti insieme per raggiungere un obiettivo comune.
 
@@ -26,16 +26,16 @@ Selezionato un programma, in cima al dettaglio puoi:
 
 ---
 
-## 📊 Riepilogo del Programma
+## Riepilogo del programma
 
 Sotto l'intestazione trovi tre card:
 *   **Progetti**: quanti progetti fanno parte del programma.
-*   **Milestone Completate**: quante milestone del programma sono in stato Completato.
-*   **Milestone Totali**: quante milestone ha il programma.
+*   **Milestone completate**: quante milestone del programma sono in stato Completato.
+*   **Milestone totali**: quante milestone ha il programma.
 
 ---
 
-## 📁 Progetti del Programma
+## Progetti del programma
 
 La card **Progetti** elenca i progetti che appartengono al programma.
 
@@ -43,18 +43,18 @@ La card **Progetti** elenca i progetti che appartengono al programma.
 *   Lo stesso progetto può far parte di più programmi.
 *   Se il programma è vuoto vedrai *"Nessun progetto in questo programma"*.
 
-> **📌 Nota:** Per ora, dall'interfaccia, un progetto non si può togliere da un programma.
+> **Nota:** Per ora, dall'interfaccia, un progetto non si può togliere da un programma.
 
 ---
 
-## 🚩 Milestone di Programma
+## Milestone di programma
 
 La card **Milestone** contiene i traguardi del programma nel suo complesso.
 
-1. Clicca **"Aggiungi"**: LibrePM crea una "Nuova milestone" in stato **In Sospeso**.
+1. Clicca **"Aggiungi"**: LibrePM crea una "Nuova milestone" in stato **In sospeso**.
 2. Nella tabella compila:
     *   **Nome**
-    *   **Data Obiettivo**
+    *   **Data obiettivo**
     *   **Stato**: In Sospeso, In Corso, Completato, Scaduto (lo imposti tu: non cambia da solo alla scadenza).
 3. L'icona cestino elimina la milestone.
 
@@ -62,7 +62,7 @@ Le milestone sono ordinate per data obiettivo quando riapri il programma.
 
 ---
 
-## 🚀 Per Iniziare
+## Per iniziare
 
 1. Vai alla pagina **Portfolio**.
 2. Clicca **"Nuovo"** e dai un nome al programma.
@@ -72,5 +72,6 @@ Le milestone sono ordinate per data obiettivo quando riapri il programma.
 
 ---
 
-### 👉 Prossimo Passo
-Infine, vediamo cosa offre LibrePM per la privacy e l'accessibilità. Prossimo capitolo: **Privacy e Conformità**.
+## Capitolo successivo
+
+Vedi il Capitolo 18: **Privacy e gestione dei dati**.

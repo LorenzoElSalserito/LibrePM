@@ -21,15 +21,18 @@ public class PortfolioController {
     private final ProgrammeMembershipRepository memberRepo;
     private final ProgrammeMilestoneRepository milestoneRepo;
     private final ProjectRepository projectRepo;
+    private final TaskRepository taskRepo;
 
     public PortfolioController(ProgrammeRepository progRepo,
                                ProgrammeMembershipRepository memberRepo,
                                ProgrammeMilestoneRepository milestoneRepo,
-                               ProjectRepository projectRepo) {
+                               ProjectRepository projectRepo,
+                               TaskRepository taskRepo) {
         this.progRepo = progRepo;
         this.memberRepo = memberRepo;
         this.milestoneRepo = milestoneRepo;
         this.projectRepo = projectRepo;
+        this.taskRepo = taskRepo;
     }
 
     // =========== PROGRAMMES ===========
@@ -149,7 +152,7 @@ public class PortfolioController {
                 Map<String, Object> ps = new LinkedHashMap<>();
                 ps.put("id", proj.getId());
                 ps.put("name", proj.getName());
-                ps.put("health", proj.getHealth() != null ? proj.getHealth().name() : "OK");
+                ps.put("health", Project.healthFor(taskRepo.countOverdueTasks(proj.getId(), LocalDate.now()), proj.getOverdueWarningThreshold()).name());
                 ps.put("archived", proj.isArchived());
                 ps.put("color", proj.getColor());
                 projectSummaries.add(ps);

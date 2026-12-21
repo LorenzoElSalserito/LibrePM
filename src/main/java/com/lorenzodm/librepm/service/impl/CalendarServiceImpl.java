@@ -7,12 +7,14 @@ import com.lorenzodm.librepm.core.entity.UserSettings;
 import com.lorenzodm.librepm.repository.TaskRepository;
 import com.lorenzodm.librepm.repository.UserSettingsRepository;
 import com.lorenzodm.librepm.service.CalendarService;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -22,9 +24,13 @@ public class CalendarServiceImpl implements CalendarService {
     private final TaskRepository taskRepository;
     private final UserSettingsRepository userSettingsRepository;
 
-    public CalendarServiceImpl(TaskRepository taskRepository, UserSettingsRepository userSettingsRepository) {
+    private final PermissionChecker permissions;
+
+    public CalendarServiceImpl(TaskRepository taskRepository, UserSettingsRepository userSettingsRepository,
+                               PermissionChecker permissions) {
         this.taskRepository = taskRepository;
         this.userSettingsRepository = userSettingsRepository;
+        this.permissions = permissions;
     }
 
     @Override
@@ -36,8 +42,10 @@ public class CalendarServiceImpl implements CalendarService {
             throw new UnauthorizedException("Token calendario non valido");
         }
 
-        // Recupera task assegnati all'utente che non sono archiviati
+        // Assigned, non-archived tasks, only from projects the user can still read
+        Set<String> readable = permissions.readableProjects(userId);
         List<Task> tasks = taskRepository.findByAssignedToId(userId).stream()
+                .filter(t -> t.getProject() != null && readable.contains(t.getProject().getId()))
                 .filter(t -> !t.isArchived())
                 .filter(t -> t.getDeadline() != null || t.getPlannedStart() != null)
                 .toList();

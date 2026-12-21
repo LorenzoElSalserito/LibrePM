@@ -1,5 +1,7 @@
 package com.lorenzodm.librepm.service;
 
+import java.util.Set;
+
 /**
  * Checks whether a user has a specific permission within a project context.
  *
@@ -23,4 +25,10 @@ public interface PermissionChecker {
      * Throws ForbiddenException if the user lacks the permission.
      */
     void requirePermission(String userId, String projectId, String permission);
+
+    /**
+     * The projects whose content the user may read: lists that span projects (search, note feed, workspace export)
+     * use it, so a role that does not read the project, such as Auditor, finds nothing of it there either.
+     */
+    Set<String> readableProjects(String userId);
 }

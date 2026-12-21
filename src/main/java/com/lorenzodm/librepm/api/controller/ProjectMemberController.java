@@ -10,6 +10,8 @@ import com.lorenzodm.librepm.core.entity.ProjectMember;
 import com.lorenzodm.librepm.core.entity.Role;
 import com.lorenzodm.librepm.core.entity.User;
 import com.lorenzodm.librepm.repository.RoleRepository;
+import com.lorenzodm.librepm.service.PermissionCatalog;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import com.lorenzodm.librepm.service.ProjectService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -27,11 +29,34 @@ public class ProjectMemberController {
     private final ProjectService projectService;
     private final UserMapper userMapper;
     private final RoleRepository roleRepository;
+    private final PermissionChecker permissions;
 
-    public ProjectMemberController(ProjectService projectService, UserMapper userMapper, RoleRepository roleRepository) {
+    public ProjectMemberController(ProjectService projectService, UserMapper userMapper, RoleRepository roleRepository,
+                                   PermissionChecker permissions) {
         this.projectService = projectService;
         this.userMapper = userMapper;
         this.roleRepository = roleRepository;
+        this.permissions = permissions;
+    }
+
+    /** What each member can actually do in the project, decided by the same checker the routes use. */
+    @GetMapping("/permissions")
+    public ResponseEntity<List<Map<String, Object>>> effectivePermissions(
+            @PathVariable String userId,
+            @PathVariable String projectId) {
+        return ResponseEntity.ok(projectService.getMembers(userId, projectId).stream()
+                .map(member -> Map.<String, Object>of("userId", member.getUser().getId(),
+                        "permissions", PermissionCatalog.all().stream().map(PermissionCatalog.Permission::key)
+                                .filter(key -> permissions.hasPermission(member.getUser().getId(), projectId, key))
+                                .toList()))
+                .toList());
+    }
+
+    /** The caller's own permissions in the project (none for someone who is not a member). */
+    @GetMapping("/permissions/mine")
+    public ResponseEntity<List<String>> myPermissions(@PathVariable String userId, @PathVariable String projectId) {
+        return ResponseEntity.ok(PermissionCatalog.all().stream().map(PermissionCatalog.Permission::key)
+                .filter(key -> permissions.hasPermission(userId, projectId, key)).toList());
     }
 
     @GetMapping
@@ -124,7 +149,8 @@ public class ProjectMemberController {
                 m.getRole().name(),
                 sysRoleId,
                 sysRoleName,
-                m.getCreatedAt()
+                m.getCreatedAt(),
+                permissions.hasPermission(m.getUser().getId(), m.getProject().getId(), "PROJECT_READ")
         );
     }
 }

@@ -11,17 +11,20 @@ public class CalendarFeedTokenMapper {
 
     public CalendarFeedTokenResponse toResponse(CalendarFeedToken cft) {
         if (cft == null) return null;
-        String feedUrl = cft.getToken() != null ? ICS_FEED_PATH + cft.getToken() + ".ics" : null;
+        boolean revoked = cft.getDeletedAt() != null;
+        String token = revoked ? null : cft.getToken();
+        String feedUrl = token != null ? ICS_FEED_PATH + token + ".ics" : null;
         return new CalendarFeedTokenResponse(
                 cft.getId(),
                 cft.getUser() != null ? cft.getUser().getId() : null,
-                cft.getToken(),
+                token,
                 cft.getIncludedEntityTypes(),
                 cft.getDescription(),
                 cft.getLastAccessedAt(),
                 cft.getCreatedAt(),
                 cft.getUpdatedAt(),
-                feedUrl
+                feedUrl,
+                revoked
         );
     }
 }

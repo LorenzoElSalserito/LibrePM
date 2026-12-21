@@ -3,7 +3,6 @@ package com.lorenzodm.librepm.api.controller;
 import com.lorenzodm.librepm.core.entity.CapacityProfile;
 import com.lorenzodm.librepm.core.entity.LeaveRecord;
 import com.lorenzodm.librepm.core.entity.User;
-import com.lorenzodm.librepm.core.entity.WorkCalendar;
 import com.lorenzodm.librepm.repository.UserRepository;
 import com.lorenzodm.librepm.repository.WorkCalendarRepository;
 import com.lorenzodm.librepm.service.CapacityService;

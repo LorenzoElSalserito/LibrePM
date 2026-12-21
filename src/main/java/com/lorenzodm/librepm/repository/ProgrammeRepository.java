@@ -9,5 +9,4 @@ import java.util.List;
 @Repository
 public interface ProgrammeRepository extends JpaRepository<Programme, String> {
     List<Programme> findAllByOrderByNameAsc();
-    List<Programme> findByStatus(String status);
 }

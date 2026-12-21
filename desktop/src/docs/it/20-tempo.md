@@ -1,66 +1,86 @@
-# Capitolo 20: Registrazione Tempo ⏱️
+# Capitolo 20: Registrazione tempo
 
-Quanto tempo ci è voluto davvero per "Scrivere il preventivo"? La pagina **Registrazione Tempo** ti aiuta a rispondere: puoi cronometrare il lavoro mentre lo fai oppure inserire le ore a posteriori.
+La pagina **Registrazione tempo** raccoglie il tempo speso sulle attività del progetto: con un timer mentre lavori, oppure a mano dopo.
 
-Ogni registrazione è collegata a un **task** e si somma al suo **effort effettivo**, così puoi confrontare il tempo reale con quello stimato (Capitolo 3).
-
----
-
-## 🧭 Aprire la Pagina
-
-Clicca **"Registrazione Tempo"** nella barra laterale.
-
-La pagina lavora sul **progetto attivo** (quello scelto, ad esempio, nel Planner o nella pagina Progetti). Se nessun progetto è selezionato vedrai il messaggio *"Seleziona un progetto per registrare il tempo"*.
-
-La pagina è divisa in due card affiancate: **Timer** a sinistra e **Inserimento Manuale** a destra. Sotto trovi il riepilogo e l'elenco delle registrazioni.
+Ogni registrazione è collegata a un'**attività**. La somma delle registrazioni di un'attività è il suo tempo speso: compila le **Ore effettive** dell'attività, che non si possono più scrivere a mano una volta registrato del tempo (Capitolo 3), e alimenta il confronto con la stima in Analisi (Capitolo 11).
 
 ---
 
-## ⏲️ Il Timer
+## Aprire la pagina
 
-Perfetto quando stai per iniziare a lavorare su qualcosa.
+Clicca **"Registrazione tempo"** nella barra laterale.
 
-1. Nel menu **"Seleziona Task..."** scegli il task del progetto su cui lavori.
-2. Clicca **"Inizio"** (pulsante verde). Il cronometro grande (formato `00:00:00`) parte e diventa verde; mentre corre non puoi cambiare task.
-3. Quando hai finito, clicca **"Ferma e Salva"** (pulsante rosso).
+La pagina lavora sul **progetto attivo**. Se nessun progetto è selezionato vedrai il messaggio *"Seleziona un progetto per registrare il tempo"*.
 
-LibrePM salva una registrazione di tipo timer con la data di oggi, la descrizione "Sessione timer" e la durata arrotondata al **minuto più vicino** (minimo 1 minuto). Un avviso conferma quanti minuti sono stati salvati.
-
-> **⚠️ Attenzione:** il timer conta solo finché resti su questa pagina. Se passi a un'altra pagina prima di cliccare **"Ferma e Salva"**, la sessione in corso viene persa e non viene registrata.
-
-> **💡 Nota:** il pulsante Play ▶ sulle card Kanban (Capitolo 3) avvia una sessione di focus, che è una cosa separata: non crea registrazioni in questa pagina.
+In alto trovi due pannelli, **Timer** e **Inserimento manuale**; sotto, i totali e l'elenco delle registrazioni.
 
 ---
 
-## ✍️ Inserimento Manuale
+## Il timer
 
-Hai dimenticato di avviare il timer? Nessun problema.
+Ogni persona ha **un solo timer alla volta**. Resta in corso quando cambi pagina e quando chiudi e riapri l'app, perché è conservato sul server.
 
-1. Scegli il task nel menu **"Seleziona Task..."**.
-2. Imposta la **data** (di default è oggi).
-3. Scrivi la durata in **minuti** nel campo **"Minuti"** (almeno 1).
-4. Se vuoi, aggiungi una **"Descrizione (opzionale)"** (es. "Revisione con il cliente").
-5. Clicca **"Aggiungi"**.
+1. Nel pannello **Timer** scegli l'**Attività** su cui lavori.
+2. Clicca **"Avvia timer"**.
 
-Se manca il task o la durata non è valida, un avviso te lo segnala.
+Mentre è in corso, il pannello mostra l'attività e il tempo trascorso, e la **barra in alto** mostra un pulsante con l'orologio e il nome dell'attività, visibile da ogni pagina.
 
----
+Puoi avviarlo anche dalla board **Kanban**: il pulsante **Avvia timer** di una card avvia il timer su quell'attività e la porta *In corso* (Capitolo 3). Se c'è già un timer in corso su un'altra attività, LibrePM ti chiede di fermarlo prima.
 
-## 📋 Riepilogo ed Elenco
-
-Sotto le due card trovi:
-*   Il badge **Totale**, con le ore e i minuti complessivi registrati nel progetto (es. "Totale: 3.5h (210 min)").
-*   Il numero di **registrazioni**.
-
-L'elenco raggruppa le registrazioni **per giorno**, dal più recente; accanto a ogni data c'è il totale dei minuti di quel giorno. Ogni riga mostra:
-*   Un'icona: ⏱️ cronometro (verde) per le sessioni del timer, ✏️ matita (azzurra) per gli inserimenti manuali.
-*   Il **titolo del task** e l'eventuale descrizione.
-*   La **durata** in minuti.
-*   Un'**icona cestino** per eliminare la registrazione (subito, senza conferma).
-
-L'elenco mostra le registrazioni di tutto il progetto. Se non ce ne sono ancora leggerai *"Nessuna registrazione tempo"*.
+Per avviare il timer serve il permesso di registrare tempo sul progetto. Chi può solo leggere il progetto vede il timer spento.
 
 ---
 
-### 👉 Prossimo Passo
-Ultimo capitolo: scopriamo come più persone possono lavorare sugli stessi dati con un database condiviso. Prossimo capitolo: **Database Condiviso e Sincronizzazione**.
+## Fermare il timer
+
+Clicca **"Ferma il timer"** nel pannello, il pulsante nella barra in alto o il pulsante della card sulla board. Si apre una finestra e **nulla viene registrato finché non scegli**:
+
+*   **Minuti**: il tempo misurato, arrotondato al minuto (almeno 1). Puoi correggerlo, da 1 minuto a 24 ore.
+*   **Giorno**: il giorno su cui conta il tempo, oggi per impostazione predefinita.
+*   **Tipo di lavoro**: Lavoro, Riunione, Revisione, Trasferta, Formazione, Supporto o Altro.
+*   **Descrizione (opzionale)**.
+
+Poi scegli:
+
+*   **"Salva il tempo"** registra la voce e lo conferma con *"Tempo salvato"*.
+*   **"Scarta il tempo"** ferma il timer senza registrare nulla.
+*   **"Lascia in corso"** chiude la finestra e il timer continua.
+
+Se il timer è in corso da **più di 12 ore** la finestra lo segnala: spesso è un timer dimenticato. Controlla i minuti prima di salvare.
+
+---
+
+## Inserimento manuale
+
+Hai dimenticato il timer? Compila il pannello **Inserimento manuale**:
+
+1. Scegli l'**Attività**.
+2. Imposta il **Giorno** (oggi per impostazione predefinita).
+3. Scrivi i **Minuti** (da 1 a 1.440, cioè 24 ore).
+4. Scegli il **Tipo di lavoro**.
+5. Se vuoi, aggiungi una **Descrizione (opzionale)**.
+6. Clicca **"Aggiungi"**.
+
+Se manca l'attività o la durata non è valida, un avviso te lo dice.
+
+---
+
+## Totali ed elenco
+
+*   **Totale**: il tempo registrato sul progetto, in ore e minuti, seguito dal totale per ogni tipo di lavoro.
+*   Filtro **Tipo di lavoro**: mostra solo le registrazioni di un tipo; il totale segue il filtro. **Tutti** mostra di nuovo ogni registrazione.
+
+L'elenco raggruppa le registrazioni **per giorno**, dalla più recente, con il totale del giorno. Ogni riga mostra l'attività, il tipo di lavoro, chi l'ha registrata, la descrizione e la durata; un'icona distingue le registrazioni del timer da quelle manuali.
+
+### Modificare ed eliminare
+
+*   La **matita** apre la registrazione sul posto: cambia giorno, minuti, tipo o descrizione e clicca **"Salva modifiche"** (oppure **"Annulla"**).
+*   Il **cestino** chiede conferma (*"Eliminare questa registrazione?"*) prima di eliminare: il tempo non conta più nel tempo speso dell'attività.
+
+Puoi modificare o eliminare **le tue registrazioni**. Il **proprietario** del progetto, e chi lo amministra con il ruolo Amministratore, può correggere anche quelle degli altri. Per tutti gli altri i pulsanti non compaiono.
+
+---
+
+## Capitolo successivo
+
+Vedi il Capitolo 21: **Database condiviso e collaborazione**.

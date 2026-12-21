@@ -1,21 +1,19 @@
 package com.lorenzodm.librepm.api.dto.request;
 
 /**
- * DTO Request per aggiornamento preferenze globali app
- *
  * @author Lorenzo DM
  * @since 0.3.0
  */
 public record UpdateAppPreferencesRequest(
         /**
-         * ID dell'ultimo utente selezionato
-         * Può essere null per resettare
+         * ID of the last selected user.
+         * Can be null to reset it.
          */
         String lastUserId,
 
         /**
-         * Abilita/disabilita autologin
-         * Se null, non viene modificato
+         * Enables or disables autologin.
+         * If null, the value is not changed.
          */
         Boolean autologinEnabled
 ) {}

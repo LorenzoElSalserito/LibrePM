@@ -19,6 +19,8 @@ public interface AssetService {
      */
     Asset uploadToProject(String userId, String projectId, String taskId, MultipartFile file, String description);
 
+    Asset uploadToProject(String userId, String projectId, String taskId, MultipartFile file, String description, String idempotencyKey);
+
     /** Owner-only access (edit/delete rules). */
     Asset getOwned(String userId, String assetId);
 

@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import MDEditor from "@uiw/react-md-editor";
+import { SAFE_MARKDOWN } from "../utils/markdown.js";
+import { markdownCommands, markdownExtraCommands } from "../components/markdownToolbar.js";
 import { useModal } from '../hooks/useModal.js';
+import { localeTag, labelOnly } from "../utils/format.js";
 
 // ========================================
 // Status Badge Component
@@ -60,10 +63,13 @@ const CharterSection = ({ title, content, onSave }) => {
             <div className="card-body">
                 {isEditing ? (
                     <div data-color-mode="light">
-                        <MDEditor
+                        <MDEditor defaultTabEnable
+                            commands={markdownCommands}
+                            extraCommands={markdownExtraCommands}
                             value={localContent}
                             onChange={setLocalContent}
                             preview="edit"
+                            previewOptions={SAFE_MARKDOWN}
                             height={200}
                             visibleDragbar={false}
                         />
@@ -71,7 +77,7 @@ const CharterSection = ({ title, content, onSave }) => {
                 ) : (
                     <div className="markdown-body" style={{ fontSize: '0.9rem' }}>
                         {content ? (
-                            <MDEditor.Markdown source={content} style={{ whiteSpace: 'pre-wrap' }} />
+                            <MDEditor.Markdown source={content} style={{ whiteSpace: 'pre-wrap' }} {...SAFE_MARKDOWN} />
                         ) : (
                             <span className="text-muted fst-italic">{t('No content provided. Click Edit to add.')}</span>
                         )}
@@ -116,15 +122,15 @@ const CharterInfoCard = ({ charter, onSave }) => {
                     <div className="row g-3">
                         <div className="col-md-6">
                             <label className="form-label small fw-semibold">{t('Sponsor')}</label>
-                            <input type="text" className="form-control form-control-sm" value={sponsor} onChange={e => setSponsor(e.target.value)} />
+                            <input aria-label={t('Sponsor')} type="text" className="form-control form-control-sm" value={sponsor} onChange={e => setSponsor(e.target.value)} />
                         </div>
                         <div className="col-md-6">
                             <label className="form-label small fw-semibold">{t('Project Manager')}</label>
-                            <input type="text" className="form-control form-control-sm" value={pm} onChange={e => setPm(e.target.value)} />
+                            <input aria-label={t('Project Manager')} type="text" className="form-control form-control-sm" value={pm} onChange={e => setPm(e.target.value)} />
                         </div>
                         <div className="col-12">
                             <label className="form-label small fw-semibold">{t('Objectives')}</label>
-                            <textarea className="form-control form-control-sm" rows={3} value={objectives} onChange={e => setObjectives(e.target.value)} />
+                            <textarea aria-label={t('Objectives')} className="form-control form-control-sm" rows={3} value={objectives} onChange={e => setObjectives(e.target.value)} />
                         </div>
                     </div>
                 ) : (
@@ -174,18 +180,18 @@ const RiskWidget = ({ risks, onCreate, onDelete }) => {
                 <h6 className="mb-0"><i className="bi bi-exclamation-triangle me-1"></i>{t('Risks')}</h6>
                 <div className="d-flex align-items-center gap-2">
                     <span className="badge bg-danger">{risks.length}</span>
-                    <button className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowForm(!showForm)}>
+                    <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowForm(!showForm)}>
                         <i className="bi bi-plus-lg"></i>
                     </button>
                 </div>
             </div>
             {showForm && (
                 <div className="card-body border-bottom bg-light py-2">
-                    <input type="text" className="form-control form-control-sm mb-2" placeholder={t('Risk description...')} value={newDesc} onChange={e => setNewDesc(e.target.value)} />
+                    <input aria-label={t('Risk description...')} type="text" className="form-control form-control-sm mb-2" placeholder={t('Risk description...')} value={newDesc} onChange={e => setNewDesc(e.target.value)} />
                     <div className="row g-1 mb-2">
                         <div className="col-6">
                             <label className="form-label small mb-0">{t('Probability')}</label>
-                            <select className="form-select form-select-sm" value={newProb} onChange={e => setNewProb(e.target.value)}>
+                            <select aria-label={t('Probability')} className="form-select form-select-sm" value={newProb} onChange={e => setNewProb(e.target.value)}>
                                 <option value="LOW">{t('Low')}</option>
                                 <option value="MEDIUM">{t('Medium')}</option>
                                 <option value="HIGH">{t('High')}</option>
@@ -194,7 +200,7 @@ const RiskWidget = ({ risks, onCreate, onDelete }) => {
                         </div>
                         <div className="col-6">
                             <label className="form-label small mb-0">{t('Impact')}</label>
-                            <select className="form-select form-select-sm" value={newImpact} onChange={e => setNewImpact(e.target.value)}>
+                            <select aria-label={t('Impact')} className="form-select form-select-sm" value={newImpact} onChange={e => setNewImpact(e.target.value)}>
                                 <option value="LOW">{t('Low')}</option>
                                 <option value="MEDIUM">{t('Medium')}</option>
                                 <option value="HIGH">{t('High')}</option>
@@ -202,28 +208,28 @@ const RiskWidget = ({ risks, onCreate, onDelete }) => {
                             </select>
                         </div>
                     </div>
-                    <textarea className="form-control form-control-sm mb-2" rows={2} placeholder={t('Mitigation strategy...')} value={newMitigation} onChange={e => setNewMitigation(e.target.value)} />
+                    <textarea aria-label={t('Mitigation strategy...')} className="form-control form-control-sm mb-2" rows={2} placeholder={t('Mitigation strategy...')} value={newMitigation} onChange={e => setNewMitigation(e.target.value)} />
                     <button className="btn btn-sm btn-primary w-100" onClick={handleCreate} disabled={!newDesc.trim()}>{t('Add')}</button>
                 </div>
             )}
-            <ul className="list-group list-group-flush flex-grow-1" style={{ maxHeight: '250px', overflowY: 'auto' }}>
+            <ul className="list-group list-group-flush flex-grow-1" style={{ maxHeight: '15.625rem', overflowY: 'auto' }}>
                 {risks.map(risk => (
                     <li key={risk.id} className="list-group-item px-3 py-2">
                         <div className="d-flex justify-content-between align-items-start">
                             <div className="flex-grow-1 me-2 cursor-pointer" onClick={() => setExpandedId(expandedId === risk.id ? null : risk.id)}>
                                 <span className="text-truncate d-block" title={risk.description}>{risk.description}</span>
                                 <div className="d-flex gap-1 mt-1">
-                                    <small className="text-muted">{t('P')}:</small><SeverityBadge level={risk.probability} />
-                                    <small className="text-muted ms-1">{t('I')}:</small><SeverityBadge level={risk.impact} />
+                                    <small className="text-muted">{labelOnly(t('P'))}</small><SeverityBadge level={risk.probability} />
+                                    <small className="text-muted ms-1">{labelOnly(t('I'))}</small><SeverityBadge level={risk.impact} />
                                 </div>
                             </div>
-                            <button className="btn btn-sm btn-link text-danger p-0" onClick={() => onDelete(risk.id)}>
+                            <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => onDelete(risk.id)}>
                                 <i className="bi bi-trash"></i>
                             </button>
                         </div>
                         {expandedId === risk.id && risk.mitigationStrategy && (
                             <div className="mt-2 p-2 bg-light rounded small">
-                                <strong>{t('Mitigation')}:</strong> {risk.mitigationStrategy}
+                                <strong>{labelOnly(t('Mitigation'))}</strong> {risk.mitigationStrategy}
                             </div>
                         )}
                     </li>
@@ -255,48 +261,48 @@ const DeliverablesWidget = ({ deliverables, onCreate, onDelete, onUpdate }) => {
         <div className="card shadow-sm border h-100">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
                 <h6 className="mb-0"><i className="bi bi-box-seam me-1"></i>{t('Key Deliverables')}</h6>
-                <button className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowForm(!showForm)}>
+                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowForm(!showForm)}>
                     <i className="bi bi-plus-lg"></i>
                 </button>
             </div>
             {showForm && (
                 <div className="card-body border-bottom bg-light py-2">
-                    <input type="text" className="form-control form-control-sm mb-2" placeholder={t('Deliverable name...')} value={newName} onChange={e => setNewName(e.target.value)} />
-                    <input type="date" className="form-control form-control-sm mb-2" value={newDueDate} onChange={e => setNewDueDate(e.target.value)} />
+                    <input aria-label={t('Deliverable name...')} type="text" className="form-control form-control-sm mb-2" placeholder={t('Deliverable name...')} value={newName} onChange={e => setNewName(e.target.value)} />
+                    <input aria-label={t("Deadline")} type="date" className="form-control form-control-sm mb-2" value={newDueDate} onChange={e => setNewDueDate(e.target.value)} />
                     <button className="btn btn-sm btn-primary w-100" onClick={handleCreate} disabled={!newName.trim()}>{t('Add')}</button>
                 </div>
             )}
-            <ul className="list-group list-group-flush flex-grow-1" style={{ maxHeight: '300px', overflowY: 'auto' }}>
+            <ul className="list-group list-group-flush flex-grow-1" style={{ maxHeight: '18.75rem', overflowY: 'auto' }}>
                 {deliverables.map(d => (
                     <li key={d.id} className="list-group-item px-3 py-2">
                         <div className="d-flex justify-content-between align-items-start mb-1">
                             <div className="flex-grow-1 me-2">
                                 <span className={`d-block ${d.progress >= 100 ? 'text-decoration-line-through text-muted' : ''}`}>{d.name}</span>
                                 <div className="d-flex align-items-center gap-2 mt-1">
-                                    <span className={`badge bg-${riskStatusColor(d.riskStatus)} bg-opacity-75`} style={{ fontSize: '0.65rem' }}>
+                                    <span className={`badge bg-${riskStatusColor(d.riskStatus)} bg-opacity-75`} style={{ fontSize: '0.75rem' }}>
                                         {d.riskStatus || 'OK'}
                                     </span>
                                     {d.dueDate && <small className="text-muted"><i className="bi bi-calendar3 me-1"></i>{d.dueDate}</small>}
                                 </div>
                             </div>
                             <div className="d-flex align-items-center gap-1">
-                                <select className="form-select form-select-sm" style={{ width: '80px', fontSize: '0.7rem' }}
+                                <select aria-label={t("Risk status")} className="form-select form-select-sm" style={{ width: '5rem', fontSize: '0.75rem' }}
                                     value={d.riskStatus || 'OK'}
                                     onChange={e => onUpdate(d.id, { riskStatus: e.target.value })}>
                                     <option value="OK">OK</option>
                                     <option value="AT_RISK">{t('At Risk')}</option>
                                     <option value="BLOCKED">{t('Blocked')}</option>
                                 </select>
-                                <button className="btn btn-sm btn-link text-danger p-0" onClick={() => onDelete(d.id)}>
+                                <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => onDelete(d.id)}>
                                     <i className="bi bi-x"></i>
                                 </button>
                             </div>
                         </div>
                         <div className="d-flex align-items-center gap-2">
-                            <div className="progress flex-grow-1" style={{ height: '6px' }}>
+                            <div className="progress flex-grow-1" style={{ height: '0.375rem' }}>
                                 <div className="progress-bar bg-primary" style={{ width: `${d.progress || 0}%` }}></div>
                             </div>
-                            <input type="number" className="form-control form-control-sm" style={{ width: '55px', fontSize: '0.7rem' }}
+                            <input aria-label={t("Progress")} type="number" className="form-control form-control-sm" style={{ width: '3.4375rem', fontSize: '0.75rem' }}
                                 min={0} max={100} value={d.progress || 0}
                                 onChange={e => onUpdate(d.id, { progress: parseInt(e.target.value) || 0 })} />
                             <small className="text-muted">%</small>
@@ -368,27 +374,27 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
         <div className="card shadow-sm border mb-3">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
                 <h6 className="mb-0"><i className="bi bi-bullseye me-1"></i>{t('OKRs')}</h6>
-                <button className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowNewOkr(!showNewOkr)}>
+                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowNewOkr(!showNewOkr)}>
                     <i className="bi bi-plus-lg"></i>
                 </button>
             </div>
             {showNewOkr && (
                 <div className="card-body border-bottom bg-light py-2">
                     <div className="input-group input-group-sm">
-                        <input type="text" className="form-control" placeholder={t('Objective...')} value={newObjective} onChange={e => setNewObjective(e.target.value)}
+                        <input aria-label={t('Objective...')} type="text" className="form-control" placeholder={t('Objective...')} value={newObjective} onChange={e => setNewObjective(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') handleCreateOkr(); }} />
                         <button className="btn btn-primary" onClick={handleCreateOkr} disabled={!newObjective.trim()}>{t('Add')}</button>
                     </div>
                 </div>
             )}
-            <div className="list-group list-group-flush" style={{ maxHeight: '400px', overflowY: 'auto' }}>
+            <div className="list-group list-group-flush" style={{ maxHeight: '25rem', overflowY: 'auto' }}>
                 {okrs.map(okr => (
                     <div key={okr.id} className="list-group-item p-2">
                         <div className="d-flex justify-content-between align-items-start">
                             <div className="flex-grow-1 cursor-pointer" onClick={() => setExpandedOkr(expandedOkr === okr.id ? null : okr.id)}>
                                 <div className="fw-semibold small">{okr.objective}</div>
                                 <div className="d-flex align-items-center gap-2 mt-1">
-                                    <div className="progress flex-grow-1" style={{ height: '5px', maxWidth: '120px' }}>
+                                    <div className="progress flex-grow-1" style={{ height: '0.3125rem', maxWidth: '7.5rem' }}>
                                         <div className={`progress-bar ${okr.overallProgress >= 100 ? 'bg-success' : okr.overallProgress >= 50 ? 'bg-primary' : 'bg-warning'}`}
                                             style={{ width: `${Math.min(100, okr.overallProgress || 0)}%` }}></div>
                                     </div>
@@ -399,7 +405,7 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
                                 <button className="btn btn-sm btn-link text-primary p-0" onClick={() => setShowNewKr(showNewKr === okr.id ? null : okr.id)} title={t('Add Key Result')}>
                                     <i className="bi bi-plus-circle"></i>
                                 </button>
-                                <button className="btn btn-sm btn-link text-danger p-0" onClick={() => handleDeleteOkr(okr.id)}>
+                                <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => handleDeleteOkr(okr.id)}>
                                     <i className="bi bi-trash"></i>
                                 </button>
                             </div>
@@ -410,13 +416,13 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
                             <div className="mt-2 p-2 bg-light rounded">
                                 <div className="row g-1 mb-1">
                                     <div className="col-5">
-                                        <input type="text" className="form-control form-control-sm" placeholder={t('Key Result name')} value={krName} onChange={e => setKrName(e.target.value)} />
+                                        <input aria-label={t('Key Result name')} type="text" className="form-control form-control-sm" placeholder={t('Key Result name')} value={krName} onChange={e => setKrName(e.target.value)} />
                                     </div>
                                     <div className="col-3">
-                                        <input type="number" className="form-control form-control-sm" placeholder={t('Target')} value={krTarget} onChange={e => setKrTarget(e.target.value)} />
+                                        <input aria-label={t('Target')} type="number" className="form-control form-control-sm" placeholder={t('Target')} value={krTarget} onChange={e => setKrTarget(e.target.value)} />
                                     </div>
                                     <div className="col-2">
-                                        <input type="text" className="form-control form-control-sm" placeholder={t('Unit')} value={krUnit} onChange={e => setKrUnit(e.target.value)} />
+                                        <input aria-label={t('Unit')} type="text" className="form-control form-control-sm" placeholder={t('Unit')} value={krUnit} onChange={e => setKrUnit(e.target.value)} />
                                     </div>
                                     <div className="col-2">
                                         <button className="btn btn-sm btn-primary w-100" onClick={() => handleAddKr(okr.id)} disabled={!krName.trim()}>{t('Add')}</button>
@@ -431,15 +437,15 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
                                 {okr.keyResults.map(kr => (
                                     <div key={kr.id} className="d-flex align-items-center gap-2 py-1 border-top">
                                         <small className="flex-grow-1 text-muted">{kr.name}</small>
-                                        <input type="number" className="form-control form-control-sm" style={{ width: '65px', fontSize: '0.7rem' }}
+                                        <input aria-label={kr.name} type="number" className="form-control form-control-sm" style={{ width: '4.0625rem', fontSize: '0.75rem' }}
                                             key={`${kr.id}:${kr.currentValue}`} defaultValue={kr.currentValue || 0}
                                             onBlur={e => handleUpdateKrValue(okr.id, kr.id, e.target.value)} />
                                         <small className="text-muted">/ {kr.targetValue} {kr.unit}</small>
-                                        <div className="progress" style={{ width: '60px', height: '4px' }}>
+                                        <div className="progress" style={{ width: '3.75rem', height: '0.25rem' }}>
                                             <div className="progress-bar bg-success" style={{ width: `${Math.min(100, kr.achievementPercentage || 0)}%` }}></div>
                                         </div>
-                                        <button className="btn btn-link btn-sm text-danger p-0" onClick={() => handleDeleteKr(okr.id, kr.id)}>
-                                            <i className="bi bi-x-circle" style={{ fontSize: '0.7rem' }}></i>
+                                        <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-link btn-sm text-danger p-0" onClick={() => handleDeleteKr(okr.id, kr.id)}>
+                                            <i className="bi bi-x-circle" style={{ fontSize: '0.75rem' }}></i>
                                         </button>
                                     </div>
                                 ))}
@@ -473,16 +479,16 @@ const BaselineWidget = ({ projectId, variance, onReload }) => {
     const [selectedVariance, setSelectedVariance] = useState(null);
     const [loadingVariance, setLoadingVariance] = useState(false);
 
-    useEffect(() => {
-        loadBaselines();
-    }, [projectId]);
-
-    const loadBaselines = async () => {
+    const loadBaselines = useCallback(async () => {
         try {
             const data = await librepm.baselinesList(projectId);
             setBaselines(data || []);
         } catch (e) { /* ignore */ }
-    };
+    }, [projectId]);
+
+    useEffect(() => {
+        loadBaselines();
+    }, [loadBaselines]);
 
     const handleCreate = async () => {
         if (!newName.trim()) return;
@@ -519,7 +525,7 @@ const BaselineWidget = ({ projectId, variance, onReload }) => {
         <div className="card shadow-sm border mb-3">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
                 <h6 className="mb-0"><i className="bi bi-bookmarks me-1"></i>{t('Baselines')}</h6>
-                <button className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowCreate(!showCreate)}>
+                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowCreate(!showCreate)}>
                     <i className="bi bi-plus-lg"></i>
                 </button>
             </div>
@@ -528,7 +534,7 @@ const BaselineWidget = ({ projectId, variance, onReload }) => {
             {variance && (
                 <div className="card-body border-bottom py-2">
                     <div className="d-flex justify-content-between align-items-center">
-                        <small className="text-muted">{t('Latest Variance')}: <strong>{variance.baselineName}</strong></small>
+                        <small className="text-muted">{labelOnly(t('Latest Variance'))} <strong>{variance.baselineName}</strong></small>
                         <StatusBadge status={variance.projectStatus} />
                     </div>
                     <div className="row g-2 mt-1">
@@ -551,29 +557,29 @@ const BaselineWidget = ({ projectId, variance, onReload }) => {
             {showCreate && (
                 <div className="card-body border-bottom bg-light py-2">
                     <div className="input-group input-group-sm">
-                        <input type="text" className="form-control" placeholder={t('Baseline name...')} value={newName} onChange={e => setNewName(e.target.value)}
+                        <input aria-label={t('Baseline name...')} type="text" className="form-control" placeholder={t('Baseline name...')} value={newName} onChange={e => setNewName(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') handleCreate(); }} />
                         <button className="btn btn-primary" onClick={handleCreate} disabled={!newName.trim()}>{t('Create')}</button>
                     </div>
                 </div>
             )}
-            <ul className="list-group list-group-flush" style={{ maxHeight: '200px', overflowY: 'auto' }}>
+            <ul className="list-group list-group-flush" style={{ maxHeight: '12.5rem', overflowY: 'auto' }}>
                 {baselines.map(b => (
                     <li key={b.id} className="list-group-item px-3 py-2">
                         <div className="d-flex justify-content-between align-items-center">
                             <div className="cursor-pointer flex-grow-1" onClick={() => handleViewVariance(b.id)}>
                                 <small className="fw-semibold">{b.name}</small>
-                                <small className="text-muted d-block">{b.snapshotDate ? new Date(b.snapshotDate).toLocaleDateString() : ''} - {b.taskSnapshots?.length || 0} {t('tasks')}</small>
+                                <small className="text-muted d-block">{b.snapshotDate ? new Date(b.snapshotDate).toLocaleDateString(localeTag()) : ''} - {b.taskSnapshots?.length || 0} {t('tasks')}</small>
                             </div>
-                            <button className="btn btn-sm btn-link text-danger p-0" onClick={() => handleDelete(b.id)}>
+                            <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => handleDelete(b.id)}>
                                 <i className="bi bi-trash"></i>
                             </button>
                         </div>
                         {selectedVariance?.baselineId === b.id && (
                             <div className="mt-2 p-2 bg-light rounded small">
                                 <div className="row g-1">
-                                    <div className="col-6"><strong>{t('Schedule')}:</strong> {selectedVariance.scheduleVarianceDays > 0 ? '+' : ''}{selectedVariance.scheduleVarianceDays} {t('days')}</div>
-                                    <div className="col-6"><strong>{t('Effort')}:</strong> {Math.round((selectedVariance.effortVarianceMinutes || 0) / 60)}h</div>
+                                    <div className="col-6"><strong>{labelOnly(t('Schedule'))}</strong> {selectedVariance.scheduleVarianceDays > 0 ? '+' : ''}{selectedVariance.scheduleVarianceDays} {t('days')}</div>
+                                    <div className="col-6"><strong>{labelOnly(t('Effort'))}</strong> {Math.round((selectedVariance.effortVarianceMinutes || 0) / 60)}h</div>
                                 </div>
                                 <div className="mt-1"><StatusBadge status={selectedVariance.projectStatus} /></div>
                             </div>
@@ -605,7 +611,7 @@ const StatsRow = ({ dashboard }) => {
                 <div className="col-md-3 col-6" key={i}>
                     <div className="card shadow-sm border h-100">
                         <div className="card-body d-flex align-items-center gap-3 py-3">
-                            <div className={`rounded-circle bg-${s.color} bg-opacity-10 d-flex align-items-center justify-content-center`} style={{ width: 44, height: 44 }}>
+                            <div className={`rounded-circle bg-${s.color} bg-opacity-10 d-flex align-items-center justify-content-center`} style={{ width: "2.75rem", height: "2.75rem" }}>
                                 <i className={`bi ${s.icon} fs-5 text-${s.color}`}></i>
                             </div>
                             <div>
@@ -684,7 +690,7 @@ export default function ChartPage({ shell }) {
         shell?.setTitle?.(t("Executive Dashboard"));
         shell?.setHeaderActions?.(
             <div className="d-flex gap-2 align-items-center">
-                <select
+                <select aria-label={t("Project")}
                     className="form-select form-select-sm"
                     value={shell?.currentProject?.id || "__SELECT__"}
                     onChange={(e) => {
@@ -695,7 +701,7 @@ export default function ChartPage({ shell }) {
                             shell?.setCurrentProject?.(project);
                         }
                     }}
-                    style={{ width: 200 }}
+                    style={{ width: "12.5rem" }}
                 >
                     <option value="__SELECT__">{t("Select project...")}</option>
                     {shell?.projects?.map((p) => (
@@ -858,17 +864,12 @@ export default function ChartPage({ shell }) {
                                 <div className="row g-1">
                                     {charter.sponsor && (
                                         <div className="col-12">
-                                            <small className="text-muted">{t('Sponsor')}:</small> <span className="fw-semibold small">{charter.sponsor}</span>
+                                            <small className="text-muted">{labelOnly(t('Sponsor'))}</small> <span className="fw-semibold small">{charter.sponsor}</span>
                                         </div>
                                     )}
                                     {charter.projectManager && (
                                         <div className="col-12">
-                                            <small className="text-muted">{t('Project Manager')}:</small> <span className="fw-semibold small">{charter.projectManager}</span>
-                                        </div>
-                                    )}
-                                    {dashboard.overbookedUsersCount > 0 && (
-                                        <div className="col-12 mt-1">
-                                            <span className="badge bg-warning">{dashboard.overbookedUsersCount} {t('overbooked')}</span>
+                                            <small className="text-muted">{labelOnly(t('Project Manager'))}</small> <span className="fw-semibold small">{charter.projectManager}</span>
                                         </div>
                                     )}
                                 </div>

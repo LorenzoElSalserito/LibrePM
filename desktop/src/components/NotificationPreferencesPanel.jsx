@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
+import { labelled } from "../utils/format.js";
 
 const EVENT_TYPES = [
     'NEW_NOTE',
     'TASK_ASSIGNED',
     'TASK_STATUS_CHANGED',
     'MENTION',
+    'WATCHED',
+    'CODE_MERGED',
     'CONNECTION_REQUEST',
     'CONNECTION_ACCEPTED',
     'DEADLINE_APPROACHING',
@@ -67,7 +70,7 @@ export default function NotificationPreferencesPanel() {
                 enabled: newVal,
             });
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
             setPrefs(prev => ({ ...prev, [key]: !newVal })); // Revert
         }
     };
@@ -91,7 +94,7 @@ export default function NotificationPreferencesPanel() {
             await Promise.all(updates);
             toast.success(t("Preferences updated"));
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
             loadPrefs(); // Reload on error
         }
     };
@@ -117,7 +120,7 @@ export default function NotificationPreferencesPanel() {
                     <tr>
                         <th className="ps-3">{t("Event Type")}</th>
                         {CHANNELS.map(ch => (
-                            <th key={ch} className="text-center" style={{ width: 100 }}>
+                            <th key={ch} className="text-center" style={{ width: "6.25rem" }}>
                                 {ch === 'IN_APP' ? t("In-App") : t("Desktop")}
                             </th>
                         ))}
@@ -130,7 +133,7 @@ export default function NotificationPreferencesPanel() {
                             {CHANNELS.map(ch => (
                                 <td key={ch} className="text-center">
                                     <div className="form-check form-switch d-inline-block mb-0">
-                                        <input
+                                        <input aria-label={`${t(`notifEvent.${et}`, et.replace(/_/g, ' '))}, ${ch === 'IN_APP' ? t("In-App") : t("Desktop")}`}
                                             className="form-check-input"
                                             type="checkbox"
                                             checked={isEnabled(et, ch)}

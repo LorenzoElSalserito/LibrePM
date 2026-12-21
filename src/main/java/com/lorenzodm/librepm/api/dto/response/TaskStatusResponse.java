@@ -7,5 +7,6 @@ public record TaskStatusResponse(
         String name,
         String description,
         String color,
-        Instant createdAt
+        Instant createdAt,
+        String category
 ) {}

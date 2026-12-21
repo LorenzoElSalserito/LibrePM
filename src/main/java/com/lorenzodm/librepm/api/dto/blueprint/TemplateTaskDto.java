@@ -9,5 +9,6 @@ public record TemplateTaskDto(
         String description,
         String taskType, // e.g., "TASK", "MILESTONE"
         String priorityKey, // e.g., "HIGH", "MEDIUM"
-        Integer estimatedEffort
+        Integer estimatedEffort,
+        String statusKey // Optional status name overriding the template default
 ) {}

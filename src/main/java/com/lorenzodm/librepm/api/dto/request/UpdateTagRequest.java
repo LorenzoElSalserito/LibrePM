@@ -3,8 +3,6 @@ package com.lorenzodm.librepm.api.dto.request;
 import jakarta.validation.constraints.Size;
 
 /**
- * Request per aggiornamento tag
- *
  * @author Lorenzo DM
  * @since 0.2.0
  */

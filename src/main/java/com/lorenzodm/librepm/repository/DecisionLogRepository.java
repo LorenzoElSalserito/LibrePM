@@ -9,4 +9,9 @@ import java.util.List;
 @Repository
 public interface DecisionLogRepository extends JpaRepository<DecisionLog, String> {
     List<DecisionLog> findByProjectIdOrderByDecidedAtDesc(String projectId);
+    boolean existsByBranchId(String branchId);
+    boolean existsByChangeRequestId(String changeRequestId);
+
+    List<DecisionLog> findByChangeRequestId(String changeRequestId);
+    List<DecisionLog> findByMeetingIdOrderByDecidedAtAsc(String meetingId);
 }

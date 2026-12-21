@@ -156,6 +156,21 @@ contextBridge.exposeInMainWorld('LPMWindow', {
 
 contextBridge.exposeInMainWorld("librepm", {
     // ========================================
+    // Interface zoom and suite links
+    // ========================================
+    setZoom: (percent) => ipcRenderer.invoke("ui:set-zoom", percent),
+    /** Takes the suite link waiting to be opened (librepm://open/<type>/<id>), already validated; null if none. */
+    takeDeepLink: () => ipcRenderer.invoke("deep-link:take"),
+    /** True when the suite's other app (AssociaGo) is installed on this computer, recomputed on request. */
+    suitePeerInstalled: () => ipcRenderer.invoke("suite:peer-installed"),
+    /** The suite address AssociaGo published on this computer while it runs ({app, suiteBaseUrl}), or null. */
+    discoverSuitePeer: () => ipcRenderer.invoke("suite:discover-peer"),
+    /** Starts AssociaGo; false if the system could not. */
+    openSuitePeer: () => ipcRenderer.invoke("suite:open-peer"),
+    /** How an AI assistant starts the MCP server: {command, args, env}, or null. */
+    mcpLaunch: () => ipcRenderer.invoke("mcp:launch"),
+
+    // ========================================
     // Logging (Renderer -> Main terminal)
     // ========================================
     log: (...args) => sendLog("log", ...args),
@@ -170,6 +185,20 @@ contextBridge.exposeInMainWorld("librepm", {
      * Gets the Java backend port
      */
     getBackendPort: () => getBackendPort(),
+    remoteStorage: {
+        read: () => ipcRenderer.invoke("remote-storage:read"),
+        save: (settings) => ipcRenderer.invoke("remote-storage:save", settings),
+        test: (settings) => ipcRenderer.invoke("remote-storage:test", settings),
+        suggestedFolders: () => ipcRenderer.invoke("remote-storage:suggested-folders"),
+        chooseFolder: () => ipcRenderer.invoke("remote-storage:choose-folder"),
+        copy: (document) => ipcRenderer.invoke("remote-storage:copy", document),
+    },
+    database: {
+        read: () => ipcRenderer.invoke("database:read"),
+        test: (configuration) => ipcRenderer.invoke("database:test", configuration),
+        initialize: (configuration) => ipcRenderer.invoke("database:initialize", configuration),
+        apply: (configuration) => ipcRenderer.invoke("database:apply", configuration),
+    },
 
     /**
      * Checks if the backend is available
@@ -226,6 +255,11 @@ contextBridge.exposeInMainWorld("librepm", {
         importDb: () => ipcRenderer.invoke("transfer:importDb"),
         exportEncrypted: (passphrase) => ipcRenderer.invoke("transfer:exportEncrypted", passphrase),
         importEncrypted: (passphrase) => ipcRenderer.invoke("transfer:importEncrypted", passphrase),
+    },
+    // Full backup (database and attachments, every file fingerprinted): same handlers, same result shape.
+    fullBackup: {
+        save: () => ipcRenderer.invoke("transfer:exportBackup"),
+        restore: () => ipcRenderer.invoke("transfer:restoreBackup"),
     },
 
     // ========================================
@@ -340,6 +374,7 @@ contextBridge.exposeInMainWorld("librepm", {
             "backend:status",
             "reminder:due",
             "sync:status",
+            "app:deep-link",
         ];
 
         if (validChannels.includes(channel)) {

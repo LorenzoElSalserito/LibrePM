@@ -16,5 +16,6 @@ public record TemplateBlueprintDto(
     List<TemplateDeliverableDto> deliverables,
     List<TemplateOkrDto> okrs,
     TemplateCharterDto charter,
-    List<TemplateDependencyDto> dependencies
+    List<TemplateDependencyDto> dependencies,
+    String defaultStatusKey // Optional status name for created tasks, e.g. "TODO"
 ) {}

@@ -1,0 +1,22 @@
+{
+  "title": "Titolo — àèìòù <&> \"citazione\"",
+  "description": "Descrizione — àèìòù <&> \"citazione\"\nseconda riga",
+  "type": "TASK",
+  "deadline": "2026-01-15",
+  "plannedStart": "2026-01-15T09:30:00",
+  "plannedFinish": "2026-01-15T09:30:00",
+  "actualStart": "2026-01-15",
+  "actualEnd": "2026-01-15",
+  "estimatedEffort": 90,
+  "actualEffort": 90,
+  "estimatedEffortHours": 1.5,
+  "actualEffortHours": 1.5,
+  "owner": "Responsabile (testo) — àèìòù <&> \"citazione\"",
+  "notes": "Note — àèìòù <&> \"citazione\"\nseconda riga",
+  "markdownNotes": "Note Markdown — àèìòù <&> \"citazione\"\nseconda riga",
+  "reminderDate": "2026-01-15T09:30:00",
+  "reminderEnabled": true,
+  "fundingContext": "Contesto di finanziamento — àèìòù <&> \"citazione\"\nseconda riga",
+  "planningEnabled": true,
+  "financeEnabled": true
+}

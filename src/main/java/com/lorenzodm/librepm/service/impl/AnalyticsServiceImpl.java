@@ -2,23 +2,20 @@ package com.lorenzodm.librepm.service.impl;
 
 import com.lorenzodm.librepm.api.dto.response.AnalyticsResponse;
 import com.lorenzodm.librepm.api.dto.response.FocusHeatmapResponse;
-import com.lorenzodm.librepm.api.dto.response.FocusStatsResponse;
 import com.lorenzodm.librepm.api.dto.response.ProjectAnalyticsResponse;
 import com.lorenzodm.librepm.api.dto.response.TaskDeviationResponse;
-import com.lorenzodm.librepm.core.entity.FocusSession;
 import com.lorenzodm.librepm.core.entity.Project;
 import com.lorenzodm.librepm.core.entity.Task;
-import com.lorenzodm.librepm.repository.FocusSessionRepository;
+import com.lorenzodm.librepm.core.entity.TimeEntry;
 import com.lorenzodm.librepm.repository.ProjectRepository;
 import com.lorenzodm.librepm.repository.TaskRepository;
+import com.lorenzodm.librepm.repository.TimeEntryRepository;
 import com.lorenzodm.librepm.service.AnalyticsService;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -28,29 +25,30 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     private final ProjectRepository projectRepository;
     private final TaskRepository taskRepository;
-    private final FocusSessionRepository focusSessionRepository;
+    private final TimeEntryRepository timeEntryRepository;
+    private final PermissionChecker permissionChecker;
 
-    public AnalyticsServiceImpl(ProjectRepository projectRepository, TaskRepository taskRepository, FocusSessionRepository focusSessionRepository) {
+    public AnalyticsServiceImpl(ProjectRepository projectRepository, TaskRepository taskRepository,
+                                TimeEntryRepository timeEntryRepository, PermissionChecker permissionChecker) {
         this.projectRepository = projectRepository;
         this.taskRepository = taskRepository;
-        this.focusSessionRepository = focusSessionRepository;
+        this.timeEntryRepository = timeEntryRepository;
+        this.permissionChecker = permissionChecker;
     }
 
     @Override
     public AnalyticsResponse getEstimatesAnalytics(String userId, String projectId) {
-        List<Project> projects;
-        if (projectId != null && !projectId.isBlank()) {
-            projects = projectRepository.findById(projectId)
-                    .filter(p -> p.getOwner().getId().equals(userId)) // TODO: ProjectMember check
-                    .map(List::of)
-                    .orElse(List.of());
-        } else {
-            projects = projectRepository.findByOwnerId(userId);
-        }
+        // Owned and shared projects alike: membership with read permission decides visibility.
+        List<Project> candidates = projectId != null && !projectId.isBlank()
+                ? projectRepository.findById(projectId).map(List::of).orElse(List.of())
+                : projectRepository.findAllByMemberId(userId);
+        List<Project> projects = candidates.stream()
+                .filter(p -> permissionChecker.hasPermission(userId, p.getId(), "PROJECT_READ"))
+                .toList();
 
         List<Task> allTasks = new ArrayList<>();
         
-        // Raccogli tutti i task rilevanti (con stima > 0)
+        // Collect all relevant tasks (estimate > 0)
         for (Project p : projects) {
             allTasks.addAll(taskRepository.findByProjectId(p.getId()).stream()
                     .filter(t -> t.getEstimatedEffort() != null && t.getEstimatedEffort() > 0)
@@ -61,7 +59,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             return new AnalyticsResponse(0.0, List.of(), List.of(), List.of());
         }
 
-        // Calcola deviazioni per task
         List<TaskDeviationResponse> taskDeviations = allTasks.stream()
                 .map(this::calculateDeviation)
                 .toList();
@@ -72,7 +69,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 .average()
                 .orElse(0.0);
 
-        // 2. Analytics per Progetto
         List<ProjectAnalyticsResponse> projectAnalytics = projects.stream()
                 .map(p -> calculateProjectAnalytics(p, taskDeviations))
                 .filter(pa -> pa.totalTasksWithEstimates() > 0)
@@ -81,13 +77,13 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
         // 3. Top Outliers
         List<TaskDeviationResponse> topUnderestimated = taskDeviations.stream()
-                .filter(t -> t.deviationPercentage() > 0) // Ci ho messo di più
+                .filter(t -> t.deviationPercentage() > 0) // It took longer
                 .sorted(Comparator.comparingDouble(TaskDeviationResponse::deviationPercentage).reversed())
                 .limit(5)
                 .toList();
 
         List<TaskDeviationResponse> topOverestimated = taskDeviations.stream()
-                .filter(t -> t.deviationPercentage() < 0) // Ci ho messo di meno
+                .filter(t -> t.deviationPercentage() < 0) // It took less
                 .sorted(Comparator.comparingDouble(TaskDeviationResponse::deviationPercentage))
                 .limit(5)
                 .toList();
@@ -102,63 +98,19 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     @Override
     public FocusHeatmapResponse getFocusHeatmap(String userId, String projectId, int daysRange) {
-        Instant since = Instant.now().minus(daysRange, ChronoUnit.DAYS);
-        
-        List<FocusSession> sessions;
-        if (projectId != null && !projectId.isBlank()) {
-            sessions = focusSessionRepository.findByUserIdAndStartedAtAfter(userId, since).stream()
-                    .filter(s -> s.getTask().getProject().getId().equals(projectId))
-                    .toList();
-        } else {
-            sessions = focusSessionRepository.findByUserIdAndStartedAtAfter(userId, since);
-        }
-
-        // Raggruppa per data
-        Map<LocalDate, List<FocusSession>> grouped = sessions.stream()
-                .collect(Collectors.groupingBy(s -> s.getStartedAt().atZone(ZoneId.systemDefault()).toLocalDate()));
-
-        List<FocusHeatmapResponse.DayEntry> entries = grouped.entrySet().stream()
-                .map(entry -> {
-                    LocalDate date = entry.getKey();
-                    List<FocusSession> dailySessions = entry.getValue();
-                    int sessionCount = dailySessions.size();
-                    long totalMinutes = dailySessions.stream()
-                            .mapToLong(s -> s.getDurationMs() / 60000)
-                            .sum();
-                    return new FocusHeatmapResponse.DayEntry(date, sessionCount, totalMinutes);
-                })
+        LocalDate since = LocalDate.now().minusDays(daysRange - 1L);
+        Set<String> readable = permissionChecker.readableProjects(userId);
+        Map<LocalDate, List<TimeEntry>> byDay = timeEntryRepository.findByUserSince(userId, since).stream()
+                .filter(e -> e.getTask() != null && e.getTask().getProject() != null)
+                .filter(e -> readable.contains(e.getTask().getProject().getId()))
+                .filter(e -> projectId == null || projectId.isBlank() || projectId.equals(e.getTask().getProject().getId()))
+                .collect(Collectors.groupingBy(TimeEntry::getEntryDate));
+        List<FocusHeatmapResponse.DayEntry> entries = byDay.entrySet().stream()
+                .map(day -> new FocusHeatmapResponse.DayEntry(day.getKey(), day.getValue().size(),
+                        day.getValue().stream().mapToLong(TimeEntry::getDurationMinutes).sum()))
                 .sorted(Comparator.comparing(FocusHeatmapResponse.DayEntry::date))
                 .toList();
-
         return new FocusHeatmapResponse(entries);
-    }
-
-    @Override
-    public FocusStatsResponse getFocusStats(String userId, String period) {
-        Instant since;
-        switch (period.toLowerCase()) {
-            case "day":
-                since = Instant.now().minus(1, ChronoUnit.DAYS);
-                break;
-            case "month":
-                since = Instant.now().minus(30, ChronoUnit.DAYS);
-                break;
-            case "year":
-                since = Instant.now().minus(365, ChronoUnit.DAYS);
-                break;
-            case "week":
-            default:
-                since = Instant.now().minus(7, ChronoUnit.DAYS);
-                break;
-        }
-
-        List<FocusSession> sessions = focusSessionRepository.findByUserIdAndStartedAtAfter(userId, since);
-
-        long totalMinutes = sessions.stream()
-                .mapToLong(s -> s.getDurationMs() / 60000)
-                .sum();
-
-        return new FocusStatsResponse(totalMinutes, sessions.size(), period);
     }
 
     private TaskDeviationResponse calculateDeviation(Task t) {
@@ -166,8 +118,8 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         int actual = t.getActualEffort() != null ? t.getActualEffort() : 0;
         
         // Formula: (actual - estimated) / estimated * 100
-        // Se actual > estimated -> positivo (sottostimato, ci ho messo di più)
-        // Se actual < estimated -> negativo (sovrastimato, ci ho messo di meno)
+        // If actual > estimated: positive (underestimated, it took longer)
+        // If actual < estimated: negative (overestimated, it took less)
         double deviation = ((double) (actual - estimated) / estimated) * 100.0;
 
         return new TaskDeviationResponse(

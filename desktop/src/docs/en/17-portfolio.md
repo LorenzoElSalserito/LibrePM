@@ -1,14 +1,14 @@
-# Chapter 17: Portfolio Management 🗂️
+# Chapter 17: Portfolio and programmes
 
-The **Portfolio** page lets you group several projects into **programmes** and follow them together, with shared milestones.
+The **Portfolio** page groups projects into **programmes** and provides access to their shared milestones.
 
 Unlike Finance, Grants and Change Control, this page **does not depend on the active project**: it works across all your projects.
 
-> **⚠️ Warning:** On this page the delete buttons act **immediately, without asking for confirmation**.
+> **Warning:** On this page the delete buttons act **immediately, without asking for confirmation**.
 
 ---
 
-## 📚 Programmes
+## Programmes
 
 A programme is a set of related projects managed together to reach a common goal.
 
@@ -26,7 +26,7 @@ With a programme selected, at the top of its details you can:
 
 ---
 
-## 📊 Programme Summary
+## Programme Summary
 
 Below the header you'll find three cards:
 *   **Projects**: how many projects belong to the programme.
@@ -35,7 +35,7 @@ Below the header you'll find three cards:
 
 ---
 
-## 📁 Programme Projects
+## Programme Projects
 
 The **Projects** card lists the projects that belong to the programme.
 
@@ -43,11 +43,11 @@ The **Projects** card lists the projects that belong to the programme.
 *   The same project can belong to several programmes.
 *   If the programme is empty you'll see *"No projects in this programme"*.
 
-> **📌 Note:** For now, a project cannot be removed from a programme through the interface.
+> **Note:** For now, a project cannot be removed from a programme through the interface.
 
 ---
 
-## 🚩 Programme Milestones
+## Programme Milestones
 
 The **Milestones** card holds the milestones of the programme as a whole.
 
@@ -62,7 +62,7 @@ Milestones are sorted by target date when you reopen the programme.
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 1. Go to the **Portfolio** page.
 2. Click **"New"** and give the programme a name.
@@ -72,5 +72,6 @@ Milestones are sorted by target date when you reopen the programme.
 
 ---
 
-### 👉 Next Step
-Finally, let's see what LibrePM offers for privacy and accessibility. Next chapter: **Privacy & Compliance**.
+## Next chapter
+
+See Chapter 18: **Privacy and data controls**.

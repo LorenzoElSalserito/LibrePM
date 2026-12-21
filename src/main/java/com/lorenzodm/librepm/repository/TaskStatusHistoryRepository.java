@@ -16,6 +16,4 @@ import java.util.List;
 public interface TaskStatusHistoryRepository extends JpaRepository<TaskStatusHistory, String> {
 
     List<TaskStatusHistory> findByTaskIdOrderByChangedAtDesc(String taskId);
-
-    List<TaskStatusHistory> findByChangedByOrderByChangedAtDesc(String userId);
 }

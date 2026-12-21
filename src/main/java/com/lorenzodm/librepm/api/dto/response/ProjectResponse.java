@@ -23,5 +23,10 @@ public record ProjectResponse(
         boolean timeTrackingEnabled,
         boolean planningEnabled,
         boolean financeEnabled,
-        boolean grantsEnabled
+        boolean grantsEnabled,
+        String parentProjectId,
+        String status,
+        String lifecycleStage,
+        String reference,
+        java.util.List<String> enabledTaskTypes
 ) {}

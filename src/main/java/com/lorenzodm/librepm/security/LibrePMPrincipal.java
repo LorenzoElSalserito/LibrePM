@@ -1,19 +1,14 @@
 package com.lorenzodm.librepm.security;
 
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.oauth2.core.user.OAuth2User;
-
-import java.util.Collection;
-import java.util.Map;
+import java.security.Principal;
 import java.util.Objects;
 
-public class LibrePMPrincipal implements OAuth2User {
+/** The LibrePM profile a signed-in session acts as. */
+public final class LibrePMPrincipal implements Principal {
 
-    private final OAuth2User delegate;
     private final String localUserId;
 
-    public LibrePMPrincipal(OAuth2User delegate, String localUserId) {
-        this.delegate = Objects.requireNonNull(delegate, "delegate");
+    public LibrePMPrincipal(String localUserId) {
         this.localUserId = Objects.requireNonNull(localUserId, "localUserId");
     }
 
@@ -22,17 +17,7 @@ public class LibrePMPrincipal implements OAuth2User {
     }
 
     @Override
-    public Map<String, Object> getAttributes() {
-        return delegate.getAttributes();
-    }
-
-    @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return delegate.getAuthorities();
-    }
-
-    @Override
     public String getName() {
-        return delegate.getName();
+        return localUserId;
     }
 }

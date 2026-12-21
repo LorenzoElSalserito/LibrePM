@@ -5,8 +5,6 @@ import com.lorenzodm.librepm.core.entity.Tag;
 import org.springframework.stereotype.Component;
 
 /**
- * Mapper per Tag entity
- *
  * @author Lorenzo DM
  * @since 0.2.0
  */
@@ -27,7 +25,7 @@ public class TagMapper {
     }
 
     /**
-     * Versione lightweight senza contare i task (per performance)
+     * Lightweight version that skips the task count (for performance)
      */
     public TagResponse toResponseLight(Tag tag) {
         if (tag == null) return null;
@@ -38,7 +36,7 @@ public class TagMapper {
                 tag.getColor(),
                 tag.getCreatedAt(),
                 tag.getOwner().getId(),
-                null // Non carichiamo task count per performance
+                null // Task count is not loaded, for performance
         );
     }
 }

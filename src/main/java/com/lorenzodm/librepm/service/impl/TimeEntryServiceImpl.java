@@ -3,6 +3,7 @@ package com.lorenzodm.librepm.service.impl;
 import com.lorenzodm.librepm.api.dto.request.CreateTimeEntryRequest;
 import com.lorenzodm.librepm.api.dto.request.UpdateTimeEntryRequest;
 import com.lorenzodm.librepm.api.dto.response.EffortDeviationResponse;
+import com.lorenzodm.librepm.api.exception.BadRequestException;
 import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.Task;
 import com.lorenzodm.librepm.core.entity.TimeEntry;
@@ -16,14 +17,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @Transactional
 public class TimeEntryServiceImpl implements TimeEntryService {
 
     private static final Logger log = LoggerFactory.getLogger(TimeEntryServiceImpl.class);
+    private static final int MAX_MINUTES = 24 * 60;
     private final TimeEntryRepository timeEntryRepository;
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
@@ -39,35 +42,56 @@ public class TimeEntryServiceImpl implements TimeEntryService {
 
     @Override
     public TimeEntry create(String userId, CreateTimeEntryRequest request) {
-        log.debug("Creazione time entry: task={}, user={}, minutes={}", 
-                request.taskId(), userId, request.durationMinutes());
-
         Task task = taskRepository.findById(request.taskId())
                 .orElseThrow(() -> new ResourceNotFoundException("Task non trovato: " + request.taskId()));
+        return record(userId, task, request.entryDate(), request.durationMinutes(), TimeEntry.EntryType.MANUAL,
+                request.activity(), request.description());
+    }
 
+    @Override
+    public TimeEntry createFromTimer(String userId, Task task, LocalDate date, int minutes, String activity, String description) {
+        if (minutes < 1 || minutes > MAX_MINUTES) throw new BadRequestException("Una registrazione dura da 1 minuto a 24 ore");
+        return record(userId, task, date, minutes, TimeEntry.EntryType.TIMER, activity, description);
+    }
+
+    @Override
+    public TimeEntry restore(String userId, Task task, LocalDate date, int minutes, String type, String activity, String description) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Utente non trovato: " + userId));
-
-        TimeEntry.EntryType entryType;
-        try {
-            entryType = TimeEntry.EntryType.valueOf(request.type().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Tipo entry non valido: " + request.type());
-        }
-
         TimeEntry entry = new TimeEntry();
         entry.setTask(task);
         entry.setUser(user);
-        entry.setEntryDate(request.entryDate());
-        entry.setDurationMinutes(request.durationMinutes());
-        entry.setType(entryType);
-        entry.setDescription(request.description());
-
+        entry.setEntryDate(date);
+        entry.setDurationMinutes(Math.max(1, Math.min(minutes, MAX_MINUTES)));
+        entry.setType("TIMER".equalsIgnoreCase(type) ? TimeEntry.EntryType.TIMER : TimeEntry.EntryType.MANUAL);
+        TimeEntry.Activity kind;
+        try {
+            kind = activity(activity, TimeEntry.Activity.WORK);
+        } catch (BadRequestException unknown) {
+            kind = TimeEntry.Activity.OTHER;
+        }
+        entry.setActivity(kind);
+        entry.setDescription(description == null || description.isBlank() ? null
+                : description.trim().substring(0, Math.min(description.trim().length(), 500)));
         TimeEntry saved = timeEntryRepository.save(entry);
-
-        // Update actual effort on the task
         updateTaskActualEffort(task);
+        return saved;
+    }
 
+    private TimeEntry record(String userId, Task task, LocalDate date, int minutes, TimeEntry.EntryType type,
+                             String activity, String description) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Utente non trovato: " + userId));
+        TimeEntry entry = new TimeEntry();
+        entry.setTask(task);
+        entry.setUser(user);
+        entry.setEntryDate(requireDate(date));
+        entry.setDurationMinutes(minutes);
+        entry.setType(type);
+        entry.setActivity(activity(activity, TimeEntry.Activity.WORK));
+        entry.setDescription(blankToNull(description));
+        TimeEntry saved = timeEntryRepository.save(entry);
+        updateTaskActualEffort(task);
         return saved;
     }
 
@@ -83,15 +107,10 @@ public class TimeEntryServiceImpl implements TimeEntryService {
         log.debug("Aggiornamento time entry: {}", id);
         TimeEntry entry = getById(id);
 
-        if (request.entryDate() != null) {
-            entry.setEntryDate(request.entryDate());
-        }
-        if (request.durationMinutes() != null) {
-            entry.setDurationMinutes(request.durationMinutes());
-        }
-        if (request.description() != null) {
-            entry.setDescription(request.description());
-        }
+        if (request.entryDate() != null) entry.setEntryDate(request.entryDate());
+        if (request.durationMinutes() != null) entry.setDurationMinutes(request.durationMinutes());
+        if (request.activity() != null) entry.setActivity(activity(request.activity(), entry.getActivity()));
+        if (request.description() != null) entry.setDescription(blankToNull(request.description()));
 
         TimeEntry saved = timeEntryRepository.save(entry);
 
@@ -124,12 +143,6 @@ public class TimeEntryServiceImpl implements TimeEntryService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TimeEntry> findByUserIdAndDateRange(String userId, LocalDateTime start, LocalDateTime end) {
-        return timeEntryRepository.findByUserIdAndDateRange(userId, start, end);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public List<TimeEntry> findByProjectId(String projectId) {
         return timeEntryRepository.findByProjectId(projectId);
     }
@@ -138,12 +151,6 @@ public class TimeEntryServiceImpl implements TimeEntryService {
     @Transactional(readOnly = true)
     public int getTotalMinutesByTaskId(String taskId) {
         return timeEntryRepository.sumDurationByTaskId(taskId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public int getTotalMinutesByProjectId(String projectId) {
-        return timeEntryRepository.sumDurationByProjectId(projectId);
     }
 
     @Override
@@ -183,9 +190,29 @@ public class TimeEntryServiceImpl implements TimeEntryService {
                 .toList();
     }
 
+    /** The entries are the record: both spent-time fields of the task follow their sum. */
     private void updateTaskActualEffort(Task task) {
         int totalMinutes = timeEntryRepository.sumDurationByTaskId(task.getId());
         task.setActualEffort(totalMinutes);
+        task.setActualEffortHours(totalMinutes == 0 ? null : Math.round(totalMinutes / 60.0 * 100) / 100.0);
         taskRepository.save(task);
+    }
+
+    private static LocalDate requireDate(LocalDate date) {
+        if (date == null) throw new BadRequestException("Data registrazione obbligatoria");
+        return date;
+    }
+
+    private static TimeEntry.Activity activity(String value, TimeEntry.Activity fallback) {
+        if (value == null || value.isBlank()) return fallback;
+        try {
+            return TimeEntry.Activity.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Tipo di attività non valido: " + value);
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

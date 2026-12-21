@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface BranchModificationRepository extends JpaRepository<BranchModification, String> {
     List<BranchModification> findByBranchIdOrderByModifiedAtDesc(String branchId);
+    long countByBranchId(String branchId);
 }

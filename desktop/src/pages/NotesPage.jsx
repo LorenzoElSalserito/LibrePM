@@ -2,24 +2,33 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import MDEditor from "@uiw/react-md-editor";
+import { SAFE_MARKDOWN } from "../utils/markdown.js";
+import { markdownCommands, markdownExtraCommands } from "../components/markdownToolbar.js";
 import { useTranslation } from 'react-i18next';
 import { useModal } from "../hooks/useModal.js";
+import { localeTag, labelled } from "../utils/format.js";
+import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
+import NoteAudience from "../components/knowledge/NoteAudience.jsx";
+import WikiView from "../components/knowledge/WikiView.jsx";
+import FilesView from "../components/knowledge/FilesView.jsx";
+import DocumentsView from "../components/knowledge/DocumentsView.jsx";
+import MentionPicker from "../components/collab/MentionPicker.jsx";
+import { appendMention } from "../utils/mentions.js";
 
 /**
- * NotesPage - Pagina per gestione note markdown (Feed/Inbox)
+ * NotesPage - markdown notes (feed and inbox)
  * 
  * Features:
  * - Feed note (Inbox, Sent, All)
- * - Filtri contestuali (Progetto/Task)
+ * - Filters by context (project, task)
  * - Editor Markdown completo
  * - Preview in tempo reale
- * - Creazione/Modifica/Eliminazione note
+ * - Creating, editing and deleting notes
  * - Ricerca full-text
  * - Deep Linking (apertura nota specifica da contesto)
  * 
  * @author Lorenzo DM
  * @since 0.2.0
- * @updated 0.8.1 - Fix creazione note contestuali
  */
 
 // ========================================
@@ -28,9 +37,9 @@ import { useModal } from "../hooks/useModal.js";
 
 function NoteCard({ note, isActive, onClick, onDelete, currentUserId, t }) {
     const isOwner = note.owner?.id === currentUserId;
-    
+
     const updatedAt = note.updatedAt 
-        ? new Date(note.updatedAt).toLocaleDateString("it-IT", {
+        ? new Date(note.updatedAt).toLocaleDateString(localeTag(), {
             day: "2-digit",
             month: "short",
             hour: "2-digit",
@@ -67,12 +76,12 @@ function NoteCard({ note, isActive, onClick, onDelete, currentUserId, t }) {
                     </h6>
                     <div className="d-flex gap-1 align-items-center">
                         {note.evidence && (
-                            <span className="badge bg-warning text-dark" style={{fontSize: '0.6rem'}} title={t("Evidence")}>
+                            <span className="badge bg-warning text-dark" style={{fontSize: '0.75rem'}} title={t("Evidence")}>
                                 <i className="bi bi-shield-check"></i>
                             </span>
                         )}
                         {note.frozen && (
-                            <span className="badge bg-info text-white" style={{fontSize: '0.6rem'}} title={t("Frozen")}>
+                            <span className="badge bg-info text-white" style={{fontSize: '0.75rem'}} title={t("Frozen")}>
                                 <i className="bi bi-lock-fill"></i>
                             </span>
                         )}
@@ -90,14 +99,14 @@ function NoteCard({ note, isActive, onClick, onDelete, currentUserId, t }) {
                         )}
                     </div>
                 </div>
-                
+
                 {!isOwner && (
                     <div className="small text-primary mb-1">
                         <i className="bi bi-person-circle me-1"></i>
                         {note.owner?.displayName || note.owner?.username || t("Unknown")}
                     </div>
                 )}
-                
+
                 <p className="card-text text-muted small mb-1" style={{ 
                     overflow: "hidden",
                     textOverflow: "ellipsis",
@@ -110,22 +119,22 @@ function NoteCard({ note, isActive, onClick, onDelete, currentUserId, t }) {
 
                 <div className="d-flex justify-content-between align-items-center mt-2">
                     {updatedAt && (
-                        <small className="text-muted" style={{fontSize: '0.7rem'}}>
+                        <small className="text-muted" style={{fontSize: '0.75rem'}}>
                             {updatedAt}
                         </small>
                     )}
-                    
+
                     <div className="d-flex gap-1">
                         {note.noteType && note.noteType !== "MEMO" && (
-                            <span className="badge bg-primary bg-opacity-10 text-primary border" style={{fontSize: '0.6rem'}}>
+                            <span className="badge bg-primary bg-opacity-10 text-primary border" style={{fontSize: '0.75rem'}}>
                                 {t(`noteType.${note.noteType}`)}
                             </span>
                         )}
-                        <span className="badge bg-light text-dark border" style={{fontSize: '0.65rem'}}>
+                        <span className="badge bg-light text-dark border" style={{fontSize: '0.75rem'}}>
                             {note.parentType === "TASK" ? "TASK" : "PROJ"}
                         </span>
                         {note.parentTitle && (
-                            <span className="badge bg-light text-secondary border text-truncate" style={{fontSize: '0.65rem', maxWidth: '80px'}} title={note.parentTitle}>
+                            <span className="badge bg-light text-secondary border text-truncate" style={{fontSize: '0.75rem', maxWidth: '5rem'}} title={note.parentTitle}>
                                 {note.parentTitle}
                             </span>
                         )}
@@ -137,10 +146,47 @@ function NoteCard({ note, isActive, onClick, onDelete, currentUserId, t }) {
 }
 
 // ========================================
-// NotesPage Main Component
+// NotesPage: notes, wiki and document register of the project
 // ========================================
 
+const KNOWLEDGE_MODES = ["notes", "wiki", "documents", "files"];
+
 export default function NotesPage({ shell }) {
+    const { t } = useTranslation();
+    const navContext = shell?.navContext;
+    const [mode, setMode] = useState(KNOWLEDGE_MODES.includes(navContext?.mode) ? navContext.mode : "notes");
+    // A wiki page or a document asked for by the navigation switches to its view, even when the page is already shown.
+    useEffect(() => {
+        if (KNOWLEDGE_MODES.includes(navContext?.mode)) setMode(navContext.mode);
+    }, [navContext]);
+    const projectId = shell?.currentProject?.id;
+    const can = useProjectPermissions(projectId, shell?.currentUser?.id);
+    if (!projectId) return <NotesView shell={shell} />;
+    const modes = [["notes", "bi-journal-text", t("Notes")], ["wiki", "bi-book", t("Wiki")], ["documents", "bi-folder2-open", t("Documents")], ["files", "bi-archive", t("Files")]];
+    return (
+        <div className="knowledge-page">
+            <div className="calendar-toolbar knowledge-toolbar" role="toolbar" aria-label={t("Knowledge views")}>
+                <div className="jl-mode-switch" role="group" aria-label={t("View")}>
+                    {modes.map(([value, icon, label]) => (
+                        <button key={value} type="button" className="btn btn-sm" aria-pressed={mode === value} onClick={() => setMode(value)}>
+                            <i className={`bi ${icon}`} aria-hidden="true"></i>{label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            {mode === "notes" && <NotesView shell={shell} />}
+            {mode !== "notes" && (
+                <div className="project-tab-body knowledge-body">
+                    {mode === "wiki" && <WikiView projectId={projectId} can={can} theme={shell.currentTheme} openId={navContext?.pageId} />}
+                    {mode === "documents" && <DocumentsView projectId={projectId} projectName={shell.currentProject.name} can={can} focusId={navContext?.documentId} />}
+                    {mode === "files" && <FilesView projectId={projectId} can={can} />}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function NotesView({ shell }) {
     const { t } = useTranslation();
     const modal = useModal();
     const [notes, setNotes] = useState([]);
@@ -148,15 +194,13 @@ export default function NotesPage({ shell }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
-    
-    // Filtri
+
     const [scope, setScope] = useState("ALL"); // ALL, INBOX, SENT
     const [contextFilter, setContextFilter] = useState("ALL"); // ALL, PROJECT, TASK
     const [contextId, setContextId] = useState(""); // ID specifico se filtrato
-    
-    // Liste per filtri
+
     const [availableTasks, setAvailableTasks] = useState([]);
-    
+
     const context = shell?.navContext;
     const currentUserId = librepm.getCurrentUser();
 
@@ -187,7 +231,7 @@ export default function NotesPage({ shell }) {
             // If there's a noteId, we'll load the specific note later
             // But first we load the feed for context
         }
-        
+
         if (context?.taskId) {
             setContextFilter("TASK");
             setContextId(context.taskId);
@@ -228,20 +272,20 @@ export default function NotesPage({ shell }) {
             setNewNoteParentType("PROJECT");
             setNewNoteParentId(shell.currentProject.id);
         }
-        
+
         setShowCreateModal(true);
     }, [contextFilter, contextId, shell?.currentProject, t]);
 
     useEffect(() => {
         shell?.setTitle?.(t("Notes & Feed"));
-        
+
         const headerActions = (
             <div className="d-flex gap-2 align-items-center">
-                <div className="input-group input-group-sm" style={{ width: 250 }}>
+                <div className="input-group input-group-sm" style={{ width: "15.625rem" }}>
                     <span className="input-group-text bg-transparent border-end-0">
                         <i className="bi bi-search"></i>
                     </span>
-                    <input
+                    <input aria-label={t("Search notes...")}
                         type="text"
                         className="form-control border-start-0 ps-0"
                         placeholder={t("Search notes...")}
@@ -249,7 +293,7 @@ export default function NotesPage({ shell }) {
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
-                
+
                 <button
                     className="btn btn-sm btn-primary"
                     onClick={openCreateModal}
@@ -288,7 +332,7 @@ export default function NotesPage({ shell }) {
                 // General feed (filtered by scope)
                 fetchedNotes = await librepm.notesFeed(scope);
             }
-            
+
             // Client-side filter for fast search
             if (searchTerm) {
                 const lower = searchTerm.toLowerCase();
@@ -309,7 +353,7 @@ export default function NotesPage({ shell }) {
             }
 
             setNotes(fetchedNotes || []);
-            
+
             // Deep Linking: If there's a noteId in context, find or load it
             if (context?.noteId) {
                 const target = fetchedNotes.find(n => n.id === context.noteId);
@@ -326,16 +370,15 @@ export default function NotesPage({ shell }) {
                         console.warn("Deep-link note not found", e);
                     }
                 }
-            } else if (activeNote && !fetchedNotes.find(n => n.id === activeNote.id)) {
-                // If filter changes and the active note disappears, deselect
-                setActiveNote(null);
+            } else {
+                setActiveNote(previous => previous && fetchedNotes.some(n => n.id === previous.id) ? previous : null);
             }
         } catch (e) {
-            toast.error(t("Error loading notes") + ": " + e.message);
+            toast.error(labelled(t("Error loading notes"), e.message));
         } finally {
             setLoading(false);
         }
-    }, [shell?.currentProject, contextFilter, contextId, scope, searchTerm, context, typeFilter, evidenceOnly]);
+    }, [shell?.currentProject, contextFilter, contextId, scope, searchTerm, context, typeFilter, evidenceOnly, t]);
 
     useEffect(() => {
         loadNotes();
@@ -375,7 +418,7 @@ export default function NotesPage({ shell }) {
             toast.warn(t("Please enter a title"));
             return;
         }
-        
+
         if (!newNoteParentId) {
             if (newNoteParentType === "PROJECT") {
                 toast.warn(t("notes.no_project_selected_select_first"));
@@ -408,12 +451,12 @@ export default function NotesPage({ shell }) {
             if (shouldAddToList) {
                 setNotes((prev) => [newNote, ...prev]);
             }
-            
+
             setActiveNote(newNote);
             setShowCreateModal(false);
             toast.success(t("Note created"));
         } catch (e) {
-            toast.error(t("Error creating note") + ": " + e.message);
+            toast.error(labelled(t("Error creating note"), e.message));
         }
     };
 
@@ -430,7 +473,7 @@ export default function NotesPage({ shell }) {
             setHasChanges(false);
             toast.success(t("Note saved"));
         } catch (e) {
-            toast.error(t("Error saving note") + ": " + e.message);
+            toast.error(labelled(t("Error saving note"), e.message));
         } finally {
             setSaving(false);
         }
@@ -445,7 +488,7 @@ export default function NotesPage({ shell }) {
             if (activeNote?.id === note.id) setActiveNote(null);
             toast.success(t("Note deleted"));
         } catch (e) {
-            toast.error(t("Error deleting note") + ": " + e.message);
+            toast.error(labelled(t("Error deleting note"), e.message));
         }
     };
 
@@ -465,9 +508,9 @@ export default function NotesPage({ shell }) {
     if (!shell?.currentProject) return <div className="text-center py-5"><i className="bi bi-folder2-open fs-1 text-muted d-block mb-3"></i><h5 className="text-muted">{t("notes.no_project_selected")}</h5><p className="text-muted small">{t("Select or create a project to manage notes.")}</p></div>;
 
     return (
-        <div className="notes-page d-flex h-100" style={{ minHeight: "calc(100vh - 150px)" }}>
-            <div className="notes-sidebar border-end bg-light d-flex flex-column" style={{ width: 320, minWidth: 280 }}>
-                {/* Filtri Scope (Inbox/Sent/All) */}
+        <div className="notes-page d-flex h-100" style={{ minHeight: "calc(100vh - 9.375rem)" }}>
+            <div className="notes-sidebar border-end bg-light d-flex flex-column" style={{ width: "20rem", minWidth: "17.5rem" }}>
+                {/* Scope filters (inbox, sent, all) */}
                 <div className="p-2 border-bottom bg-white">
                     <div className="d-flex gap-1 justify-content-center mb-2">
                         <button 
@@ -489,10 +532,10 @@ export default function NotesPage({ shell }) {
                             {t("Sent")}
                         </button>
                     </div>
-                    
-                    {/* Filtri Contestuali */}
+
+                    {/* Context filters */}
                     <div className="d-flex gap-2">
-                        <select
+                        <select aria-label={t("Context")}
                             className="form-select form-select-sm"
                             value={contextFilter}
                             onChange={(e) => {
@@ -508,7 +551,7 @@ export default function NotesPage({ shell }) {
                         </select>
 
                         {contextFilter === "TASK" && (
-                            <select
+                            <select aria-label={t("Task")}
                                 className="form-select form-select-sm"
                                 value={contextId}
                                 onChange={(e) => setContextId(e.target.value)}
@@ -523,7 +566,7 @@ export default function NotesPage({ shell }) {
 
                     {/* Type & Evidence Filters */}
                     <div className="d-flex gap-2 mt-2">
-                        <select
+                        <select aria-label={t("Type")}
                             className="form-select form-select-sm"
                             value={typeFilter}
                             onChange={(e) => setTypeFilter(e.target.value)}
@@ -543,7 +586,6 @@ export default function NotesPage({ shell }) {
                     </div>
                 </div>
 
-                {/* Lista Note */}
                 <div className="flex-grow-1 overflow-auto p-2">
                     {notes.length === 0 ? (
                         <div className="text-center text-muted py-4">
@@ -591,19 +633,19 @@ export default function NotesPage({ shell }) {
                                         {t("Evidence")}
                                     </span>
                                 )}
-                                <input
+                                <input aria-label={t("Title")}
                                     type="text"
                                     className="form-control form-control-sm border-0 fs-5 fw-bold"
                                     value={editTitle}
                                     onChange={(e) => handleTitleChange(e.target.value)}
                                     placeholder={t("Title")}
-                                    style={{ maxWidth: 300 }}
+                                    style={{ maxWidth: "18.75rem" }}
                                     disabled={!isOwner || activeNote?.frozen}
                                 />
                                 {isOwner && (
-                                    <select
+                                    <select aria-label={t("Type")}
                                         className="form-select form-select-sm"
-                                        style={{ width: 140 }}
+                                        style={{ width: "8.75rem" }}
                                         value={activeNote?.noteType || "MEMO"}
                                         onChange={async (e) => {
                                             if (activeNote?.frozen) { toast.warn(t("Cannot edit frozen note")); return; }
@@ -619,6 +661,10 @@ export default function NotesPage({ shell }) {
                                         ))}
                                     </select>
                                 )}
+                                <NoteAudience note={activeNote} editable={isOwner} onChanged={(updated) => {
+                                    setActiveNote(updated);
+                                    setNotes(prev => prev.map(n => n.id === updated.id ? updated : n));
+                                }} />
                             </div>
                             <div className="d-flex gap-2 align-items-center">
                                 <div className="btn-group btn-group-sm">
@@ -667,6 +713,9 @@ export default function NotesPage({ shell }) {
                                         >
                                             <i className={`bi ${activeNote?.frozen ? "bi-unlock" : "bi-lock"}`}></i>
                                         </button>
+                                        {shell.currentProject && ["TASK", "PROJECT"].includes(activeNote?.parentType) && !activeNote?.frozen && (
+                                            <MentionPicker projectId={shell.currentProject.id} onPick={(mention) => handleContentChange(appendMention(editContent, mention))} />
+                                        )}
                                         <button
                                             className={`btn btn-sm ${hasChanges ? "btn-success" : "btn-outline-secondary"}`}
                                             onClick={handleSave}
@@ -681,7 +730,9 @@ export default function NotesPage({ shell }) {
                         </div>
                         <div className="d-flex flex-grow-1 overflow-hidden">
                             <div className="editor-content flex-grow-1" data-color-mode={shell.currentTheme === 'dark' ? 'dark' : 'light'}>
-                                <MDEditor
+                                <MDEditor defaultTabEnable
+                                    commands={markdownCommands}
+                                    extraCommands={markdownExtraCommands}
                                     value={editContent}
                                     onChange={handleContentChange}
                                     preview={(!isOwner || activeNote?.frozen) ? "preview" : editorMode}
@@ -689,13 +740,15 @@ export default function NotesPage({ shell }) {
                                     style={{ height: "100%" }}
                                     hideToolbar={editorMode === "preview" || !isOwner || activeNote?.frozen}
                                     visibleDragbar={false}
+                                    previewOptions={SAFE_MARKDOWN}
                                     textareaProps={{
-                                        disabled: !isOwner || activeNote?.frozen
+                                        disabled: !isOwner || activeNote?.frozen,
+                                        "aria-label": t("Note text"),
                                     }}
                                 />
                             </div>
                             {showRevisions && (
-                                <div className="revisions-panel border-start bg-light overflow-auto" style={{ width: 280, minWidth: 240 }}>
+                                <div className="revisions-panel border-start bg-light overflow-auto" style={{ width: "17.5rem", minWidth: "15rem" }}>
                                     <div className="p-2 border-bottom bg-white">
                                         <h6 className="mb-0"><i className="bi bi-clock-history me-1"></i>{t("Revisions")}</h6>
                                     </div>
@@ -720,8 +773,8 @@ export default function NotesPage({ shell }) {
                                                     <div className="card-body p-2">
                                                         <div className="d-flex justify-content-between">
                                                             <small className="fw-bold">#{rev.revisionNumber}</small>
-                                                            <small className="text-muted" style={{fontSize: '0.7rem'}}>
-                                                                {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString("it-IT", {
+                                                            <small className="text-muted" style={{fontSize: '0.75rem'}}>
+                                                                {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString(localeTag(), {
                                                                     day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
                                                                 }) : ""}
                                                             </small>
@@ -754,12 +807,12 @@ export default function NotesPage({ shell }) {
                         <div className="modal-content">
                             <div className="modal-header">
                                 <h5 className="modal-title">{t("New Note")}</h5>
-                                <button type="button" className="btn-close" onClick={() => setShowCreateModal(false)}></button>
+                                <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowCreateModal(false)}></button>
                             </div>
                             <div className="modal-body">
                                 <div className="mb-3">
                                     <label className="form-label">{t("Title")}</label>
-                                    <input 
+                                    <input aria-label={t("Title")} 
                                         type="text" 
                                         className="form-control" 
                                         value={newNoteTitle}
@@ -770,7 +823,7 @@ export default function NotesPage({ shell }) {
                                 </div>
                                 <div className="mb-3">
                                     <label className="form-label">{t("Note Type")}</label>
-                                    <select
+                                    <select aria-label={t("Note Type")}
                                         className="form-select"
                                         value={newNoteType}
                                         onChange={(e) => setNewNoteType(e.target.value)}
@@ -782,7 +835,7 @@ export default function NotesPage({ shell }) {
                                 </div>
                                 <div className="mb-3">
                                     <label className="form-label">{t("Associate to")}</label>
-                                    <select 
+                                    <select aria-label={t("Associate to")} 
                                         className="form-select mb-2"
                                         value={newNoteParentType}
                                         onChange={(e) => {
@@ -801,7 +854,7 @@ export default function NotesPage({ shell }) {
 
                                     {newNoteParentType === "TASK" && (
                                         availableTasks.length > 0 ? (
-                                            <select 
+                                            <select aria-label={t("Task")} 
                                                 className="form-select"
                                                 value={newNoteParentId}
                                                 onChange={(e) => setNewNoteParentId(e.target.value)}
@@ -817,7 +870,7 @@ export default function NotesPage({ shell }) {
                                             </div>
                                         )
                                     )}
-                                    
+
                                     {newNoteParentType === "PROJECT" && !shell?.currentProject?.id && (
                                         <div className="alert alert-warning small py-2 mb-2">
                                             <i className="bi bi-exclamation-triangle me-2"></i>
@@ -849,7 +902,7 @@ export default function NotesPage({ shell }) {
                 .note-card.border-primary { background-color: rgba(13, 110, 253, 0.05); }
                 .editor-content .w-md-editor { height: 100% !important; }
                 .editor-content .w-md-editor-content { height: calc(100% - 29px) !important; }
-                
+
                 /* Dark mode overrides for sidebar */
                 [data-theme="dark"] .notes-sidebar {
                     background-color: var(--jl-bg-secondary) !important;

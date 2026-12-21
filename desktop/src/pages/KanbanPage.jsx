@@ -1,40 +1,27 @@
+import { parseISO } from "date-fns";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import { useTranslation } from 'react-i18next';
-import { useWorkflow } from "../context/WorkflowContext.jsx";
+import { useWorkflow } from "../hooks/useWorkflow.js";
+import { priorityLabel, statusLabel } from "../utils/status-labels.js";
+import { textOn } from "../utils/contrast.js";
 import TaskEditorModal from "../components/TaskEditorModal.jsx";
+import ReadOnlyNote from "../components/ReadOnlyNote.jsx";
+import BacklogView from "../components/agile/BacklogView.jsx";
+import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
 import { useModal } from "../hooks/useModal.js";
+import { localeTag, labelled } from "../utils/format.js";
+import {
+    BACKLOG, BOARD_FIELDS, LANE_FIELDS, NO_VERSION, TASK_TYPES, UNASSIGNED,
+    columnKey, fieldChange, filterBySprint, transitionAllowed, wipState,
+} from "../utils/board.js";
 
 /**
- * KanbanPage - Vista Kanban per gestione task
- *
- * Features:
- * - Dynamic columns from backend TaskStatus entities
- * - Drag and drop tra colonne
- * - Quick actions sui task
- * - Filtri e ricerca
- * - Integrazione Focus Timer con spostamento automatico (PRD-04)
- * - Badge progresso checklist (PRD-09)
- *
- * @author Lorenzo DM
- * @since 0.2.0
- * @updated 0.11.0 - Dynamic status columns from BE
+ * Kanban: the project's tasks as cards in columns of one field (status by default, or assignee, priority, sprint,
+ * type), optionally split into rows of another field. Moving a card changes that field of the task; the board keeps
+ * no data of its own. The second view plans the backlog into sprints.
  */
-
-// ========================================
-// Utility
-// ========================================
-
-function isLightColor(hex) {
-    if (!hex) return false;
-    const c = hex.replace('#', '');
-    if (c.length < 6) return false;
-    const r = parseInt(c.substring(0, 2), 16);
-    const g = parseInt(c.substring(2, 4), 16);
-    const b = parseInt(c.substring(4, 6), 16);
-    return (r * 299 + g * 587 + b * 114) / 1000 > 150;
-}
 
 const STATUS_ICONS = {
     "TODO": "bi-circle",
@@ -44,53 +31,42 @@ const STATUS_ICONS = {
     "BLOCKED": "bi-x-circle",
 };
 
+// Status columns in the order work flows: to do, in progress, blocked, done, archived.
+const CATEGORY_ORDER = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE", "ARCHIVED"];
+const categoryRank = (status) => {
+    const rank = CATEGORY_ORDER.indexOf(status.category);
+    return rank === -1 ? CATEGORY_ORDER.length : rank;
+};
+
+const FIELD_LABELS = { status: "Status", assignee: "Assignee", priority: "Priority", sprint: "Iteration", version: "Version", type: "Type", none: "None" };
+
 // ========================================
-// KanbanCard Component
+// KanbanCard
 // ========================================
 
-function KanbanCard({ task, onEdit, onDelete, onTimerToggle, runningTimers, t }) {
+function KanbanCard({ task, targets, readOnly, canTime, sprintName, onMove, onEdit, onDelete, onTimerToggle, timerTaskId, t }) {
     const [isDragging, setIsDragging] = useState(false);
 
-    const priorityBg = task.priorityColor || "#6c757d";
-    const priorityText = isLightColor(priorityBg) ? "black" : "white";
-
-    const handleDragStart = (e) => {
-        e.dataTransfer.setData("taskId", task.id);
-        e.dataTransfer.setData("currentStatusId", task.statusId);
-        setIsDragging(true);
-    };
-
-    const handleDragEnd = () => {
-        setIsDragging(false);
-    };
-
-    const isOverdue = task.deadline && new Date(task.deadline) < new Date() && task.statusName !== "DONE";
-    const isTimerRunningOnThis = runningTimers.has(task.id);
+    const priorityBg = task.priorityColor || "var(--text-muted)";
+    const isOverdue = task.deadline && parseISO(task.deadline) < new Date() && task.statusName !== "DONE";
+    const isTimerRunningOnThis = timerTaskId === task.id;
     const checklistProgress = task.checklistItems?.length > 0
         ? `${task.checklistItems.filter(i => i.done).length}/${task.checklistItems.length}`
         : null;
 
     return (
         <div
-            className={`kanban-card card mb-2 shadow-sm ${isDragging ? "dragging" : ""} ${isTimerRunningOnThis ? "border-success" : ""}`}
-            draggable
-            onDragStart={handleDragStart}
-            onDragEnd={handleDragEnd}
-            style={{
-                cursor: "grab",
-                opacity: isDragging ? 0.5 : 1,
-                borderLeft: `4px solid ${priorityBg}`,
-                borderRight: isTimerRunningOnThis ? `4px solid #198754` : 'none',
-            }}
+            className={`kanban-card card ${isDragging ? "dragging" : ""} ${isTimerRunningOnThis ? "is-timing" : ""}`}
+            draggable={!readOnly}
+            onDragStart={(e) => { e.dataTransfer.setData("taskId", task.id); setIsDragging(true); }}
+            onDragEnd={() => setIsDragging(false)}
+            style={{ "--card-accent": priorityBg }}
         >
-            <div className="card-body p-2">
-                {/* Header con titolo e azioni */}
-                <div className="d-flex justify-content-between align-items-start mb-1">
-                    <h6 className="card-title mb-0 flex-grow-1" style={{ fontSize: "0.9rem" }}>
-                        {task.title}
-                    </h6>
-                    <div className="dropdown">
-                        <button
+            <div className="card-body">
+                <div className="d-flex justify-content-between align-items-start gap-2">
+                    <h6 className="kanban-card-title card-title mb-0 flex-grow-1">{task.title}</h6>
+                    {!readOnly && <div className="dropdown">
+                        <button aria-label={t("Actions")} title={t("Actions")}
                             className="btn btn-sm btn-link text-muted p-0"
                             type="button"
                             data-bs-toggle="dropdown"
@@ -104,6 +80,18 @@ function KanbanCard({ task, onEdit, onDelete, onTimerToggle, runningTimers, t })
                                     <i className="bi bi-pencil me-2"></i>{t("Edit")}
                                 </button>
                             </li>
+                            {/* Alternative to dragging (WCAG 2.5.7): move the card from its menu. */}
+                            {targets.length > 0 && <>
+                                <li><hr className="dropdown-divider" /></li>
+                                <li><h6 className="dropdown-header">{t("Move to")}</h6></li>
+                                {targets.map((column) => (
+                                    <li key={column.key}>
+                                        <button className="dropdown-item" data-testid="kanban-move" onClick={() => onMove(task, column.key)}>
+                                            <i className={`bi ${column.icon || "bi-arrow-right"} me-2`} aria-hidden="true"></i>{column.label}
+                                        </button>
+                                    </li>
+                                ))}
+                            </>}
                             <li><hr className="dropdown-divider" /></li>
                             <li>
                                 <button className="dropdown-item text-danger" onClick={() => onDelete(task)}>
@@ -111,63 +99,34 @@ function KanbanCard({ task, onEdit, onDelete, onTimerToggle, runningTimers, t })
                                 </button>
                             </li>
                         </ul>
-                    </div>
+                    </div>}
                 </div>
 
-                {/* Descrizione (troncata) */}
-                {task.description && (
-                    <p className="card-text text-muted small mb-2" style={{
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical",
-                    }}>
-                        {task.description}
-                    </p>
-                )}
+                {task.description && <p className="kanban-card-text card-text text-muted small">{task.description}</p>}
 
-                {/* Footer con metadata */}
-                <div className="d-flex justify-content-between align-items-center">
-                    {/* Priorità e Checklist */}
-                    <div className="d-flex align-items-center gap-2">
-                        <span
-                            className="badge"
-                            style={{
-                                backgroundColor: priorityBg,
-                                color: priorityText,
-                                fontSize: "0.7rem",
-                            }}
-                        >
-                            {task.priorityName || "N/A"}
-                        </span>
-                        {checklistProgress && (
-                            <span className="badge bg-light text-dark border">
-                                <i className="bi bi-check2-square me-1"></i>
-                                {checklistProgress}
-                            </span>
-                        )}
-                    </div>
-
-                    {/* Deadline */}
+                <div className="kanban-card-meta">
+                    <span className="badge kanban-priority" style={{ backgroundColor: priorityBg, color: task.priorityColor ? textOn(task.priorityColor) : undefined }}>
+                        {priorityLabel(t, task.priorityName) || "—"}
+                    </span>
+                    {checklistProgress && (
+                        <span className="badge kanban-chip"><i className="bi bi-check2-square me-1" aria-hidden="true"></i>{checklistProgress}</span>
+                    )}
+                    {sprintName && <span className="badge kanban-chip" title={t("Iteration")}><i className="bi bi-flag me-1" aria-hidden="true"></i>{sprintName}</span>}
                     {task.deadline && (
-                        <span className={`small ${isOverdue ? "text-danger fw-bold" : "text-muted"}`}>
-                            <i className={`bi ${isOverdue ? "bi-exclamation-triangle" : "bi-calendar"} me-1`}></i>
-                            {new Date(task.deadline).toLocaleDateString("it-IT", {
-                                day: "2-digit",
-                                month: "short",
-                            })}
+                        <span className={`small ms-auto ${isOverdue ? "text-danger fw-bold" : "text-muted"}`}>
+                            <i className={`bi ${isOverdue ? "bi-exclamation-triangle" : "bi-calendar"} me-1`} aria-hidden="true"></i>
+                            {parseISO(task.deadline).toLocaleDateString(localeTag(), { day: "2-digit", month: "short" })}
                         </span>
                     )}
-
-                    {/* Focus Timer Button */}
-                    <button
-                        className={`btn btn-sm p-1 ${isTimerRunningOnThis ? "btn-success" : "btn-outline-secondary"}`}
+                    {(canTime || isTimerRunningOnThis) && <button
+                        className={`btn btn-sm p-1 ${task.deadline ? "" : "ms-auto"} ${isTimerRunningOnThis ? "btn-success" : "btn-outline-secondary"}`}
                         onClick={() => onTimerToggle(task)}
+                        aria-pressed={isTimerRunningOnThis}
                         title={isTimerRunningOnThis ? t("Stop timer") : t("Start timer")}
+                        aria-label={isTimerRunningOnThis ? t("Stop timer") : t("Start timer")}
                     >
-                        <i className={`bi ${isTimerRunningOnThis ? "bi-stop-fill" : "bi-play-fill"}`}></i>
-                    </button>
+                        <i className={`bi ${isTimerRunningOnThis ? "bi-stop-fill" : "bi-play-fill"}`} aria-hidden="true"></i>
+                    </button>}
                 </div>
             </div>
         </div>
@@ -175,133 +134,167 @@ function KanbanCard({ task, onEdit, onDelete, onTimerToggle, runningTimers, t })
 }
 
 // ========================================
-// KanbanColumn Component
+// KanbanColumn
 // ========================================
 
-function KanbanColumn({ column, tasks, onDrop, onEdit, onDelete, onStatusChange, onTimerToggle, runningTimers, t }) {
+function KanbanColumn({ column, count, empty, limit, readOnly, onDropTask, children, t }) {
     const [isDragOver, setIsDragOver] = useState(false);
-
-    const handleDragOver = (e) => {
-        e.preventDefault();
-        setIsDragOver(true);
-    };
-
-    const handleDragLeave = () => {
-        setIsDragOver(false);
-    };
-
-    const handleDrop = (e) => {
-        e.preventDefault();
-        setIsDragOver(false);
-
-        const taskId = e.dataTransfer.getData("taskId");
-        const currentStatusId = e.dataTransfer.getData("currentStatusId");
-
-        if (currentStatusId !== column.id) {
-            onDrop(taskId, column.id);
-        }
-    };
+    const wip = wipState(count, limit);
+    const colored = Boolean(column.color);
 
     return (
         <div
-            className={`kanban-column flex-grow-1 ${isDragOver ? "drag-over" : ""}`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            style={{
-                minWidth: 280,
-                maxWidth: 400,
-                backgroundColor: "#f1f2f4",
-                borderRadius: "8px",
-                transition: "background-color 0.2s",
+            className={`kanban-column ${isDragOver ? "drag-over" : ""} ${wip ? `wip-${wip}` : ""}`}
+            onDragOver={(e) => { if (!readOnly) { e.preventDefault(); setIsDragOver(true); } }}
+            onDragLeave={() => setIsDragOver(false)}
+            onDrop={(e) => {
+                e.preventDefault();
+                setIsDragOver(false);
+                onDropTask(e.dataTransfer.getData("taskId"));
             }}
         >
-            {/* Column Header */}
-            <div
-                className="kanban-column-header p-2 rounded-top"
-                style={{
-                    backgroundColor: column.color,
-                    color: "white",
-                }}
-            >
-                <div className="d-flex justify-content-between align-items-center">
-                    <span className="fw-bold">
-                        <i className={`bi ${column.icon} me-2`}></i>
-                        {column.label}
-                    </span>
-                    <span className="badge bg-light text-dark">{tasks.length}</span>
-                </div>
+            <div className={`kanban-column-header ${colored ? "" : "is-plain"}`}
+                 style={colored ? { backgroundColor: column.color, color: textOn(column.color) } : undefined}>
+                <span className="fw-bold">
+                    <i className={`bi ${column.icon} me-2`} aria-hidden="true"></i>
+                    {column.label}
+                </span>
+                <span className="badge kanban-count" data-testid="kanban-count">
+                    {limit ? `${count} / ${limit}` : count}
+                </span>
             </div>
-
-            {/* Column Body */}
-            <div
-                className="kanban-column-body p-2"
-                style={{
-                    minHeight: 400,
-                    maxHeight: "calc(100vh - 250px)",
-                    overflowY: "auto",
-                }}
-            >
-                {tasks.length === 0 ? (
+            {wip === "over" && (
+                <p className="kanban-wip-note" role="status">
+                    <i className="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{t("Over the WIP limit")}
+                </p>
+            )}
+            <div className="kanban-column-body">
+                {empty ? (
                     <div className="text-center text-muted py-4">
-                        <i className="bi bi-inbox fs-1 d-block mb-2"></i>
+                        <i className="bi bi-inbox fs-1 d-block mb-2" aria-hidden="true"></i>
                         <small>{t("No tasks")}</small>
                     </div>
-                ) : (
-                    tasks.map((task) => (
-                        <KanbanCard
-                            key={task.id}
-                            task={task}
-                            onStatusChange={onStatusChange}
-                            onEdit={onEdit}
-                            onDelete={onDelete}
-                            onTimerToggle={onTimerToggle}
-                            runningTimers={runningTimers}
-                            t={t}
-                        />
-                    ))
-                )}
+                ) : children}
             </div>
         </div>
     );
 }
 
 // ========================================
-// KanbanPage Main Component
+// WIP limits editor
+// ========================================
+
+function WipLimitsEditor({ columns, limits, onSave, onCancel, t }) {
+    const [values, setValues] = useState(() => Object.fromEntries(columns.map((c) => [c.key, limits[c.key] ? String(limits[c.key]) : ""])));
+    return (
+        <form className="kanban-wip-editor" aria-label={t("WIP limits")}
+              onSubmit={(e) => {
+                  e.preventDefault();
+                  onSave(Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "" && Number(v) > 0).map(([k, v]) => [k, Number(v)])));
+              }}>
+            <p className="text-muted small mb-2">{t("The most tasks you want in each status at once. Leave empty for no limit.")}</p>
+            <div className="kanban-wip-grid">
+                {columns.map((column) => (
+                    <label key={column.key} className="kanban-wip-field">
+                        <span>{column.label}</span>
+                        <input type="number" min="1" max="999" className="form-control form-control-sm" value={values[column.key]}
+                               onChange={(e) => setValues((v) => ({ ...v, [column.key]: e.target.value }))} />
+                    </label>
+                ))}
+            </div>
+            <div className="d-flex gap-2 mt-2">
+                <button type="submit" className="btn btn-sm btn-primary">{t("Save limits")}</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onCancel}>{t("Cancel")}</button>
+            </div>
+        </form>
+    );
+}
+
+// ========================================
+// KanbanPage
 // ========================================
 
 export default function KanbanPage({ shell }) {
     const { t } = useTranslation();
-    const { statuses, getStatusByName } = useWorkflow();
+    const { statuses, priorities, transitions, getStatusByName } = useWorkflow();
     const modal = useModal();
+    const projectId = shell?.currentProject?.id;
     const [tasks, setTasks] = useState([]);
+    const [sprints, setSprints] = useState([]);
+    const [versions, setVersions] = useState([]);
+    const [wipLimits, setWipLimits] = useState({});
+    const [names, setNames] = useState({});
+    // Members who do not read the project cannot be given a task: no column to drop on, unless a task already names them.
+    const [nonReaders, setNonReaders] = useState(() => new Set());
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
-    const [filterPriority] = useState("");
-    // Multi-timer: Map<taskId, session>
-    const [runningTimers, setRunningTimers] = useState(new Map());
     const [showTaskModal, setShowTaskModal] = useState(false);
     const [selectedTask, setSelectedTask] = useState(null);
+    const [view, setView] = useState("board");
+    const [boardField, setBoardField] = useState("status");
+    const [laneField, setLaneField] = useState("none");
+    const [sprintFilter, setSprintFilter] = useState("all");
+    const [editingWip, setEditingWip] = useState(false);
 
-    // Build columns dynamically from BE statuses
-    const COLUMNS = useMemo(() =>
-        statuses.map(s => ({
-            id: s.id,
-            name: s.name,
-            label: t(s.name === "IN_PROGRESS" ? "In Progress" : s.name === "TODO" ? "To Do" : s.name === "DONE" ? "Done" : s.name === "BLOCKED" ? "Blocked" : s.name === "REVIEW" ? "Review" : s.name === "CANCELLED" ? "Cancelled" : s.name),
-            color: s.color || "#6c757d",
-            icon: STATUS_ICONS[s.name] || "bi-circle",
-        })),
-    [statuses, t]);
+    const can = useProjectPermissions(projectId, shell?.currentUser?.id);
+    const canWrite = can("TASK_WRITE");
+    // The timer records time: it follows the time-entry permission, not the task one.
+    const canTime = can("TIME_ENTRY_WRITE");
 
-    // Setup shell
+    const loadTasks = useCallback(async () => {
+        if (!projectId) {
+            setTasks([]);
+            setLoading(false);
+            return;
+        }
+        try {
+            const [tasksList, sprintList, limits, versionList] = await Promise.all([
+                librepm.tasksList(projectId),
+                librepm.sprintsList(projectId).catch(() => []),
+                librepm.wipLimitsGet(projectId).catch(() => ({})),
+                librepm.versionsList(projectId).catch(() => []),
+            ]);
+            setTasks(tasksList || []);
+            setSprints(Array.isArray(sprintList) ? sprintList : []);
+            setVersions(Array.isArray(versionList) ? versionList : []);
+            setWipLimits(limits || {});
+        } catch (e) {
+            toast.error(labelled(t("Error loading"), e.message));
+        } finally {
+            setLoading(false);
+        }
+    }, [projectId, t]);
+
+    useEffect(() => {
+        setLoading(true);
+        setSprintFilter("all");
+        setEditingWip(false);
+        loadTasks();
+    }, [loadTasks]);
+
+    useEffect(() => {
+        if (!projectId) return undefined;
+        let alive = true;
+        const me = shell?.currentUser;
+        librepm.projectMembersList(projectId)
+            .then((members) => {
+                if (!alive) return;
+                const byId = me ? { [me.id]: me.displayName || me.username } : {};
+                for (const member of members || []) if (member.user) byId[member.user.id] = member.user.displayName || member.user.username;
+                setNames(byId);
+                setNonReaders(new Set((members || []).filter((member) => member.user && member.readsProject === false).map((member) => member.user.id)));
+            })
+            .catch(() => { if (alive) setNames(me ? { [me.id]: me.displayName || me.username } : {}); });
+        return () => { alive = false; };
+    }, [projectId, shell?.currentUser]);
+
     useEffect(() => {
         shell?.setTitle?.(t("Kanban"));
         shell?.setHeaderActions?.(
             <div className="d-flex gap-2 align-items-center">
-                <select
-                    className="form-select form-select-sm"
-                    value={shell?.currentProject?.id || "__SELECT__"}
+                <select aria-label={t("Project")}
+                    className="form-select form-select-sm kanban-header-field"
+                    value={projectId || "__SELECT__"}
                     onChange={(e) => {
                         if (e.target.value === "__SELECT__") {
                             shell?.navigate?.("menu");
@@ -310,35 +303,36 @@ export default function KanbanPage({ shell }) {
                             shell?.setCurrentProject?.(project);
                         }
                     }}
-                    style={{ width: 200 }}
                 >
                     <option value="__SELECT__">{t("Select project...")}</option>
                     {shell?.projects?.map((p) => (
                         <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                 </select>
-                <input
+                <input aria-label={t("Search tasks...")}
                     type="text"
-                    className="form-control form-control-sm"
+                    className="form-control form-control-sm kanban-header-field"
                     placeholder={t("Search tasks...")}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    style={{ width: 200 }}
                 />
-                <button
-                    className="btn btn-sm btn-primary"
-                    onClick={() => { setSelectedTask(null); setShowTaskModal(true); }}
-                    disabled={!shell?.currentProject}
-                >
-                    <i className="bi bi-plus-lg me-1"></i>
-                    {t("Task")}
-                </button>
+                {canWrite && (
+                    <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => { setSelectedTask(null); setShowTaskModal(true); }}
+                        disabled={!projectId}
+                    >
+                        <i className="bi bi-plus-lg me-1" aria-hidden="true"></i>
+                        {t("Task")}
+                    </button>
+                )}
                 <button
                     className="btn btn-sm btn-outline-secondary"
                     onClick={loadTasks}
                     title={t("Refresh")}
+                    aria-label={t("Refresh")}
                 >
-                    <i className="bi bi-arrow-clockwise"></i>
+                    <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 </button>
             </div>
         );
@@ -346,173 +340,228 @@ export default function KanbanPage({ shell }) {
         return () => {
             shell?.setHeaderActions?.(null);
         };
-    }, [shell, searchTerm, filterPriority, t]);
+    }, [shell, projectId, searchTerm, t, loadTasks, canWrite]);
 
-    // Load Tasks & Timer
-    const loadTasks = useCallback(async () => {
-        if (!shell?.currentProject) {
-            setTasks([]);
-            setLoading(false);
+    const sprintNames = useMemo(() => Object.fromEntries(sprints.map((s) => [s.id, s.name])), [sprints]);
+    const openSprints = useMemo(() => sprints.filter((s) => s.status !== "CLOSED"), [sprints]);
+
+    // The values of a field, as columns (or rows): key, label, icon and, for status and priority, their colour.
+    const optionsFor = useCallback((field) => {
+        switch (field) {
+            case "status":
+                return [...statuses].sort((a, b) => categoryRank(a) - categoryRank(b)).map(s => ({ key: s.id, label: statusLabel(t, s.name), color: s.color, icon: STATUS_ICONS[s.name] || "bi-circle" }));
+            case "priority":
+                return priorities.map(p => ({ key: p.id, label: priorityLabel(t, p.name), color: p.color, icon: "bi-flag" }));
+            case "assignee":
+                return [{ key: UNASSIGNED, label: t("Unassigned"), icon: "bi-person-dash" },
+                    ...Object.entries(names)
+                        .filter(([id]) => !nonReaders.has(id) || tasks.some((task) => task.assignedToId === id))
+                        .map(([id, name]) => ({ key: id, label: name, icon: "bi-person" }))];
+            case "sprint":
+                return [{ key: BACKLOG, label: t("Backlog"), icon: "bi-inbox" },
+                    ...openSprints.map(s => ({ key: s.id, label: s.name, icon: s.status === "ACTIVE" ? "bi-lightning" : "bi-flag" }))];
+            case "version": {
+                // Archived versions take no tasks: a column only while some task still names one.
+                const named = new Set(tasks.map((task) => task.versionId));
+                return [{ key: NO_VERSION, label: t("No version"), icon: "bi-dash-circle" },
+                    ...versions.filter((v) => v.status !== "ARCHIVED" || named.has(v.id))
+                        // An archived version takes no new tasks: its column only shows the ones it still has.
+                        .map((v) => ({ key: v.id, label: v.name, closed: v.status === "ARCHIVED",
+                            icon: { PLANNED: "bi-box", RELEASED: "bi-box-seam", ARCHIVED: "bi-archive" }[v.status] }))];
+            }
+            case "type": {
+                const enabled = shell?.currentProject?.enabledTaskTypes;
+                const present = tasks.map((task) => task.type || "TASK");
+                const offered = enabled?.length ? enabled : TASK_TYPES.filter((type) => type !== "SUMMARY_TASK");
+                return [...new Set([...offered, ...present])].map((type) => ({ key: type, label: t(type), icon: "bi-tag" }));
+            }
+            default:
+                return [{ key: "all", label: "", icon: "" }];
+        }
+    }, [statuses, priorities, names, nonReaders, openSprints, versions, tasks, shell?.currentProject?.enabledTaskTypes, t]);
+
+    const columns = useMemo(() => optionsFor(boardField), [optionsFor, boardField]);
+
+    const filteredTasks = useMemo(() => filterBySprint(tasks, sprintFilter, sprints).filter((task) => {
+        if (searchTerm && !task.title?.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+        return !task.archived;
+    }), [tasks, sprintFilter, sprints, searchTerm]);
+
+    // Rows of the board: every value of the row field that has tasks on the board.
+    const lanes = useMemo(() => {
+        if (laneField === "none") return [{ key: "all", label: null }];
+        const used = new Set(filteredTasks.map((task) => columnKey(task, laneField)));
+        return optionsFor(laneField).filter((lane) => used.has(lane.key));
+    }, [laneField, filteredTasks, optionsFor]);
+
+    // A status change must be one the task's type allows; other fields move freely.
+    const targetsFor = useCallback((task) => columns.filter((column) => !column.closed && column.key !== columnKey(task, boardField)
+        && (boardField !== "status" || transitionAllowed(transitions, task.type, task.statusId, column.key))), [columns, boardField, transitions]);
+
+    const moveTask = async (task, columnKeyValue, laneKey) => {
+        if (!projectId || !task) return;
+        const change = {};
+        if (columnKeyValue !== undefined && columnKeyValue !== columnKey(task, boardField)) Object.assign(change, fieldChange(boardField, columnKeyValue));
+        if (laneKey !== undefined && laneField !== "none" && laneKey !== columnKey(task, laneField)) Object.assign(change, fieldChange(laneField, laneKey));
+        if (Object.keys(change).length === 0) return;
+        if (change.statusId && !transitionAllowed(transitions, change.type || task.type, task.statusId, change.statusId)) {
+            toast.warning(t("This type of task cannot move to that status"));
             return;
         }
+        const label = columns.find(c => c.key === columnKeyValue)?.label;
         try {
-            setLoading(true);
-            const [tasksList, timers] = await Promise.all([
-                librepm.tasksList(shell.currentProject.id),
-                librepm.focusRunningAll().catch(() => [])
-            ]);
-            setTasks(tasksList || []);
-            // Build Map<taskId, session> from running timers
-            const timerMap = new Map();
-            (timers || []).forEach(s => { if (s.taskId) timerMap.set(s.taskId, s); });
-            setRunningTimers(timerMap);
+            const onlyStatus = Object.keys(change).length === 1 && change.statusId;
+            const updated = onlyStatus
+                ? await librepm.tasksUpdateStatus(projectId, task.id, change.statusId)
+                : await librepm.tasksUpdate(projectId, task.id, change);
+            setTasks((prev) => prev.map((item) => (item.id === task.id ? { ...item, ...(updated || change) } : item)));
+            if (label) toast.success(t("kanban.movedTo", { label }));
+            // The figures of the iterations count their tasks: refresh them when a task in one changes.
+            if (change.sprintId !== undefined || task.sprintId) librepm.sprintsList(projectId).then(setSprints).catch(() => {});
         } catch (e) {
-            console.error("[KanbanPage] Errore caricamento:", e);
-            toast.error(t("Error loading") + ": " + e.message);
-        } finally {
-            setLoading(false);
-        }
-    }, [shell?.currentProject, t]);
-
-    useEffect(() => {
-        loadTasks();
-    }, [loadTasks]);
-
-    // Filtered Tasks
-    const filteredTasks = useMemo(() => {
-        return tasks.filter((task) => {
-            if (searchTerm && !task.title?.toLowerCase().includes(searchTerm.toLowerCase())) return false;
-            if (filterPriority && task.priorityName !== filterPriority) return false;
-            if (task.archived) return false;
-            return true;
-        });
-    }, [tasks, searchTerm, filterPriority]);
-
-    // Group Tasks by Status (column.id is the status UUID, task.statusId matches)
-    const tasksByColumn = useMemo(() => {
-        const grouped = {};
-        COLUMNS.forEach((col) => {
-            grouped[col.id] = filteredTasks.filter((t) => t.statusId === col.id);
-        });
-        return grouped;
-    }, [filteredTasks, COLUMNS]);
-
-    // Handlers
-    const handleDrop = async (taskId, newStatusId) => {
-        if (!shell?.currentProject) return;
-        try {
-            setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, statusId: newStatusId } : t)));
-            await librepm.tasksUpdateStatus(shell.currentProject.id, taskId, newStatusId);
-            toast.success(`${t("Task moved to")} "${COLUMNS.find(c => c.id === newStatusId)?.label}"`);
-        } catch (e) {
-            toast.error(t("Update error") + ": " + e.message);
+            toast.error(labelled(t("Update error"), e.message));
             loadTasks();
         }
     };
 
+    // One timer per person, shared with the header and the Time page: stopping it always goes through its dialog.
+    const timer = shell?.timer;
     const handleTimerToggle = async (task) => {
+        if (!timer) return;
+        if (timer.session) {
+            if (timer.session.taskId !== task.id) toast.info(t("A timer is already running on {{task}}: stop it first.", { task: timer.session.taskTitle }));
+            timer.requestStop();
+            return;
+        }
         try {
-            if (runningTimers.has(task.id)) {
-                const session = runningTimers.get(task.id);
-                await librepm.focusStop(session.id);
-                setRunningTimers(prev => {
-                    const next = new Map(prev);
-                    next.delete(task.id);
-                    return next;
-                });
-                toast.info(t("Timer stopped"));
-            } else {
-                const newTimer = await librepm.focusStart(task.id);
-                setRunningTimers(prev => {
-                    const next = new Map(prev);
-                    next.set(task.id, newTimer);
-                    return next;
-                });
-                toast.success(t("Timer started on") + ": " + task.title);
+            await timer.start(task.id);
+            toast.success(labelled(t("Timer started on"), task.title));
 
-                // Automatically move to "IN_PROGRESS" if not already
-                if (task.statusName !== "IN_PROGRESS") {
-                    const inProgressStatus = getStatusByName("IN_PROGRESS");
-                    if (inProgressStatus) {
-                        handleDrop(task.id, inProgressStatus.id);
-                    }
-                }
+            // Starting the timer moves the task to "IN_PROGRESS", when its type allows it.
+            const inProgress = getStatusByName("IN_PROGRESS");
+            if (canWrite && inProgress && task.statusId !== inProgress.id && transitionAllowed(transitions, task.type, task.statusId, inProgress.id)) {
+                const updated = await librepm.tasksUpdateStatus(projectId, task.id, inProgress.id);
+                setTasks((prev) => prev.map((item) => (item.id === task.id ? { ...item, ...(updated || { statusId: inProgress.id }) } : item)));
             }
         } catch (e) {
-            toast.error(t("Timer error") + ": " + e.message);
+            toast.error(labelled(t("Timer error"), e.message));
         }
     };
 
     const handleEdit = (task) => { setSelectedTask(task); setShowTaskModal(true); };
 
-    const handleSaveTask = async (taskData, uploadedFiles) => {
-        if (!shell?.currentProject) return;
-        try {
-            let taskId = taskData.id;
-            if (taskId) {
-                await librepm.tasksUpdate(shell.currentProject.id, taskId, taskData);
-                toast.success(t("Task updated"));
-            } else {
-                const created = await librepm.tasksCreate(shell.currentProject.id, taskData);
-                taskId = created.id;
-                toast.success(t("Task created"));
-            }
-            if (uploadedFiles && uploadedFiles.length > 0) {
-                await librepm.assetsUploadMultiple(uploadedFiles, `Allegato Task: ${taskData.title}`, taskId);
-            }
-            setShowTaskModal(false);
-            loadTasks();
-        } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
-        }
-    };
     const handleDelete = async (task) => {
-        if (!shell?.currentProject) return;
+        if (!projectId) return;
         const confirmed = await modal.confirm({ title: `${t("Delete")} "${task.title}"?` });
         if (!confirmed) return;
         try {
-            await librepm.tasksDelete(shell.currentProject.id, task.id);
-            setTasks((prev) => prev.filter((t) => t.id !== task.id));
+            await librepm.tasksDelete(projectId, task.id);
+            setTasks((prev) => prev.filter((item) => item.id !== task.id));
             toast.success(t("Task deleted"));
         } catch (e) {
-            toast.error(t("Deletion error") + ": " + e.message);
+            toast.error(labelled(t("Deletion error"), e.message));
+        }
+    };
+
+    const saveWipLimits = async (limits) => {
+        try {
+            setWipLimits(await librepm.wipLimitsReplace(projectId, limits));
+            setEditingWip(false);
+            toast.success(t("WIP limits saved"));
+        } catch (e) {
+            toast.error(labelled(t("Update error"), e.message));
         }
     };
 
     if (loading) return <div className="d-flex justify-content-center align-items-center py-5"><div className="spinner-border text-primary"></div></div>;
-    if (!shell?.currentProject) return <div className="text-center py-5 text-muted">{t("Select a project")}</div>;
+    if (!projectId) return <div className="text-center py-5 text-muted">{t("Select a project")}</div>;
+
+    const renderColumns = (lane) => columns.map((column) => {
+        const inColumn = filteredTasks.filter((task) => columnKey(task, boardField) === column.key
+            && (lane.key === "all" || columnKey(task, laneField) === lane.key));
+        // The limit counts the whole column, across rows.
+        const limit = boardField === "status" ? wipLimits[column.key] : undefined;
+        const count = laneField === "none" ? inColumn.length : filteredTasks.filter((task) => columnKey(task, boardField) === column.key).length;
+        return (
+            <KanbanColumn key={column.key} column={column} count={count} empty={inColumn.length === 0} limit={limit}
+                          readOnly={!canWrite || column.closed} t={t}
+                          onDropTask={(taskId) => moveTask(tasks.find((task) => task.id === taskId), column.key, lane.key === "all" ? undefined : lane.key)}>
+                {inColumn.map((task) => (
+                    <KanbanCard key={task.id} task={task} targets={targetsFor(task)} readOnly={!canWrite} canTime={canTime}
+                                sprintName={boardField !== "sprint" ? sprintNames[task.sprintId] : null}
+                                onMove={(item, key) => moveTask(item, key)} onEdit={handleEdit} onDelete={handleDelete}
+                                onTimerToggle={handleTimerToggle} timerTaskId={timer?.session?.taskId} t={t} />
+                ))}
+            </KanbanColumn>
+        );
+    });
 
     return (
         <div className="kanban-page h-100">
-            <div className="kanban-board d-flex gap-3 p-3" style={{ overflowX: "auto", minHeight: "calc(100vh - 200px)" }}>
-                {COLUMNS.map((column) => (
-                    <KanbanColumn
-                        key={column.id}
-                        column={column}
-                        tasks={tasksByColumn[column.id] || []}
-                        onDrop={handleDrop}
-                        onEdit={handleEdit}
-                        onDelete={handleDelete}
-                        onTimerToggle={handleTimerToggle}
-                        runningTimers={runningTimers}
-                        t={t}
-                    />
-                ))}
+            {!canWrite && <div className="px-3 pt-3"><ReadOnlyNote /></div>}
+            <div className="kanban-toolbar" role="toolbar" aria-label={t("Board options")}>
+                <div className="jl-mode-switch" role="group" aria-label={t("View")}>
+                    <button type="button" className="btn btn-sm" aria-pressed={view === "board"} onClick={() => setView("board")}>
+                        <i className="bi bi-kanban" aria-hidden="true"></i>{t("Board")}
+                    </button>
+                    <button type="button" className="btn btn-sm" aria-pressed={view === "backlog"} onClick={() => setView("backlog")}>
+                        <i className="bi bi-list-task" aria-hidden="true"></i>{t("Backlog and iterations")}
+                    </button>
+                </div>
+                {view === "board" && <>
+                    <label className="kanban-option">
+                        <span>{t("Columns")}</span>
+                        <select className="form-select form-select-sm" value={boardField}
+                                onChange={(e) => { setBoardField(e.target.value); setEditingWip(false); if (e.target.value === laneField) setLaneField("none"); }}>
+                            {BOARD_FIELDS.map((field) => <option key={field} value={field}>{t(FIELD_LABELS[field])}</option>)}
+                        </select>
+                    </label>
+                    <label className="kanban-option">
+                        <span>{t("Rows")}</span>
+                        <select className="form-select form-select-sm" value={laneField} onChange={(e) => setLaneField(e.target.value)}>
+                            {LANE_FIELDS.filter((field) => field !== boardField).map((field) => <option key={field} value={field}>{t(FIELD_LABELS[field])}</option>)}
+                        </select>
+                    </label>
+                    <label className="kanban-option">
+                        <span>{t("Iteration")}</span>
+                        <select className="form-select form-select-sm" value={sprintFilter} onChange={(e) => setSprintFilter(e.target.value)}>
+                            <option value="all">{t("All tasks")}</option>
+                            <option value="active" disabled={!sprints.some((s) => s.status === "ACTIVE")}>{t("Active iteration")}</option>
+                            <option value={BACKLOG}>{t("Backlog")}</option>
+                            {sprints.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </select>
+                    </label>
+                    {canWrite && boardField === "status" && (
+                        <button type="button" className="btn btn-sm btn-outline-secondary" aria-expanded={editingWip}
+                                onClick={() => setEditingWip((open) => !open)}>
+                            <i className="bi bi-speedometer2 me-1" aria-hidden="true"></i>{t("WIP limits")}
+                        </button>
+                    )}
+                </>}
             </div>
-            <style>{`
-                .kanban-card.dragging { transform: rotate(3deg); box-shadow: 0 8px 16px rgba(0,0,0,0.2); }
-                .kanban-column.drag-over { border: 2px dashed #0d6efd; }
-                .kanban-card { transition: transform 0.15s, box-shadow 0.15s; }
-                .kanban-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
-            `}</style>
 
-            {shell?.currentProject && (
+            {view === "backlog" ? (
+                <BacklogView projectId={projectId} tasks={tasks} sprints={sprints} statuses={statuses} canWrite={canWrite}
+                             onChanged={loadTasks} onEdit={handleEdit} />
+            ) : <>
+                {editingWip && <WipLimitsEditor columns={columns} limits={wipLimits} onSave={saveWipLimits} onCancel={() => setEditingWip(false)} t={t} />}
+                {lanes.length === 0 && <p className="text-muted px-3">{t("No tasks")}</p>}
+                {lanes.map((lane) => (
+                    <section key={lane.key} className="kanban-lane" aria-label={lane.label || undefined}>
+                        {lane.label && <h2 className="kanban-lane-title">{lane.label}</h2>}
+                        <div className="kanban-board">{renderColumns(lane)}</div>
+                    </section>
+                ))}
+            </>}
+
+            {projectId && (
                 <TaskEditorModal
+                    projectReference={shell?.currentProject?.reference}
                     show={showTaskModal}
                     onHide={() => setShowTaskModal(false)}
                     task={selectedTask}
-                    projectId={shell.currentProject.id}
-                    onSave={handleSaveTask}
+                    projectId={projectId}
+                    onSaved={loadTasks}
                     onNavigateToNote={(note) => shell.navigate('notes', { noteId: note.id })}
                 />
             )}

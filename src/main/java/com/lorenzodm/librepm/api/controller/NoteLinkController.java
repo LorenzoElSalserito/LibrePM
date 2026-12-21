@@ -1,5 +1,6 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.security.CurrentUser;
 import com.lorenzodm.librepm.api.dto.request.CreateNoteLinkRequest;
 import com.lorenzodm.librepm.api.dto.response.NoteLinkResponse;
 import com.lorenzodm.librepm.api.mapper.NoteLinkMapper;
@@ -26,7 +27,7 @@ public class NoteLinkController {
 
     @PostMapping
     public ResponseEntity<NoteLinkResponse> create(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @Valid @RequestBody CreateNoteLinkRequest request) {
         NoteLink link = service.create(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toResponse(link));
@@ -34,7 +35,7 @@ public class NoteLinkController {
 
     @GetMapping("/note/{noteId}")
     public ResponseEntity<List<NoteLinkResponse>> findByNoteId(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String noteId) {
         List<NoteLinkResponse> response = service.findByNoteId(userId, noteId).stream()
                 .map(mapper::toResponse).toList();
@@ -43,7 +44,7 @@ public class NoteLinkController {
 
     @GetMapping("/entity/{entityType}/{entityId}")
     public ResponseEntity<List<NoteLinkResponse>> findByLinkedEntity(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String entityType,
             @PathVariable String entityId) {
         List<NoteLinkResponse> response = service.findByLinkedEntity(userId, entityType, entityId).stream()
@@ -53,7 +54,7 @@ public class NoteLinkController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String id) {
         service.delete(userId, id);
         return ResponseEntity.noContent().build();

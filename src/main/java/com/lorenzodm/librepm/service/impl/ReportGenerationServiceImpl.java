@@ -2,7 +2,9 @@ package com.lorenzodm.librepm.service.impl;
 
 import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.*;
+import com.lorenzodm.librepm.core.reference.ReferenceNumberListener;
 import com.lorenzodm.librepm.repository.*;
+import com.lorenzodm.librepm.service.PdfFonts;
 import com.lorenzodm.librepm.service.ReportGenerationService;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.springframework.stereotype.Service;
@@ -19,17 +21,20 @@ public class ReportGenerationServiceImpl implements ReportGenerationService {
     private final DeliverableRepository deliverableRepo;
     private final RiskRegisterEntryRepository riskRepo;
     private final ProjectCharterRepository charterRepo;
+    private final PhaseRepository phaseRepo;
 
     public ReportGenerationServiceImpl(ProjectRepository projectRepo,
                                        TaskRepository taskRepo,
                                        DeliverableRepository deliverableRepo,
                                        RiskRegisterEntryRepository riskRepo,
-                                       ProjectCharterRepository charterRepo) {
+                                       ProjectCharterRepository charterRepo,
+                                       PhaseRepository phaseRepo) {
         this.projectRepo = projectRepo;
         this.taskRepo = taskRepo;
         this.deliverableRepo = deliverableRepo;
         this.riskRepo = riskRepo;
         this.charterRepo = charterRepo;
+        this.phaseRepo = phaseRepo;
     }
 
     @Override
@@ -51,6 +56,7 @@ public class ReportGenerationServiceImpl implements ReportGenerationService {
         try (ByteArrayOutputStream os = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();
             builder.useFastMode();
+            PdfFonts.register(builder);
             builder.withHtmlContent(html, null);
             builder.toStream(os);
             builder.run();
@@ -69,7 +75,7 @@ public class ReportGenerationServiceImpl implements ReportGenerationService {
         List<Deliverable> deliverables = deliverableRepo.findByProjectId(projectId);
         List<RiskRegisterEntry> risks = riskRepo.findByProjectId(projectId);
 
-        return wrapHtml("Executive Summary — " + esc(project.getName()),
+        return wrapHtml(project, "Executive Summary — " + esc(project.getName()),
             "<h1>" + esc(project.getName()) + "</h1>" +
             "<p><strong>Date:</strong> " + LocalDate.now() + "</p>" +
             "<h2>Task Progress</h2>" +
@@ -94,7 +100,7 @@ public class ReportGenerationServiceImpl implements ReportGenerationService {
         } else {
             sb.append("<p><em>No charter defined.</em></p>");
         }
-        return wrapHtml("Charter — " + esc(project.getName()), sb.toString());
+        return wrapHtml(project, "Charter — " + esc(project.getName()), sb.toString());
     }
 
     private String buildDeliverableStatusHtml(Project project, String projectId) {
@@ -107,7 +113,7 @@ public class ReportGenerationServiceImpl implements ReportGenerationService {
               .append(d.getRiskStatus() != null ? d.getRiskStatus().name() : "-").append("</td></tr>");
         }
         sb.append("</tbody></table>");
-        return wrapHtml("Deliverables — " + esc(project.getName()), sb.toString());
+        return wrapHtml(project, "Deliverables — " + esc(project.getName()), sb.toString());
     }
 
     private String buildRiskMatrixHtml(Project project, String projectId) {
@@ -124,10 +130,16 @@ public class ReportGenerationServiceImpl implements ReportGenerationService {
               .append("</tr>");
         }
         sb.append("</tbody></table>");
-        return wrapHtml("Risk Matrix — " + esc(project.getName()), sb.toString());
+        return wrapHtml(project, "Risk Matrix — " + esc(project.getName()), sb.toString());
     }
 
-    private String wrapHtml(String title, String body) {
+    /**
+     * Every report opens like the project's dossier: the register code, so a printed page can be traced back to its
+     * file, and the band of phases in order with their state written out (not shown by colour alone).
+     */
+    private String wrapHtml(Project project, String title, String body) {
+        String code = ReferenceNumberListener.projectCode(project.getReferenceYear(), project.getReferenceNumber());
+        String register = (code == null ? "" : "<p class=\"register\">" + esc(code) + "</p>") + phaseBand(project);
         return """
             <!DOCTYPE html>
             <html>
@@ -135,7 +147,7 @@ public class ReportGenerationServiceImpl implements ReportGenerationService {
                 <meta charset="UTF-8"/>
                 <title>%s</title>
                 <style>
-                    body { font-family: sans-serif; margin: 40px; font-size: 12px; color: #333; }
+                    body { font-family: %s; margin: 40px; font-size: 12px; color: #333; }
                     h1 { color: #1a5276; border-bottom: 2px solid #1a5276; padding-bottom: 8px; }
                     h2 { color: #2e86c1; margin-top: 24px; }
                     table { width: 100%%; border-collapse: collapse; margin-top: 12px; }
@@ -143,11 +155,35 @@ public class ReportGenerationServiceImpl implements ReportGenerationService {
                     th { background-color: #f2f2f2; font-weight: bold; }
                     tr:nth-child(even) { background-color: #fafafa; }
                     p { line-height: 1.6; }
+                    .register { margin: 0 0 4px; font-size: 10px; font-weight: bold; color: #3f5165; }
+                    table.phases { margin: 0 0 16px; }
+                    table.phases td { border: 0; border-top: 3px solid #3f5165; background: #f5f7fa; font-size: 10px; vertical-align: top; }
+                    table.phases td.current { border-top-color: #134f86; font-weight: bold; }
                 </style>
             </head>
-            <body>%s</body>
+            <body>%s%s</body>
             </html>
-            """.formatted(title, body);
+            """.formatted(title, PdfFonts.FAMILY, register, body);
+    }
+
+    private String phaseBand(Project project) {
+        List<Phase> phases = phaseRepo.findByProjectIdOrderBySortOrderAsc(project.getId());
+        if (phases.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("<table class=\"phases\"><tr>");
+        for (int i = 0; i < phases.size(); i++) {
+            Phase phase = phases.get(i);
+            boolean current = phase.getStatus() == Phase.Status.IN_PROGRESS;
+            sb.append(current ? "<td class=\"current\">" : "<td>")
+              .append("Phase ").append(i + 1).append("<br/>").append(esc(phase.getName())).append("<br/>")
+              .append(switch (phase.getStatus()) {
+                  case COMPLETED -> "Completed";
+                  case IN_PROGRESS -> "In progress (current)";
+                  case ON_HOLD -> "On hold";
+                  case NOT_STARTED -> "Not started";
+              })
+              .append("</td>");
+        }
+        return sb.append("</tr></table>").toString();
     }
 
     private String esc(String s) {

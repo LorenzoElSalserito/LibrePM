@@ -58,7 +58,8 @@ public class ApprovalServiceImpl implements ApprovalService {
 
         // Notify the approver
         String message = String.format("Approval requested for %s by @%s", entityType.toLowerCase().replace('_', ' '), requester.getUsername());
-        notificationService.create(approver, requester, Notification.NotificationType.APPROVAL_REQUESTED, message, entityType, entityId);
+        notificationService.create(approver, requester, Notification.NotificationType.APPROVAL_REQUESTED, message, entityType, entityId,
+                projectId, null);
 
         return saved;
     }
@@ -80,7 +81,8 @@ public class ApprovalServiceImpl implements ApprovalService {
 
         // Notify the requester
         String message = String.format("Your %s request was %s", ar.getEntityType().toLowerCase().replace('_', ' '), status.toLowerCase());
-        notificationService.create(ar.getRequestedBy(), ar.getApprover(), Notification.NotificationType.APPROVAL_RESOLVED, message, ar.getEntityType(), ar.getEntityId());
+        notificationService.create(ar.getRequestedBy(), ar.getApprover(), Notification.NotificationType.APPROVAL_RESOLVED, message, ar.getEntityType(), ar.getEntityId(),
+                ar.getProject() != null ? ar.getProject().getId() : null, null);
 
         return saved;
     }

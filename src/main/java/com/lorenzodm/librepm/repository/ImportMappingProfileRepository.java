@@ -10,6 +10,4 @@ import java.util.List;
 public interface ImportMappingProfileRepository extends JpaRepository<ImportMappingProfile, String> {
 
     List<ImportMappingProfile> findByEntityType(String entityType);
-
-    List<ImportMappingProfile> findByCreatedBy(String userId);
 }

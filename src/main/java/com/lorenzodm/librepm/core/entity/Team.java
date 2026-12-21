@@ -11,8 +11,6 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Entity Team - Rappresenta un team di lavoro (PRD-TEAM)
- *
  * @author Lorenzo DM
  * @since 1.0.0
  */

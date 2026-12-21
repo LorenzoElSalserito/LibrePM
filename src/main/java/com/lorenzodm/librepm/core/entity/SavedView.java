@@ -26,7 +26,9 @@ import org.hibernate.annotations.Where;
 public class SavedView extends BaseSyncEntity {
 
     public enum ViewType {
-        LIST, BOARD, GANTT, CALENDAR, WORKLOAD
+        LIST, BOARD, GANTT, CALENDAR, WORKLOAD, TABLE,
+        /** A saved report of the Reports page: its filters hold the report, format, period and favourite flag. */
+        REPORT
     }
 
     @Column(nullable = false, length = 128)

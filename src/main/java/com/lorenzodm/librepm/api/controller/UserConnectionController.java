@@ -1,5 +1,6 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.security.CurrentUser;
 import com.lorenzodm.librepm.api.dto.response.UserConnectionResponse;
 import com.lorenzodm.librepm.api.dto.response.UserResponse;
 import com.lorenzodm.librepm.api.mapper.UserMapper;
@@ -30,7 +31,7 @@ public class UserConnectionController {
     }
 
     @GetMapping
-    public ResponseEntity<List<UserResponse>> listFriends(@RequestHeader("X-User-Id") String userId) {
+    public ResponseEntity<List<UserResponse>> listFriends(@CurrentUser String userId) {
         log.debug("Listing friends for user {}", userId);
         List<UserResponse> friends = connectionService.listFriends(userId).stream()
                 .map(userMapper::toResponseLight)
@@ -39,7 +40,7 @@ public class UserConnectionController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<UserResponse>> searchFriends(@RequestHeader("X-User-Id") String userId, @RequestParam String q) {
+    public ResponseEntity<List<UserResponse>> searchFriends(@CurrentUser String userId, @RequestParam String q) {
         log.debug("Searching friends for user {} with query {}", userId, q);
         List<UserResponse> friends = connectionService.searchFriends(userId, q).stream()
                 .map(userMapper::toResponseLight)
@@ -48,35 +49,35 @@ public class UserConnectionController {
     }
 
     @PostMapping("/request/{targetId}")
-    public ResponseEntity<Void> sendRequest(@RequestHeader("X-User-Id") String userId, @PathVariable String targetId) {
+    public ResponseEntity<Void> sendRequest(@CurrentUser String userId, @PathVariable String targetId) {
         log.debug("User {} sending request to {}", userId, targetId);
         connectionService.sendRequest(userId, targetId);
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/{connectionId}/accept")
-    public ResponseEntity<Void> acceptRequest(@RequestHeader("X-User-Id") String userId, @PathVariable String connectionId) {
+    public ResponseEntity<Void> acceptRequest(@CurrentUser String userId, @PathVariable String connectionId) {
         log.debug("User {} accepting connection {}", userId, connectionId);
         connectionService.acceptRequest(userId, connectionId);
         return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{connectionId}/reject")
-    public ResponseEntity<Void> rejectRequest(@RequestHeader("X-User-Id") String userId, @PathVariable String connectionId) {
+    public ResponseEntity<Void> rejectRequest(@CurrentUser String userId, @PathVariable String connectionId) {
         log.debug("User {} rejecting connection {}", userId, connectionId);
         connectionService.rejectRequest(userId, connectionId);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/remove/{targetId}")
-    public ResponseEntity<Void> removeConnection(@RequestHeader("X-User-Id") String userId, @PathVariable String targetId) {
+    public ResponseEntity<Void> removeConnection(@CurrentUser String userId, @PathVariable String targetId) {
         log.debug("User {} removing connection with {}", userId, targetId);
         connectionService.removeConnection(userId, targetId);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/pending/incoming")
-    public ResponseEntity<List<UserConnectionResponse>> listPendingIncoming(@RequestHeader("X-User-Id") String userId) {
+    public ResponseEntity<List<UserConnectionResponse>> listPendingIncoming(@CurrentUser String userId) {
         log.debug("Listing pending incoming for user {}", userId);
         List<UserConnectionResponse> pending = connectionService.listPendingIncoming(userId).stream()
                 .map(c -> new UserConnectionResponse(
@@ -90,7 +91,7 @@ public class UserConnectionController {
     }
     
     @GetMapping("/ghosts")
-    public ResponseEntity<List<UserResponse>> listGhosts(@RequestHeader("X-User-Id") String userId) {
+    public ResponseEntity<List<UserResponse>> listGhosts(@CurrentUser String userId) {
         log.debug("Listing ghost users for user {}", userId);
         List<UserResponse> ghosts = connectionService.listGhosts(userId).stream()
                 .map(userMapper::toResponseLight)
@@ -100,7 +101,7 @@ public class UserConnectionController {
 
     @PostMapping("/ghosts")
     public ResponseEntity<UserResponse> createGhost(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @RequestBody Map<String, String> body) {
         String username = body.get("username");
         String displayName = body.get("displayName");
@@ -111,7 +112,7 @@ public class UserConnectionController {
 
     @PutMapping("/ghosts/{ghostId}")
     public ResponseEntity<UserResponse> updateGhost(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String ghostId,
             @RequestBody Map<String, String> body) {
         String username = body.get("username");
@@ -123,7 +124,7 @@ public class UserConnectionController {
 
     @DeleteMapping("/ghosts/{ghostId}")
     public ResponseEntity<Void> deleteGhost(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String ghostId) {
         log.debug("User {} deleting ghost {}", userId, ghostId);
         connectionService.deleteGhost(userId, ghostId);
@@ -131,7 +132,7 @@ public class UserConnectionController {
     }
 
     @GetMapping("/pending/outgoing")
-    public ResponseEntity<List<UserConnectionResponse>> listPendingOutgoing(@RequestHeader("X-User-Id") String userId) {
+    public ResponseEntity<List<UserConnectionResponse>> listPendingOutgoing(@CurrentUser String userId) {
         log.debug("Listing pending outgoing for user {}", userId);
         List<UserConnectionResponse> pending = connectionService.listPendingOutgoing(userId).stream()
                 .map(c -> new UserConnectionResponse(

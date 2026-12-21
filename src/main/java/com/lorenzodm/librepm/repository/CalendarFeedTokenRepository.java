@@ -12,6 +12,4 @@ public interface CalendarFeedTokenRepository extends JpaRepository<CalendarFeedT
     Optional<CalendarFeedToken> findByUserId(String userId);
 
     Optional<CalendarFeedToken> findByToken(String token);
-
-    boolean existsByUserId(String userId);
 }

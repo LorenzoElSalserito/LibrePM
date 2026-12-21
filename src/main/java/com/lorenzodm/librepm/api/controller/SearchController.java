@@ -1,5 +1,6 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.security.CurrentUser;
 import com.lorenzodm.librepm.service.SearchService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,7 +20,7 @@ public class SearchController {
 
     @GetMapping
     public ResponseEntity<Map<String, List<Map<String, Object>>>> search(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @RequestParam String q,
             @RequestParam(required = false) List<String> types,
             @RequestParam(required = false) String projectId,

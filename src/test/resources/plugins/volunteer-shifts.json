@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "org.example.volunteer-shifts",
+  "name": "Volunteer shifts",
+  "version": "1.0.0",
+  "description": "Shifts for the volunteers of an event, with the number of places and who covers them.",
+  "author": "Example association",
+  "permissions": ["task_fields", "task_types", "task_views"],
+  "fields": [
+    {"key": "shift_date", "type": "date", "label": {"en": "Shift date", "it": "Data del turno"}},
+    {"key": "places", "type": "number", "integer": true, "min": 1, "max": 50,
+     "label": {"en": "Places", "it": "Posti"}, "help": {"en": "How many volunteers the shift needs", "it": "Quanti volontari servono al turno"}},
+    {"key": "area", "type": "choice", "label": {"en": "Area", "it": "Area"},
+     "choices": [{"key": "entrance", "label": {"en": "Entrance", "it": "Ingresso"}}, {"key": "kitchen", "label": {"en": "Kitchen", "it": "Cucina"}}]},
+    {"key": "covered", "type": "boolean", "label": {"en": "Covered", "it": "Coperto"}},
+    {"key": "note", "type": "text", "maxLength": 120, "label": {"en": "Note for volunteers", "it": "Nota per i volontari"}}
+  ],
+  "types": [
+    {"key": "shift", "baseType": "MEETING", "label": {"en": "Volunteer shift", "it": "Turno di volontariato"},
+     "fields": ["shift_date", "places", "area", "covered"]}
+  ],
+  "views": [
+    {"key": "open_shifts", "label": {"en": "Open shifts", "it": "Turni aperti"}, "types": ["shift"],
+     "statusCategories": ["TODO", "IN_PROGRESS"], "columns": ["title", "field:shift_date", "field:places", "field:area"],
+     "sort": {"by": "field:shift_date", "direction": "asc"}}
+  ]
+}

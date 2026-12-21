@@ -6,6 +6,7 @@ import com.lorenzodm.librepm.repository.PhaseRepository;
 import com.lorenzodm.librepm.repository.ProjectRepository;
 import com.lorenzodm.librepm.service.PhaseService;
 import jakarta.transaction.Transactional;
+import com.lorenzodm.librepm.util.RequestValues;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -37,16 +38,16 @@ public class PhaseServiceImpl implements PhaseService {
         phase.setPlannedEnd(plannedEnd);
         phase.setColor(color);
         phase.setSortOrder(sortOrder);
+        RequestValues.range(plannedStart, plannedEnd);
         return phaseRepository.save(phase);
     }
 
     @Override
-    public Phase update(String phaseId, String name, String description,
+    public Phase update(String projectId, String phaseId, String name, String description,
                         LocalDate plannedStart, LocalDate plannedEnd,
                         LocalDate actualStart, LocalDate actualEnd,
                         String status, String color, int sortOrder) {
-        Phase phase = phaseRepository.findById(phaseId)
-                .orElseThrow(() -> new ResourceNotFoundException("Phase not found: " + phaseId));
+        Phase phase = inProject(projectId, phaseId);
 
         if (name != null) phase.setName(name);
         if (description != null) phase.setDescription(description);
@@ -54,9 +55,11 @@ public class PhaseServiceImpl implements PhaseService {
         if (plannedEnd != null) phase.setPlannedEnd(plannedEnd);
         if (actualStart != null) phase.setActualStart(actualStart);
         if (actualEnd != null) phase.setActualEnd(actualEnd);
-        if (status != null) phase.setStatus(Phase.Status.valueOf(status));
+        if (status != null) phase.setStatus(RequestValues.choice(Phase.Status.class, status));
         if (color != null) phase.setColor(color);
         phase.setSortOrder(sortOrder);
+        RequestValues.range(phase.getPlannedStart(), phase.getPlannedEnd());
+        RequestValues.range(phase.getActualStart(), phase.getActualEnd());
 
         return phaseRepository.save(phase);
     }
@@ -67,7 +70,12 @@ public class PhaseServiceImpl implements PhaseService {
     }
 
     @Override
-    public void delete(String phaseId) {
-        phaseRepository.deleteById(phaseId);
+    public void delete(String projectId, String phaseId) {
+        phaseRepository.delete(inProject(projectId, phaseId));
+    }
+
+    private Phase inProject(String projectId, String phaseId) {
+        return phaseRepository.findById(phaseId).filter(p -> projectId.equals(p.getProject().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Phase not found in project"));
     }
 }

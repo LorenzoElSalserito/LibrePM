@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { toast } from "react-toastify";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
 import "./AttachmentsPanel.css";
+import { localeTag, labelled } from "../utils/format.js";
+import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
 
 /** Must match librepm.assets.max-file-size on the backend. */
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
@@ -30,18 +32,31 @@ function fileIcon(mimeType = "") {
  * Files travel through the database, so attachments uploaded on another PC
  * are listed and can be opened here.
  */
-export default function AttachmentsPanel({ projectId = null, taskId = null, title = null }) {
-    const { t, i18n } = useTranslation();
+export default function AttachmentsPanel({ projectId = null, taskId = null, title = null, onBusyChange, onPendingChange }) {
+    const { t } = useTranslation();
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const [pendingUploads, setPendingUploads] = useState([]);
+    const uploadingRef = useRef(false);
+    const loadSequence = useRef(0);
+    const scope = `${projectId || ""}:${taskId || ""}`;
+    const currentScope = useRef(scope);
+    currentScope.current = scope;
+    const pending = pendingUploads.filter(entry => entry.scope === scope);
+    const failedUploads = pending.filter(entry => entry.error);
     const [busyId, setBusyId] = useState(null);
     const [confirmId, setConfirmId] = useState(null);
     const [loadError, setLoadError] = useState(false);
     const currentUserId = librepm.getCurrentUser();
     const enabled = Boolean(taskId || projectId);
+    // Who only reads the project downloads files but adds or deletes none, not even their own (the server refuses).
+    const can = useProjectPermissions(projectId, currentUserId);
+    const canWrite = can(taskId ? "TASK_WRITE" : "PROJECT_WRITE");
 
     const load = useCallback(async () => {
+        if (scope !== currentScope.current) return;
+        const sequence = ++loadSequence.current;
         if (!enabled) {
             setItems([]);
             return;
@@ -52,48 +67,78 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
             const list = taskId
                 ? await librepm.attachmentsListForTask(taskId)
                 : await librepm.attachmentsListForProject(projectId);
-            setItems(list || []);
+            if (sequence === loadSequence.current && scope === currentScope.current) setItems(list || []);
         } catch (e) {
             console.error("[AttachmentsPanel] load failed", e);
-            setLoadError(true);
+            if (sequence === loadSequence.current && scope === currentScope.current) setLoadError(true);
         } finally {
-            setLoading(false);
+            if (sequence === loadSequence.current && scope === currentScope.current) setLoading(false);
         }
-    }, [enabled, projectId, taskId]);
+    }, [enabled, projectId, taskId, scope]);
 
+    const invalidateLoad = useCallback(() => { loadSequence.current++; }, []);
     useEffect(() => {
+        setItems([]);
         load();
-    }, [load]);
+        return invalidateLoad;
+    }, [load, invalidateLoad]);
 
-    const uploadFiles = async (files) => {
-        if (!files.length) return;
+    useEffect(() => { onPendingChange?.(pending.length); }, [onPendingChange, pending.length]);
+
+    const uploadEntries = async (entries) => {
+        if (uploadingRef.current || !entries.length) return;
+        uploadingRef.current = true;
         setUploading(true);
+        onBusyChange?.(true);
         let uploaded = 0;
-        for (const file of files) {
-            try {
-                await librepm.attachmentsUpload({ projectId, taskId, file });
-                uploaded++;
-            } catch (e) {
-                const reason = e.status === 413 ? t("File too large (max 50 MB)") : e.message;
-                toast.error(`${t("Upload failed")}: ${file.name} — ${reason}`);
+        let failed = false;
+        try {
+            for (const entry of entries) {
+                setPendingUploads(current => current.map(item => item.id === entry.id ? { ...item, error: null } : item));
+                try {
+                    await librepm.attachmentsUpload({ projectId: entry.projectId, taskId: entry.taskId, file: entry.file, idempotencyKey: entry.id });
+                    uploaded++;
+                    setPendingUploads(current => current.filter(item => item.id !== entry.id));
+                } catch (e) {
+                    failed = true;
+                    const reason = e.status === 413 ? t("File too large (max 50 MB)") : e.message;
+                    const message = labelled(t("Upload failed"), `${entry.file.name} — ${reason}`);
+                    setPendingUploads(current => current.map(item => item.id === entry.id ? { ...item, error: message } : item));
+                    toast.error(message);
+                }
             }
+            if (uploaded > 0) {
+                if (!failed) toast.success(t("{{count}} file(s) shared with the project", { count: uploaded }));
+                load();
+            }
+        } finally {
+            uploadingRef.current = false;
+            setUploading(false);
+            onBusyChange?.(false);
         }
-        setUploading(false);
-        if (uploaded > 0) {
-            toast.success(t("{{count}} file(s) shared with the project", { count: uploaded }));
-            load();
-        }
+    };
+
+    const uploadFiles = files => {
+        const entries = files.map(file => ({ id: crypto.randomUUID(), file, projectId, taskId, scope }));
+        setPendingUploads(current => [...current, ...entries]);
+        uploadEntries(entries);
+    };
+
+    const discardUpload = entry => {
+        if (uploadingRef.current) return;
+        setPendingUploads(current => current.filter(item => item.id !== entry.id));
+        load();
     };
 
     const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
         onDrop: uploadFiles,
         onDropRejected: (rejections) => rejections.forEach(({ file }) =>
-            toast.error(`${t("Upload failed")}: ${file.name} — ${t("File too large (max 50 MB)")}`)),
+            toast.error(labelled(t("Upload failed"), `${file.name} — ${t("File too large (max 50 MB)")}`))),
         maxSize: MAX_ATTACHMENT_BYTES,
         multiple: true,
         noClick: true,
         noKeyboard: true,
-        disabled: !enabled || uploading,
+        disabled: !enabled || uploading || !canWrite,
     });
 
     const handleDownload = async (asset) => {
@@ -101,7 +146,7 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
             setBusyId(asset.id);
             await librepm.attachmentsDownload(asset);
         } catch (e) {
-            toast.error(`${t("Download failed")}: ${e.message}`);
+            toast.error(labelled(t("Download failed"), e.message));
         } finally {
             setBusyId(null);
         }
@@ -114,7 +159,7 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
             setItems((prev) => prev.filter((a) => a.id !== asset.id));
             toast.success(t("File deleted"));
         } catch (e) {
-            toast.error(`${t("Error")}: ${e.message}`);
+            toast.error(labelled(t("Error"), e.message));
         } finally {
             setBusyId(null);
             setConfirmId(null);
@@ -124,7 +169,7 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
     const formatDate = (value) => {
         if (!value) return "";
         const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(i18n.language, { dateStyle: "short", timeStyle: "short" });
+        return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(localeTag(), { dateStyle: "short", timeStyle: "short" });
     };
 
     return (
@@ -135,15 +180,18 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
                     {title || t("Shared files")}
                     {items.length > 0 && <span className="badge rounded-pill lp-attachments__count">{items.length}</span>}
                 </h6>
+                <span className="visually-hidden" role="status">{uploading ? t("Uploading...") : ""}</span>
                 <div className="d-flex gap-2">
                     <button type="button" className="btn btn-sm btn-outline-secondary" onClick={load}
-                            disabled={!enabled || loading} title={t("Refresh")} aria-label={t("Refresh")}>
+                            disabled={!enabled || loading} title={t("Reload attachments")} aria-label={t("Reload attachments")}>
                         <i className={`bi bi-arrow-clockwise ${loading ? "lp-attachments__spin" : ""}`} aria-hidden="true"></i>
                     </button>
-                    <button type="button" className="btn btn-sm btn-primary" onClick={open} disabled={!enabled || uploading}>
-                        <i className="bi bi-upload me-1" aria-hidden="true"></i>
-                        {uploading ? t("Uploading...") : t("Upload file")}
-                    </button>
+                    {canWrite && (
+                        <button type="button" className="btn btn-sm btn-primary" onClick={open} disabled={!enabled || uploading}>
+                            <i className="bi bi-upload me-1" aria-hidden="true"></i>
+                            {uploading ? t("Uploading...") : t("Upload file")}
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -151,13 +199,13 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
                 <p className="lp-attachments__empty">{t("Select a project to view files.")}</p>
             ) : (
                 <div {...getRootProps({ className: `lp-attachments__drop ${isDragActive ? "is-active" : ""}` })}>
-                    <input {...getInputProps()} aria-label={t("Upload file")} data-testid="attachments-input" />
+                    {canWrite && <input {...getInputProps()} aria-label={t("Upload file")} data-testid="attachments-input" />}
                     {loadError ? (
                         <p className="lp-attachments__empty text-danger">{t("Could not load files")}</p>
                     ) : items.length === 0 ? (
                         <p className="lp-attachments__empty">
                             <i className="bi bi-cloud-arrow-up d-block fs-3 mb-1" aria-hidden="true"></i>
-                            {loading ? t("Loading...") : (isDragActive ? t("Drop files here...") : t("No files yet: drag them here"))}
+                            {loading ? t("Loading...") : (isDragActive ? t("Drop files here...") : (canWrite ? t("No files yet: drag them here") : t("No files yet.")))}
                         </p>
                     ) : (
                         <ul className="lp-attachments__list" data-testid="attachments-list">
@@ -192,7 +240,7 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
                                                         title={t("Download")} aria-label={`${t("Download")} ${asset.fileName}`}>
                                                     <i className={`bi ${busy ? "bi-hourglass-split" : "bi-download"}`} aria-hidden="true"></i>
                                                 </button>
-                                                {mine && (
+                                                {mine && canWrite && (
                                                     <button type="button" className="btn btn-sm btn-outline-danger" disabled={busy}
                                                             onClick={() => setConfirmId(asset.id)}
                                                             title={t("Delete")} aria-label={`${t("Delete")} ${asset.fileName}`}>
@@ -206,6 +254,30 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
                             })}
                         </ul>
                     )}
+                </div>
+            )}
+            {failedUploads.length > 0 && (
+                <div className="mt-3" data-testid="pending-attachments">
+                    <h6>{t("Files to upload:")}</h6>
+                    <p className="small text-muted">{t("Discarding removes only the pending upload. Files already received remain on the server.")}</p>
+                    {failedUploads.map(entry => (
+                        <div key={entry.id} className="border rounded p-2 mb-2">
+                            <div className="d-flex align-items-center justify-content-between gap-2">
+                                <span>{entry.file.name} · {formatSize(entry.file.size)}</span>
+                                <div className="d-flex gap-2">
+                                    <button type="button" className="btn btn-sm btn-outline-primary" disabled={uploading}
+                                            aria-label={`${t("Retry")} ${entry.file.name}`} onClick={() => uploadEntries([entry])}>
+                                        {t("Retry")}
+                                    </button>
+                                    <button type="button" className="btn btn-sm btn-outline-secondary" disabled={uploading}
+                                            aria-label={`${t("Discard upload")} ${entry.file.name}`} onClick={() => discardUpload(entry)}>
+                                        {t("Discard upload")}
+                                    </button>
+                                </div>
+                            </div>
+                            {entry.error && <p className="small text-danger mb-0 mt-1" role="alert">{entry.error}</p>}
+                        </div>
+                    ))}
                 </div>
             )}
             {enabled && (

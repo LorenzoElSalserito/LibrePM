@@ -6,15 +6,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface RoleRepository extends JpaRepository<Role, String> {
 
-    Optional<Role> findByNameIgnoreCase(String name);
-
     boolean existsByNameIgnoreCase(String name);
 
-    @Query("SELECT r FROM Role r WHERE r.deletedAt IS NULL ORDER BY r.name ASC")
+    /** Roles that can be given to a member: neither deleted nor retired. */
+    @Query("SELECT r FROM Role r WHERE r.deletedAt IS NULL AND r.retired = false ORDER BY r.name ASC")
     List<Role> findAllActive();
 }

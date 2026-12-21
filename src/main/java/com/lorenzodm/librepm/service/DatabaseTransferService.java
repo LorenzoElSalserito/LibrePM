@@ -20,7 +20,6 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.sql.Connection;
@@ -32,8 +31,6 @@ import java.util.regex.Pattern;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 @Service
 public class DatabaseTransferService {
@@ -82,7 +79,7 @@ public class DatabaseTransferService {
         return "unknown";
     }
 
-    private void requireFileTransferSupported() {
+    void requireFileTransferSupported() {
         if (!isFileTransferSupported()) {
             throw new FileTransferUnsupportedException(
                     "Database file export/import is only available with the local SQLite database. "
@@ -111,6 +108,15 @@ public class DatabaseTransferService {
 
     public Path getPendingDbFile() {
         return getPendingImportDir().resolve("pending-librepm.db").toAbsolutePath().normalize();
+    }
+
+    /** Flushes the WAL of the live database, so the backup of it taken at the restart that applies an import is complete. */
+    public void checkpointLiveDatabase() {
+        try {
+            jdbcTemplate.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+        } catch (Exception e) {
+            log.debug("PRAGMA wal_checkpoint(TRUNCATE) non eseguito: {}", e.getMessage());
+        }
     }
 
     public Path getPendingMarkerFile() {
@@ -198,50 +204,6 @@ public class DatabaseTransferService {
         }
 
         return new ExportedFile(snapshot, "application/octet-stream", "LibrePM-db-" + ts + ".db");
-    }
-
-    public ExportedFile exportZip(boolean includeAssets) {
-        requireFileTransferSupported();
-        Path db = getDbPath();
-        ensureExists(db);
-
-        try {
-            jdbcTemplate.execute("PRAGMA wal_checkpoint(FULL)");
-        } catch (Exception e) {
-            log.debug("PRAGMA wal_checkpoint(FULL) non eseguito (ok): {}", e.getMessage());
-        }
-
-        Path exportsDir = getConfigDir().resolve("exports");
-        mkdirs(exportsDir);
-
-        String ts = DateTimeFormatter.ISO_INSTANT.format(Instant.now()).replace(":", "-");
-        Path zipPath = exportsDir.resolve("librepm-export-" + ts + ".zip");
-
-        Path assetsDir = Paths.get(assetsProperties.getStoragePath()).toAbsolutePath().normalize();
-
-        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zipPath, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING))) {
-            addFileToZip(zos, db, "db/librepm.db");
-
-            Path wal = Paths.get(db.toString() + "-wal");
-            Path shm = Paths.get(db.toString() + "-shm");
-            if (Files.exists(wal)) addFileToZip(zos, wal, "db/librepm.db-wal");
-            if (Files.exists(shm)) addFileToZip(zos, shm, "db/librepm.db-shm");
-
-            if (includeAssets && Files.isDirectory(assetsDir)) {
-                addDirectoryToZip(zos, assetsDir, "assets");
-            }
-
-            // Generate and include manifest
-            String manifest = generateManifest(db);
-            ZipEntry manifestEntry = new ZipEntry("manifest.json");
-            zos.putNextEntry(manifestEntry);
-            zos.write(manifest.getBytes(StandardCharsets.UTF_8));
-            zos.closeEntry();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Errore export ZIP", e);
-        }
-
-        return new ExportedFile(zipPath, "application/zip", "LibrePM-export-" + ts + ".zip");
     }
 
     public Map<String, Object> getBackupInfo() {
@@ -385,15 +347,12 @@ public class DatabaseTransferService {
 
         Path pending = getPendingDbFile();
         Path marker = getPendingMarkerFile();
+        // A database alone keeps the current attachments: attachments staged by an earlier full backup go.
+        FullBackupService.deleteTree(getPendingImportDir().resolve(FullBackupService.PENDING_ASSETS));
         Files.copy(candidate, pending, StandardCopyOption.REPLACE_EXISTING);
         Files.writeString(marker, "PENDING", StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
 
-        // Flush the WAL of the live database so the pre-import backup taken at restart is complete.
-        try {
-            jdbcTemplate.execute("PRAGMA wal_checkpoint(TRUNCATE)");
-        } catch (Exception e) {
-            log.debug("PRAGMA wal_checkpoint(TRUNCATE) non eseguito: {}", e.getMessage());
-        }
+        checkpointLiveDatabase();
 
         return new DatabaseImportResponse(
                 true,
@@ -498,29 +457,6 @@ public class DatabaseTransferService {
         } catch (IOException e) {
             return false;
         }
-    }
-
-    private void addFileToZip(ZipOutputStream zos, Path file, String entryName) throws IOException {
-        ZipEntry entry = new ZipEntry(entryName);
-        entry.setTime(Files.getLastModifiedTime(file).toMillis());
-        zos.putNextEntry(entry);
-        Files.copy(file, zos);
-        zos.closeEntry();
-    }
-
-    private void addDirectoryToZip(ZipOutputStream zos, Path dir, String prefix) throws IOException {
-        Files.walk(dir)
-                .sorted(Comparator.comparing(Path::toString))
-                .forEach(p -> {
-                    try {
-                        if (Files.isDirectory(p)) return;
-                        Path rel = dir.relativize(p);
-                        String entryName = prefix + "/" + rel.toString().replace('\\', '/');
-                        addFileToZip(zos, p, entryName);
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                });
     }
 
     private void ensureExists(Path p) {

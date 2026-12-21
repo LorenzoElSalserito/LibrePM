@@ -1,106 +1,139 @@
-# Capitolo 15: Bandi e Stakeholder 📣
+# Capitolo 15: Bandi e stakeholder
 
-LibrePM ha due pagine dedicate a chi finanzia e a chi è coinvolto nel progetto:
-*   **Bandi**: bandi di finanziamento, requisiti, obblighi e periodi di rendicontazione.
-*   **Stakeholder**: registro e mappa degli stakeholder, sponsor, donatori e organizzazioni partner.
+Le pagine **Bandi** e **Stakeholder** raccolgono finanziamenti, requisiti, obblighi e soggetti coinvolti nel progetto.
 
 Come la pagina Finanza, entrambe lavorano sul **progetto attivo** (scelto dal selettore progetto di Planner, Kanban, Gantt o Charter, o aprendo un progetto da **Progetti**). Senza progetti mostrano *"Seleziona un progetto"*.
 
-> **⚠️ Attenzione:** In queste pagine i pulsanti cestino eliminano l'elemento **subito, senza chiedere conferma**.
+Chi può cambiare cosa dipende dal ruolo nel progetto: chi osserva legge tutto, mentre campi, moduli di aggiunta e pulsanti di eliminazione compaiono solo a chi può modificare bandi o stakeholder. Ogni eliminazione chiede prima conferma e, quando il server rifiuta un valore (un intervallo di date sbagliato, una valuta sconosciuta, un importo negativo), il campo torna al valore salvato e un messaggio spiega il motivo.
 
 ---
 
-## 📣 La Pagina Bandi
+## La pagina bandi
 
 In alto trovi tre schede: **Bandi**, **Obblighi** e **Rendicontazione**.
 
-### Scheda Bandi
-A sinistra c'è l'elenco **"Bandi e Finanziamenti"**; a destra il dettaglio del bando selezionato.
+### Bandi
 
-#### Creare un bando
-1. Clicca **"Nuovo Bando"**.
-2. LibrePM crea un bando "Nuovo bando" e apre subito il modulo di modifica.
-3. Compila i campi (ogni campo si salva quando ne esci):
-    *   **Titolo**
-    *   **Stato**: Identificato, In Valutazione, In Preparazione, Inviato, Aggiudicato, Respinto, Chiuso.
-    *   **Ente Emittente**
-    *   **Scadenza** (data)
-    *   **Budget Disponibile**
-    *   **Descrizione**
-    *   **Codice Riferimento**
-    *   **URL**
+A sinistra c'è l'elenco **Bandi e finanziamenti**: ogni bando mostra titolo, stato, ente finanziatore e scadenza. Per aggiungerne uno scrivi il titolo nel campo sopra l'elenco e premi **Aggiungi**. Scegli un bando per aprirne i dettagli a destra.
 
-Ogni bando nell'elenco mostra titolo, ente emittente, un badge colorato con lo stato e la scadenza.
+#### Dati del bando
 
-#### Vedere e modificare
-Nell'intestazione del dettaglio trovi:
-*   **"Modifica"** / **"Vista"**: passa dal modulo di modifica alla vista di sola lettura e viceversa.
-*   **"Elimina"**: elimina il bando.
+Il modulo **Dati del bando** contiene:
 
-#### Requisiti
-Sotto il dettaglio c'è la sezione **Requisiti**, una checklist per verificare se puoi partecipare:
-*   Clicca **"Aggiungi"** per inserire un requisito "Nuovo requisito" di tipo **Ammissibilità**.
-*   Spunta la casella per segnarlo come soddisfatto (il testo diventa barrato).
-*   Il contatore **Soddisfatti: x/y** mostra a che punto sei.
+*   **Titolo** (obbligatorio) e **Stato**: Identificato, In valutazione, In preparazione, Inviato, Aggiudicato, Respinto, Chiuso.
+*   **Ente finanziatore** e **Codice del bando presso l'ente**.
+*   **Scadenza**, **Data inizio** e **Data fine** dell'attività finanziata.
+*   **Budget disponibile**, **Importo aggiudicato** e **Cofinanziamento**, con la **Valuta**.
+*   **Pagina del bando**, **Descrizione** e **Note**.
 
-> **📌 Nota:** Dall'interfaccia, per ora, i requisiti si possono solo aggiungere e spuntare: testo e tipo (Documento, Ammissibilità, Budget, Partner, Tecnico) non sono modificabili e i requisiti non si possono eliminare.
+Cambia i campi che ti servono, poi premi **Salva modifiche**; **Annulla modifiche** riporta i valori salvati. Svuotare una data o un importo lo toglie. La fine non può venire prima dell'inizio.
 
-### Scheda Obblighi
-Qui registri gli impegni che derivano dal bando o dal contratto. Clicca **"Aggiungi"** per creare un "Nuovo obbligo", poi compila la riga in tabella:
-*   **Titolo**
-*   **Tipo**: Contrattuale, Bando, Regolamentare, Rendicontazione.
-*   **Scadenza** (data)
-*   **Stato**: In Sospeso, In Corso, Completato, Scaduto (lo imposti tu: non cambia da solo alla scadenza).
+**Elimina**, in alto a destra nei dettagli, toglie il bando insieme ai suoi requisiti e alle sue candidature, dopo conferma.
 
-L'icona cestino elimina l'obbligo.
+#### Ammissibilità
 
-### Scheda Rendicontazione
-Elenca i **Periodi di Rendicontazione** come card. Clicca **"Aggiungi"** per creare un "Nuovo periodo" che va da oggi a 90 giorni da oggi. Su ogni card puoi:
-*   Rinominare il periodo (clicca sul nome).
-*   Cambiare lo stato: In Arrivo, Aperto, Inviato, Accettato.
-*   Eliminarlo con **"Elimina"**.
+La lista **Ammissibilità** elenca ciò che il bando chiede. Aggiungi un requisito con **Nuovo requisito**; per ciascuno puoi:
 
-> **📌 Nota:** Le date di inizio e fine del periodo non sono modificabili dall'interfaccia.
+*   spuntarlo quando è soddisfatto;
+*   cambiarne testo e tipo (Ammissibilità, Documento, Budget, Partner, Tecnico);
+*   segnarlo come **Obbligatorio** o facoltativo;
+*   scrivere l'**Evidenza** che lo dimostra (un documento, un riferimento);
+*   eliminarlo.
+
+L'etichetta accanto al titolo dà il verdetto: **Ammissibile** quando tutti i requisiti obbligatori sono soddisfatti, altrimenti quanti requisiti obbligatori mancano ancora. I requisiti facoltativi non bloccano mai l'invio.
+
+#### Candidature
+
+Una candidatura nasce come **bozza**: scrivi una nota in **Note per una nuova bozza** e premi **Nuova bozza**. Una bozza si può eliminare, oppure inviare con **Invia** quando il bando è ammissibile. L'invio registra chi ha inviato e quando, e porta il bando a *Inviato* se era ancora da identificare, in valutazione o in preparazione.
+
+Una candidatura inviata resta agli atti: si può solo **ritirare**, dopo conferma, e una candidatura ritirata non cambia più.
+
+#### Progetto del bando
+
+Quando un bando è **Aggiudicato** compare il riquadro **Progetto del bando**. Scegli il **Nome del progetto** e, se vuoi, un **Modello**, poi premi **Avvia progetto**. Il nuovo progetto riceve:
+
+*   il bando, già aggiudicato, con i suoi requisiti;
+*   l'importo aggiudicato come contributo nei finanziamenti, e il cofinanziamento quando c'è.
+
+Un bando avvia un solo progetto: dopo, il riquadro mostra **Apri progetto**, che porta alla dashboard di quel progetto. Avviarlo di nuovo, anche da un altro dispositivo, apre lo stesso progetto invece di crearne un secondo.
+
+Quando il bando arriva da AssociaGo, una nota sotto il titolo indica la domanda da cui proviene.
+
+### Obblighi
+
+Qui registri ciò che il progetto deve ai finanziatori: relazioni, pubblicità, verifiche. Scrivi un titolo in **Nuovo obbligo**, scegli una **Scadenza** se c'è e premi **Aggiungi**. Nella tabella puoi cambiare:
+
+*   **Titolo** e **Tipo**: Contrattuale, Bando, Regolamentare, Rendicontazione.
+*   **Scadenza**: svuotarla toglie la scadenza.
+*   **Giorni di preavviso**: quanti giorni prima arriva il promemoria (da 0 a 365).
+*   **Responsabile**: una persona del progetto; quando nessuno è scelto risponde il **Titolare del progetto**.
+*   **Stato**: In sospeso, In corso, Completato.
+
+Un obbligo oltre la scadenza e non completato mostra da solo l'etichetta **In ritardo**: non si imposta a mano.
+
+#### Promemoria
+
+Dal numero di giorni indicato prima della scadenza, il responsabile (o il titolare del progetto) riceve un promemoria una volta per ogni scadenza: un messaggio nell'app, una notifica del sistema se attiva nelle preferenze di notifica e una voce sotto la campanella. **Apri** nella campanella porta direttamente agli obblighi del progetto. Cambiare la scadenza o i giorni di preavviso riattiva il promemoria.
+
+### Rendicontazione
+
+La tabella **Periodi di rendicontazione** elenca i periodi da rendicontare. Compila **Nuovo periodo**, **Dal**, **Al** e, se la conosci, **Consegna del rendiconto**, poi premi **Aggiungi**. Ogni campo di un periodo resta modificabile nella sua riga: nome, date, consegna del rendiconto (che si può svuotare) e **Stato**: In arrivo, Aperto, Inviato, Accettato.
 
 ---
 
-## 🧭 La Pagina Stakeholder
+## La pagina stakeholder
 
-In alto trovi quattro schede: **Mappa Stakeholder**, **Sponsor**, **Donatori** e **Partner**. In ogni scheda il pulsante **"Aggiungi"** crea un nuovo elemento che poi modifichi direttamente nelle celle della tabella (i testi si salvano quando esci dal campo, i menu a tendina appena scegli).
+In alto trovi quattro schede: **Mappa stakeholder**, **Sponsor**, **Donatori** e **Partner**. I campi si salvano quando li lasci, elenchi e caselle appena li cambi.
 
-### Mappa Stakeholder
-Contiene la **Matrice Influenza / Interesse** e il **Registro Stakeholder**.
+### Mappa stakeholder
 
 #### La matrice
-È un grafico dove ogni stakeholder appare come un cerchio con le prime due lettere del nome:
-*   Asse verticale: **Influenza** (Basso, Medio, Alto, Critico, dal basso verso l'alto).
-*   Asse orizzontale: **Interesse** (Basso, Medio, Alto, da sinistra a destra).
-*   Il colore del cerchio dipende dall'influenza (verde, azzurro, giallo, rosso).
-*   Passando il mouse vedi nome, influenza e interesse.
 
-I quattro quadranti ti suggeriscono come trattarli:
-*   **Gestire da Vicino** (in alto a destra: alta influenza, alto interesse)
-*   **Mantenere Soddisfatti** (in alto a sinistra: alta influenza, basso interesse)
-*   **Mantenere Informati** (in basso a destra: bassa influenza, alto interesse)
-*   **Monitorare** (in basso a sinistra: bassa influenza, basso interesse)
+La **Matrice influenza / interesse** è una tabella: le righe sono i livelli di influenza (Critico, Alto, Medio, Basso), le colonne i livelli di interesse (Basso, Medio, Alto). Ogni cella elenca per nome gli stakeholder che vi si trovano. Scegliere un nome, con il mouse o con Tab e Invio, porta alla riga di quella persona nel registro.
+
+I colori delle celle seguono i quattro approcci consueti, indicati nella legenda sotto la matrice e nella colonna **Approccio** del registro:
+
+*   **Gestire da vicino**: influenza alta o critica, interesse alto.
+*   **Mantenere soddisfatti**: influenza alta o critica, interesse più basso.
+*   **Mantenere informati**: influenza più bassa, interesse alto.
+*   **Monitorare**: tutti gli altri.
 
 #### Il registro
-Clicca **"Aggiungi"** per creare un "Nuovo stakeholder". Colonne: **Nome**, **Organizzazione**, **Ruolo**, **Influenza**, **Interesse** e **Canale** (Email, Telefono, Riunione, Portale). Cambiando influenza o interesse, il cerchio si sposta nella matrice.
+
+Scrivi un nome in **Nuovo stakeholder** e premi **Aggiungi**. Colonne: **Nome**, **Organizzazione**, **Ruolo**, **Influenza**, **Interesse**, **Approccio** e **Canale** (Email, Telefono, Riunione, Portale). Cambiare influenza o interesse sposta la persona nella matrice. La freccia in fondo alla riga apre la **Strategia di coinvolgimento** e le **Note**.
 
 ### Sponsor
-Per ogni sponsor: **Nome**, **Organizzazione**, **Email**, **Contatto**, **Tipo** (Aziendale, Individuale, Fondazione, Governativo, Altro).
 
-Sotto ogni sponsor c'è la sezione **Impegni**: clicca il suo **"Aggiungi"** per registrare un impegno con **Descrizione**, **Importo**, **Valuta**, **Stato** (Proposto, Concordato, Attivo, Completato, Ritirato) e **Data Accordo**.
+Scrivi un nome in **Nuovo sponsor** e premi **Aggiungi**. Ogni sponsor ha una scheda con **Nome**, **Tipo** (Aziendale, Individuale, Fondazione, Governativo, Altro), **Organizzazione**, **Contatto**, **Email** e **Note**.
+
+Sotto **Impegni**, **Aggiungi impegno** registra ciò che lo sponsor ha promesso: **Descrizione**, **Importo**, **Valuta**, **Stato** (Proposto, Concordato, Attivo, Completato, Ritirato) e **Data accordo**. Eliminare uno sponsor elimina anche i suoi impegni.
 
 ### Donatori
-Per ogni donatore: **Nome**, **Organizzazione**, **Email**, **Telefono**, **Tipo** (Individuale, Fondazione, Aziendale, Governativo, Altro).
 
-Sotto ogni donatore c'è la sezione **Donazioni**: con **"Aggiungi"** registri una donazione con **Importo**, **Valuta**, **Data**, **Note** e la casella **Vincolato** per i fondi a destinazione vincolata.
+Scrivi un nome in **Nuovo donatore** e premi **Aggiungi**. Ogni donatore ha una scheda con **Nome**, **Tipo**, **Organizzazione**, **Telefono**, **Email** e **Note**.
+
+Sotto **Donazioni**, **Aggiungi donazione** registra un dono: **Data**, **Importo**, **Valuta**, **Vincolato** per i fondi con destinazione, il **Vincolo** stesso e **Note**. Eliminare un donatore elimina anche le sue donazioni.
+
+#### Sostenitori condivisi con altri progetti
+
+Uno sponsor o un donatore registrato da un altro progetto, ma legato a questo da un impegno o da una donazione, compare con una nota: qui la sua scheda si legge soltanto, mentre i suoi impegni o le sue donazioni verso questo progetto restano modificabili. Si può eliminare solo dal progetto che lo ha registrato, e solo quando non ha più nulla in altri progetti.
 
 ### Partner
-La tabella **Organizzazioni Partner** serve per i progetti in consorzio. Colonne: **Nome**, **Paese**, **Ruolo** (Coordinatore, Partner, Associato, Subappaltatore), **Contatto** e **Quota Budget**.
+
+La tabella **Organizzazioni partner** serve ai progetti in consorzio. Scrivi un nome in **Nuovo partner** e premi **Aggiungi**. Colonne: **Nome**, **Paese**, **Ruolo** (Coordinatore, Partner, Associato, Subappaltatore), **Contatto**, **Email**, **Quota budget** e **Note**.
 
 ---
 
-### 👉 Prossimo Passo
-I progetti cambiano: serve un modo ordinato per gestire le modifiche. Prossimo capitolo: **Controllo Modifiche e Branch**.
+## Nella dashboard
+
+Il riquadro **Copertura finanziaria** della dashboard mostra quanta parte del budget coprono i finanziamenti attivi, nella valuta del budget, con lo scoperto che resta. I finanziamenti in altre valute non vengono convertiti: il riquadro dice quante fonti ha lasciato fuori. **Apri finanziamenti** porta alla scheda Finanziamenti della pagina Finanza. Il riquadro compare solo a chi può leggere il budget.
+
+## Nelle esportazioni
+
+Bandi con requisiti e candidature, obblighi, periodi di rendicontazione, stakeholder, partner, sponsor con i loro impegni e donatori con le loro donazioni viaggiano con il progetto nell'esportazione dello spazio di lavoro e tornano con l'importazione. Gli obblighi tornano senza responsabile e collegamenti, che appartengono allo spazio di lavoro d'origine.
+
+---
+
+## Capitolo successivo
+
+Vedi il Capitolo 16: **Controllo modifiche e branch**.

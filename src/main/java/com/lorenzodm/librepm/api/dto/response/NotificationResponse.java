@@ -10,5 +10,7 @@ public record NotificationResponse(
     String referenceId,
     boolean read,
     Instant createdAt,
-    UserResponse sender
+    UserResponse sender,
+    String projectId,
+    String subject
 ) {}

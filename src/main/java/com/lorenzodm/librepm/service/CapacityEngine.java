@@ -2,6 +2,7 @@ package com.lorenzodm.librepm.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.function.Predicate;
 
 /**
  * Capacity engine for work calendar-aware scheduling (PRD-09).
@@ -30,6 +31,12 @@ public interface CapacityEngine {
      * Calculates the finish date/time from start using the default calendar.
      */
     LocalDateTime addWorkingMinutes(LocalDateTime start, int durationMinutes);
+
+    /**
+     * Working-day test of the default calendar: weekday rules and exceptions, read once.
+     * Monday to Friday when the calendar does not exist.
+     */
+    Predicate<LocalDate> workingDays();
 
     /**
      * Returns working minutes in the period using the default calendar.

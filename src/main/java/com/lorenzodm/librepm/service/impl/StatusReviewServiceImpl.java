@@ -36,9 +36,8 @@ public class StatusReviewServiceImpl implements StatusReviewService {
     }
 
     @Override
-    public StatusReview update(String id, StatusReview updated) {
-        StatusReview existing = statusReviewRepo.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("StatusReview not found: " + id));
+    public StatusReview update(String projectId, String id, StatusReview updated) {
+        StatusReview existing = inProject(projectId, id);
         if (updated.getOverallStatus() != null) existing.setOverallStatus(updated.getOverallStatus());
         if (updated.getScheduleStatus() != null) existing.setScheduleStatus(updated.getScheduleStatus());
         if (updated.getBudgetStatus() != null) existing.setBudgetStatus(updated.getBudgetStatus());
@@ -51,7 +50,12 @@ public class StatusReviewServiceImpl implements StatusReviewService {
     }
 
     @Override
-    public void delete(String id) {
-        statusReviewRepo.deleteById(id);
+    public void delete(String projectId, String id) {
+        statusReviewRepo.delete(inProject(projectId, id));
+    }
+
+    private StatusReview inProject(String projectId, String id) {
+        return statusReviewRepo.findById(id).filter(r -> projectId.equals(r.getProject().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Status review not found in project"));
     }
 }

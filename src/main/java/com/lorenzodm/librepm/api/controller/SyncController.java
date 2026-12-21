@@ -1,5 +1,10 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.api.exception.ForbiddenException;
+import com.lorenzodm.librepm.core.entity.ConflictRecord;
+import com.lorenzodm.librepm.core.entity.AuditEvent;
+import com.lorenzodm.librepm.security.CurrentUser;
+import com.lorenzodm.librepm.service.EntityAccess;
 import com.lorenzodm.librepm.api.dto.request.ResolveConflictRequest;
 import com.lorenzodm.librepm.api.dto.response.AuditEventResponse;
 import com.lorenzodm.librepm.api.dto.response.ConflictRecordResponse;
@@ -34,54 +39,81 @@ public class SyncController {
     private final ConflictRecordMapper conflictMapper;
     private final MergePolicyMapper mergePolicyMapper;
     private final AuditEventMapper auditMapper;
+    private final EntityAccess access;
 
     public SyncController(SyncService syncService,
                           ConflictResolutionServiceImpl resolutionService,
                           AuditService auditService,
                           ConflictRecordMapper conflictMapper,
                           MergePolicyMapper mergePolicyMapper,
-                          AuditEventMapper auditMapper) {
+                          AuditEventMapper auditMapper,
+                          EntityAccess access) {
         this.syncService = syncService;
         this.resolutionService = resolutionService;
         this.auditService = auditService;
         this.conflictMapper = conflictMapper;
         this.mergePolicyMapper = mergePolicyMapper;
         this.auditMapper = auditMapper;
+        this.access = access;
+    }
+
+    // Conflicts and audit events name a record by type and id: each one is shown only to who may read that record
+    // (an audit event also to who made it), so the log never reveals what the project routes hide.
+    private boolean visible(String actor, ConflictRecord conflict) {
+        return access.canRead(actor, conflict.getEntityType(), conflict.getEntityId());
+    }
+
+    private boolean visible(String actor, AuditEvent event) {
+        return actor.equals(event.getUserId()) || access.canRead(actor, event.getEntityType(), event.getEntityId());
+    }
+
+    private ConflictRecord conflict(String actor, String conflictId, boolean writing) {
+        ConflictRecord conflict = resolutionService.getById(conflictId);
+        boolean allowed = writing ? access.canWrite(actor, conflict.getEntityType(), conflict.getEntityId()) : visible(actor, conflict);
+        if (!allowed) throw new ForbiddenException("No access to this record");
+        return conflict;
+    }
+
+    private void requireRead(String actor, String entityType, String entityId) {
+        if (!access.canRead(actor, entityType, entityId)) throw new ForbiddenException("No access to this record");
     }
 
     // --- Conflict Records (PRD-13-FR-005) ---
 
     @GetMapping("/conflicts")
-    public ResponseEntity<List<ConflictRecordResponse>> listPendingConflicts() {
+    public ResponseEntity<List<ConflictRecordResponse>> listPendingConflicts(@CurrentUser String actor) {
         return ResponseEntity.ok(syncService.getPendingConflicts()
-                .stream().map(conflictMapper::toResponse).toList());
+                .stream().filter(c -> visible(actor, c)).map(conflictMapper::toResponse).toList());
     }
 
     @GetMapping("/conflicts/{conflictId}")
-    public ResponseEntity<ConflictRecordResponse> getConflict(@PathVariable String conflictId) {
-        return ResponseEntity.ok(conflictMapper.toResponse(resolutionService.getById(conflictId)));
+    public ResponseEntity<ConflictRecordResponse> getConflict(@CurrentUser String actor, @PathVariable String conflictId) {
+        return ResponseEntity.ok(conflictMapper.toResponse(conflict(actor, conflictId, false)));
     }
 
     @GetMapping("/conflicts/entity/{entityType}/{entityId}")
     public ResponseEntity<List<ConflictRecordResponse>> getConflictsByEntity(
-            @PathVariable String entityType, @PathVariable String entityId) {
+            @CurrentUser String actor, @PathVariable String entityType, @PathVariable String entityId) {
+        requireRead(actor, entityType, entityId);
         return ResponseEntity.ok(resolutionService.listByEntity(entityType, entityId)
                 .stream().map(conflictMapper::toResponse).toList());
     }
 
     @PostMapping("/conflicts/{conflictId}/resolve")
     public ResponseEntity<ConflictRecordResponse> resolveConflict(
+            @CurrentUser String actor,
             @PathVariable String conflictId,
-            @RequestParam(defaultValue = "system") String userId,
             @Valid @RequestBody ResolveConflictRequest req
     ) {
+        conflict(actor, conflictId, true);
         return ResponseEntity.ok(conflictMapper.toResponse(
-                resolutionService.resolve(conflictId, req, userId)));
+                resolutionService.resolve(conflictId, req, actor)));
     }
 
     @GetMapping("/conflicts/count")
-    public ResponseEntity<Map<String, Long>> countPendingConflicts() {
-        return ResponseEntity.ok(Map.of("pendingConflicts", syncService.countPendingConflicts()));
+    public ResponseEntity<Map<String, Long>> countPendingConflicts(@CurrentUser String actor) {
+        long visible = syncService.getPendingConflicts().stream().filter(c -> visible(actor, c)).count();
+        return ResponseEntity.ok(Map.of("pendingConflicts", visible));
     }
 
     // --- Merge Policies (PRD-13-FR-003) ---
@@ -102,21 +134,23 @@ public class SyncController {
 
     @GetMapping("/audit/entity/{entityType}/{entityId}")
     public ResponseEntity<List<AuditEventResponse>> getAuditByEntity(
-            @PathVariable String entityType, @PathVariable String entityId) {
+            @CurrentUser String actor, @PathVariable String entityType, @PathVariable String entityId) {
+        requireRead(actor, entityType, entityId);
         return ResponseEntity.ok(auditService.getByEntity(entityType, entityId)
                 .stream().map(auditMapper::toResponse).toList());
     }
 
     @GetMapping("/audit/user/{userId}")
-    public ResponseEntity<List<AuditEventResponse>> getAuditByUser(@PathVariable String userId) {
+    public ResponseEntity<List<AuditEventResponse>> getAuditByUser(@CurrentUser String actor, @PathVariable String userId) {
         return ResponseEntity.ok(auditService.getByUser(userId)
-                .stream().map(auditMapper::toResponse).toList());
+                .stream().filter(e -> visible(actor, e)).map(auditMapper::toResponse).toList());
     }
 
     @GetMapping("/audit/since")
     public ResponseEntity<List<AuditEventResponse>> getAuditSince(
+            @CurrentUser String actor,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant since) {
         return ResponseEntity.ok(auditService.getSince(since)
-                .stream().map(auditMapper::toResponse).toList());
+                .stream().filter(e -> visible(actor, e)).map(auditMapper::toResponse).toList());
     }
 }

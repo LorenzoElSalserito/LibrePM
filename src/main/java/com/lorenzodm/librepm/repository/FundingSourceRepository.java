@@ -9,5 +9,4 @@ import java.util.List;
 @Repository
 public interface FundingSourceRepository extends JpaRepository<FundingSource, String> {
     List<FundingSource> findByProjectIdOrderByNameAsc(String projectId);
-    List<FundingSource> findByProjectIdAndStatus(String projectId, String status);
 }

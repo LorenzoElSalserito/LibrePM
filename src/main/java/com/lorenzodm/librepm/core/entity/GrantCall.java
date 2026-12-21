@@ -52,6 +52,33 @@ public class GrantCall {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    @Column(name = "awarded_amount")
+    private Double awardedAmount;
+
+    @Column(name = "cofinancing_amount")
+    private Double cofinancingAmount;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
+    @Column(name = "origin_app")
+    private String originApp;
+
+    @Column(name = "origin_type")
+    private String originType;
+
+    @Column(name = "origin_id")
+    private String originId;
+
+    @Column(name = "origin_code")
+    private String originCode;
+
+    @Column(name = "origin_label")
+    private String originLabel;
+
     public GrantCall() {
         this.id = UUID.randomUUID().toString();
         this.createdAt = Instant.now();
@@ -172,5 +199,77 @@ public class GrantCall {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Double getAwardedAmount() {
+        return awardedAmount;
+    }
+
+    public void setAwardedAmount(Double awardedAmount) {
+        this.awardedAmount = awardedAmount;
+    }
+
+    public Double getCofinancingAmount() {
+        return cofinancingAmount;
+    }
+
+    public void setCofinancingAmount(Double cofinancingAmount) {
+        this.cofinancingAmount = cofinancingAmount;
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
+    }
+
+    public void setEndDate(LocalDate endDate) {
+        this.endDate = endDate;
+    }
+
+    public String getOriginApp() {
+        return originApp;
+    }
+
+    public void setOriginApp(String originApp) {
+        this.originApp = originApp;
+    }
+
+    public String getOriginType() {
+        return originType;
+    }
+
+    public void setOriginType(String originType) {
+        this.originType = originType;
+    }
+
+    public String getOriginId() {
+        return originId;
+    }
+
+    public void setOriginId(String originId) {
+        this.originId = originId;
+    }
+
+    public String getOriginCode() {
+        return originCode;
+    }
+
+    public void setOriginCode(String originCode) {
+        this.originCode = originCode;
+    }
+
+    public String getOriginLabel() {
+        return originLabel;
+    }
+
+    public void setOriginLabel(String originLabel) {
+        this.originLabel = originLabel;
     }
 }

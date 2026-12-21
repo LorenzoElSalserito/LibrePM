@@ -1,168 +1,50 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="it">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LibrePM Loading...</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>LibrePM</title>
+    <link rel="stylesheet" href="../src/styles/tokens.css">
     <style>
-        body {
-            margin: 0;
-            padding: 0;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            background-color: #1e1e1e; /* Dark theme background */
-            color: #ffffff;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-            user-select: none;
-            -webkit-app-region: drag; /* Allow dragging the window */
-        }
-
-        .logo-container {
-            margin-bottom: 20px;
-        }
-
-        .logo {
-            width: 128px;
-            height: 128px;
-            /* Fallback style if image is missing */
-            background: transparent;
-            border-radius: 24px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .logo img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            /* Drop shadow for better visibility on dark bg */
-            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5));
-        }
-
-        h1 {
-            margin: 0;
-            font-size: 24px;
-            font-weight: 500;
-            letter-spacing: 1px;
-            margin-bottom: 8px;
-        }
-
-        .loader {
-            width: 200px;
-            height: 4px;
-            background-color: #333;
-            border-radius: 2px;
-            overflow: hidden;
-            position: relative;
-        }
-
-        .loader-bar {
-            position: absolute;
-            top: 0;
-            left: 0;
-            height: 100%;
-            width: 50%;
-            background: linear-gradient(90deg, #4ba298, #2c6b98);
-            border-radius: 2px;
-            animation: loading 1.5s infinite ease-in-out;
-        }
-
-        @keyframes loading {
-            0% { left: -50%; }
-            100% { left: 100%; }
-        }
-
-        .status {
-            font-size: 13px;
-            color: #888;
-            margin-top: 16px;
-            min-height: 20px;
-            transition: color 0.3s;
-        }
-
-        .status.warning {
-            color: #e8a838;
-            font-size: 14px;
-            max-width: 320px;
-            text-align: center;
-            line-height: 1.4;
-        }
-
-        #retryBtn {
-            display: none;
-            margin-top: 18px;
-            padding: 10px 28px;
-            background: linear-gradient(90deg, #4ba298, #2c6b98);
-            color: #fff;
-            border: none;
-            border-radius: 6px;
-            font-size: 15px;
-            cursor: pointer;
-            -webkit-app-region: no-drag;
-            transition: opacity 0.2s;
-        }
-
-        #retryBtn:hover {
-            opacity: 0.85;
-        }
-
-        #bugBtn {
-            display: none;
-            margin-top: 10px;
-            padding: 10px 28px;
-            background: #d8aa2d;
-            color: #111;
-            border: none;
-            border-radius: 6px;
-            font-size: 15px;
-            cursor: pointer;
-            -webkit-app-region: no-drag;
-            transition: opacity 0.2s;
-        }
-
-        #bugBtn:hover {
-            opacity: 0.9;
-        }
+        /* Splash shared with AssociaGo: a flat rail-coloured field, opened before preferences, so it is not themed. */
+        * { box-sizing: border-box; }
+        html, body { height: 100%; }
+        body { margin: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; padding: var(--space-6);
+            background: var(--rail-bg); color: var(--rail-text); font-family: var(--font-family-sans); text-align: center; user-select: none; -webkit-app-region: drag; }
+        /* The original colour logo on a white tile, visible on the navy field. */
+        .mark { width: 128px; height: 128px; padding: 16px; border-radius: var(--radius-lg); background: var(--logo-tile); object-fit: contain; }
+        h1 { margin: 0; font-size: 36px; font-weight: 600; letter-spacing: -.01em; }
+        .loader { width: 24px; height: 24px; border: 3px solid var(--rail-border); border-top-color: var(--rail-text); border-radius: 50%; animation: spin .9s linear infinite; }
+        .status { margin: 0; max-width: 360px; min-height: 1.5em; font-size: 16px; line-height: 1.45; color: var(--rail-text); }
+        .status.warning { font-weight: 600; }
+        button { min-height: 40px; padding: var(--space-2) var(--space-4); border: 1px solid var(--rail-scroll); border-radius: var(--radius-sm); background: transparent;
+            color: var(--rail-text); font-family: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; -webkit-app-region: no-drag; }
+        button:hover { background: var(--rail-hover); }
+        button:focus-visible { outline: var(--focus-width) solid var(--rail-focus); outline-offset: var(--focus-offset); }
+        #databaseSettingsBtn { display: none; }
+        [data-state="error"] #databaseSettingsBtn { display: block; background: var(--brand-primary); border-color: var(--brand-primary); color: var(--text-on-brand); }
+        [data-state="error"] #databaseSettingsBtn:hover { background: var(--brand-hover); }
+        .recovery-note { display: none; margin: 0; max-width: 320px; font-size: .8125rem; color: var(--rail-muted); }
+        [data-state="error"] .recovery-note { display: block; }
+        .actions { display: flex; gap: var(--space-2); }
+        #retryBtn, #bugBtn { display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        /* Without motion the status line alone says what is happening. */
+        @media (prefers-reduced-motion: reduce) { .loader { display: none; } }
     </style>
+    <script src="splash.js" defer></script>
 </head>
-<body>
-    <div class="logo-container">
-        <div class="logo">
-            <!-- Updated path to point to the copied asset -->
-            <img src="Logo.svg" onerror="this.style.display='none'; this.parentElement.style.background='linear-gradient(135deg, #667eea 0%, #764ba2 100%)'; this.parentElement.innerText='JL'">
-        </div>
+<body data-state="loading">
+    <img class="mark" src="brand-mark.png" alt="" width="128" height="128">
+    <h1>LibrePM</h1>
+    <div class="loader" id="loader" aria-hidden="true"></div>
+    <p class="status" id="status" role="status" aria-live="polite">Avvio in corso…</p>
+    <button id="databaseSettingsBtn" type="button" aria-describedby="database-help">Configura database</button>
+    <p class="recovery-note" id="database-help">Per correggere la connessione o tornare a SQLite.</p>
+    <div class="actions">
+        <button id="retryBtn" type="button">Riprova</button>
+        <button id="bugBtn" type="button">Segnala problema</button>
     </div>
-    <h1>Now Loading</h1>
-    <p class="status" id="status">Avvio in corso...</p>
-    <div class="loader" id="loader">
-        <div class="loader-bar"></div>
-    </div>
-    <button id="retryBtn" onclick="handleRetry()">Riprova</button>
-    <button id="bugBtn" onclick="handleBugReport()">Segnala un Bug</button>
-    <script>
-        function handleRetry() {
-            // Reset UI to loading state
-            var status = document.getElementById('status');
-            status.textContent = 'Nuovo tentativo...';
-            status.className = 'status';
-            document.getElementById('loader').style.display = '';
-            document.getElementById('retryBtn').style.display = 'none';
-            // Notify main process
-            if (window.splashApi && window.splashApi.retry) {
-                window.splashApi.retry();
-            }
-        }
-
-        function handleBugReport() {
-            if (window.librepm && window.librepm.reportBug) {
-                window.librepm.reportBug('startup');
-            }
-        }
-    </script>
 </body>
 </html>

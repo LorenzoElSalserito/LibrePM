@@ -1,5 +1,6 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.security.ChecksOwnPermissions;
 import com.lorenzodm.librepm.core.entity.ProjectMessage;
 import com.lorenzodm.librepm.core.entity.User;
 import com.lorenzodm.librepm.repository.ProjectMessageRepository;
@@ -23,6 +24,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @RestController
+@ChecksOwnPermissions(reads = true)
 @RequestMapping("/api/users/{userId}/projects/{projectId}/messages")
 public class ProjectMessageController {
     private final ProjectMessageRepository messages;

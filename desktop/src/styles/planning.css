@@ -1,0 +1,48 @@
+/* Calendar events, calendar options and the roadmap. Tokens only (tokens.css). */
+
+.calendar-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.calendar-month-field { width: auto; min-width: 7.5rem; }
+.calendar-year-field { width: auto; min-width: 5.5rem; }
+.calendar-container { height: calc(100vh - 13.75rem); min-height: 31rem; }
+
+/* Events: a tinted surface with the text colour of the theme, and a side bar for the state, so contrast holds in both
+   themes. Milestones and versions also differ in shape, never by colour alone. */
+.rbc-event.calendar-event { background: color-mix(in srgb, var(--state) 16%, var(--card-bg)); color: var(--text-color);
+  border: 0; border-left: var(--space-1) solid var(--state); border-radius: var(--radius-xs); font-size: var(--font-size-xs); }
+.rbc-event.calendar-event.rbc-selected { background: color-mix(in srgb, var(--state) 30%, var(--card-bg)); }
+.calendar-open { --state: var(--text-muted); }
+.calendar-active { --state: var(--primary-color); }
+.calendar-done { --state: var(--success-color); }
+.calendar-overdue { --state: var(--danger-color); }
+.rbc-event.calendar-milestone { font-weight: 600; border: var(--border-width) solid var(--state); border-left-width: var(--space-1); }
+.rbc-event.calendar-version { --state: var(--info-color); border: var(--border-width) dashed var(--state); border-left: var(--space-1) double var(--state); }
+/* Meetings sit at their hours: a full frame in the primary colour; a cancelled one is struck through. */
+.rbc-event.calendar-meeting { --state: var(--primary-color); border: var(--border-width) solid var(--state); }
+.rbc-event.calendar-meeting.calendar-cancelled { --state: var(--text-muted); text-decoration: line-through; }
+
+.calendar-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.calendar-legend li { display: flex; align-items: center; gap: var(--space-2); }
+.calendar-swatch { inline-size: var(--space-4); block-size: var(--space-3); border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--state) 16%, var(--card-bg)); border-left: var(--space-1) solid var(--state); }
+.calendar-swatch.calendar-milestone { --state: var(--text-muted); border: var(--border-width) solid var(--state); border-left-width: var(--space-1); }
+.calendar-swatch.calendar-version { --state: var(--info-color); border: var(--border-width) dashed var(--state); }
+.calendar-swatch.calendar-meeting { --state: var(--primary-color); border: var(--border-width) solid var(--state); }
+
+/* Roadmap: months as sections, items as rows; versions of the project beside it on wide windows. */
+.roadmap { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 1100px) { .roadmap { grid-template-columns: minmax(0, 1fr); } }
+.roadmap-timeline, .roadmap-versions { background: var(--card-bg); border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md); padding: var(--space-3); }
+.roadmap-month + .roadmap-month { margin-top: var(--space-3); }
+.roadmap-month-title { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-muted); text-transform: capitalize;
+  margin: 0 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: var(--border-width) solid var(--border-color); }
+.roadmap-items, .roadmap-version-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.roadmap-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
+  padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface-muted); }
+.roadmap-item > .bi { color: var(--primary-color); }
+.roadmap-milestone > .bi { color: var(--text-color); }
+.roadmap-version > .bi { color: var(--info-color); }
+.roadmap-kind { font-size: var(--font-size-xs); font-weight: 600; color: var(--text-muted); }
+.roadmap-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.roadmap-version-list > li { display: grid; gap: var(--space-1); padding: var(--space-2); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-sm); }
+.roadmap-version-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }

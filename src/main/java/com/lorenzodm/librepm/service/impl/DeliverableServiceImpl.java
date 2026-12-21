@@ -7,6 +7,8 @@ import com.lorenzodm.librepm.core.entity.Deliverable;
 import com.lorenzodm.librepm.core.entity.Project;
 import com.lorenzodm.librepm.repository.DeliverableRepository;
 import com.lorenzodm.librepm.repository.ProjectRepository;
+import com.lorenzodm.librepm.service.events.ActivityEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.lorenzodm.librepm.service.DeliverableService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +22,13 @@ public class DeliverableServiceImpl implements DeliverableService {
 
     private final DeliverableRepository deliverableRepository;
     private final ProjectRepository projectRepository;
+    private final ApplicationEventPublisher events;
 
     public DeliverableServiceImpl(DeliverableRepository deliverableRepository,
-                                  ProjectRepository projectRepository) {
+                                  ProjectRepository projectRepository, ApplicationEventPublisher events) {
         this.deliverableRepository = deliverableRepository;
         this.projectRepository = projectRepository;
+        this.events = events;
     }
 
     @Override
@@ -69,6 +73,7 @@ public class DeliverableServiceImpl implements DeliverableService {
             deliverable.setProgress(req.progress());
             if (req.progress() == 100 && deliverable.getCompletedAt() == null) {
                 deliverable.setCompletedAt(LocalDateTime.now());
+                events.publishEvent(new ActivityEvent(ActivityEvent.DELIVERABLE_COMPLETED, deliverable.getProject().getId(), deliverable.getId()));
             } else if (req.progress() < 100) {
                 deliverable.setCompletedAt(null);
             }

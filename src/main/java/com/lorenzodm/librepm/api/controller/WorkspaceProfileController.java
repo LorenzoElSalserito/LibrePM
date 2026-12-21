@@ -1,8 +1,8 @@
 package com.lorenzodm.librepm.api.controller;
 
 import com.lorenzodm.librepm.core.entity.WorkspaceProfile;
-import com.lorenzodm.librepm.repository.UserRepository;
 import com.lorenzodm.librepm.repository.WorkspaceProfileRepository;
+import com.lorenzodm.librepm.service.UserModules;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,11 +15,11 @@ import java.util.Map;
 public class WorkspaceProfileController {
 
     private final WorkspaceProfileRepository profileRepo;
-    private final UserRepository userRepo;
+    private final UserModules modules;
 
-    public WorkspaceProfileController(WorkspaceProfileRepository profileRepo, UserRepository userRepo) {
+    public WorkspaceProfileController(WorkspaceProfileRepository profileRepo, UserModules modules) {
         this.profileRepo = profileRepo;
-        this.userRepo = userRepo;
+        this.modules = modules;
     }
 
     @GetMapping
@@ -34,15 +34,13 @@ public class WorkspaceProfileController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /** Gives the user the profile and switches its modules on or off; the response carries the user's modules. */
     @PutMapping("/users/{userId}/profile")
     public ResponseEntity<Map<String, Object>> assignToUser(
             @PathVariable String userId, @RequestBody Map<String, String> body) {
-        var user = userRepo.findById(userId).orElseThrow();
-        String profileId = body.get("profileId");
-        user.setWorkspaceProfileId(profileId);
-        userRepo.save(user);
-        var profile = profileRepo.findById(profileId).orElseThrow();
-        return ResponseEntity.ok(toMap(profile));
+        Map<String, Object> response = toMap(modules.assignProfile(userId, body.get("profileId")));
+        response.put("modules", modules.of(userId));
+        return ResponseEntity.ok(response);
     }
 
     private Map<String, Object> toMap(WorkspaceProfile p) {

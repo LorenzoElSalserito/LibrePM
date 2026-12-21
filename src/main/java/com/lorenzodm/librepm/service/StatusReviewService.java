@@ -10,6 +10,6 @@ public interface StatusReviewService {
     List<StatusReview> listByProject(String projectId);
     Optional<StatusReview> getLatest(String projectId);
     StatusReview create(StatusReview review);
-    StatusReview update(String id, StatusReview review);
-    void delete(String id);
+    StatusReview update(String projectId, String id, StatusReview review);
+    void delete(String projectId, String id);
 }

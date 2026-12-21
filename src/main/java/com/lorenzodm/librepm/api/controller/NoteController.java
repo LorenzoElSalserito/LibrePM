@@ -1,5 +1,6 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.security.CurrentUser;
 import com.lorenzodm.librepm.api.dto.request.CreateNoteRequest;
 import com.lorenzodm.librepm.api.dto.request.UpdateNoteRequest;
 import com.lorenzodm.librepm.api.dto.response.NoteResponse;
@@ -30,7 +31,7 @@ public class NoteController {
     // DEPRECATED: Use /api/tasks/{id}/notes or /api/projects/{id}/notes
     @PostMapping
     public ResponseEntity<NoteResponse> create(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @RequestParam String parentType,
             @RequestParam String parentId,
             @Valid @RequestBody CreateNoteRequest request) {
@@ -43,7 +44,7 @@ public class NoteController {
     // DEPRECATED: Use specific endpoints or /feed
     @GetMapping
     public ResponseEntity<List<NoteResponse>> list(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @RequestParam(required = false) String parentType,
             @RequestParam(required = false) String parentId,
             @RequestParam(required = false) String search,
@@ -68,7 +69,7 @@ public class NoteController {
     
     @GetMapping("/feed")
     public ResponseEntity<List<NoteResponse>> getFeed(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @RequestParam(defaultValue = "ALL") String scope,
             @RequestParam(required = false) String parentType,
             @RequestParam(required = false) String parentId) {
@@ -79,14 +80,14 @@ public class NoteController {
 
     @GetMapping("/{noteId}")
     public ResponseEntity<NoteResponse> get(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String noteId) {
         return ResponseEntity.ok(noteMapper.toResponse(noteService.get(userId, noteId)));
     }
 
     @PutMapping("/{noteId}")
     public ResponseEntity<NoteResponse> update(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String noteId,
             @Valid @RequestBody UpdateNoteRequest request) {
         return ResponseEntity.ok(noteMapper.toResponse(noteService.update(userId, noteId, request)));
@@ -97,7 +98,7 @@ public class NoteController {
      */
     @GetMapping("/backlinks")
     public ResponseEntity<List<NoteResponse>> getBacklinks(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @RequestParam String entityType,
             @RequestParam String entityId) {
         List<Note> notes = noteService.getBacklinks(userId, entityType, entityId);
@@ -106,14 +107,14 @@ public class NoteController {
 
     @GetMapping("/{noteId}/revisions")
     public ResponseEntity<List<NoteRevision>> getRevisions(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String noteId) {
         return ResponseEntity.ok(noteService.getRevisions(userId, noteId));
     }
 
     @DeleteMapping("/{noteId}")
     public ResponseEntity<Void> delete(
-            @RequestHeader("X-User-Id") String userId,
+            @CurrentUser String userId,
             @PathVariable String noteId) {
         noteService.delete(userId, noteId);
         return ResponseEntity.noContent().build();

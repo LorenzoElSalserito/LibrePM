@@ -1,17 +1,23 @@
 package com.lorenzodm.librepm.service.impl;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lorenzodm.librepm.api.dto.blueprint.*;
 import com.lorenzodm.librepm.api.dto.request.InstantiateTemplateRequest;
+import com.lorenzodm.librepm.api.exception.BadRequestException;
 import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.*;
 import com.lorenzodm.librepm.repository.*;
 import com.lorenzodm.librepm.service.TemplateInstantiationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -22,6 +28,8 @@ import java.util.Map;
 @Service
 @Transactional
 public class TemplateInstantiationServiceImpl implements TemplateInstantiationService {
+
+    private static final Logger log = LoggerFactory.getLogger(TemplateInstantiationServiceImpl.class);
 
     private final ProjectTemplateRepository templateRepository;
     private final ProjectRepository projectRepository;
@@ -74,6 +82,8 @@ public class TemplateInstantiationServiceImpl implements TemplateInstantiationSe
                 .orElseThrow(() -> new ResourceNotFoundException("Template non trovato: " + templateId));
         User owner = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Utente non trovato: " + userId));
+        // Validated before any write: a status the user named but that does not exist is a client error.
+        TaskStatus requestedStatus = isBlank(req.initialStatus()) ? null : requireStatus(req.initialStatus());
 
         // 1. Create the project (PRD-16-BR-002: independent of template)
         Project project = new Project();
@@ -89,11 +99,13 @@ public class TemplateInstantiationServiceImpl implements TemplateInstantiationSe
         projectMemberRepository.save(member);
 
         // 2. Deserialize blueprint
-        TemplateBlueprintDto blueprint = parseBlueprint(template.getStructureJson());
+        TemplateBlueprintDto blueprint = parseBlueprint(templateId, template.getStructureJson());
         if (blueprint == null) return project; // Nothing more to do
 
-        // Resolve default status (TODO: configure via settings or template)
-        TaskStatus defaultStatus = taskStatusRepository.findByNameIgnoreCase("TODO").orElse(null);
+        TaskStatus builtInStatus = taskStatusRepository.findByNameIgnoreCase("TODO").orElse(null);
+        TaskStatus defaultStatus = requestedStatus != null
+                ? requestedStatus
+                : blueprintStatus(blueprint.defaultStatusKey(), builtInStatus);
 
         // Map internal blueprint ID -> Created Task Entity
         Map<String, Task> createdTasksMap = new HashMap<>();
@@ -123,7 +135,7 @@ public class TemplateInstantiationServiceImpl implements TemplateInstantiationSe
                         if (taskDef.description() != null) task.setDescription(taskDef.description());
                         task.setProject(project);
                         task.setParentTask(phaseTask);
-                        task.setStatus(defaultStatus);
+                        task.setStatus(blueprintStatus(taskDef.statusKey(), defaultStatus));
                         // Safe valueOf logic
                         try {
                             if (taskDef.taskType() != null) {
@@ -160,11 +172,10 @@ public class TemplateInstantiationServiceImpl implements TemplateInstantiationSe
 
                 if (fromTask != null && toTask != null) {
                     Dependency dependency = new Dependency();
-                    // dependency.setProject(project); // Removed: Dependency does not have setProject
                     dependency.setPredecessor(fromTask);
                     dependency.setSuccessor(toTask);
                     if (depDef.type() != null) dependency.setType(depDef.type());
-                    if (depDef.lagMinutes() != null) dependency.setLag(depDef.lagMinutes()); // Corrected setLagMinutes -> setLag
+                    if (depDef.lagMinutes() != null) dependency.setLag(depDef.lagMinutes());
                     dependencyRepository.save(dependency);
                 }
             }
@@ -220,15 +231,49 @@ public class TemplateInstantiationServiceImpl implements TemplateInstantiationSe
 
     // --- Private helpers ---
 
-    private TemplateBlueprintDto parseBlueprint(String json) {
+    private TemplateBlueprintDto parseBlueprint(String templateId, String json) {
         if (json == null || json.isBlank() || json.equals("{}")) {
             return null;
         }
         try {
-            return objectMapper.readValue(json, TemplateBlueprintDto.class);
+            JsonNode tree = objectMapper.readTree(json);
+            if (tree.path("phases").path(0).isTextual()) return outline(tree);
+            return objectMapper.treeToValue(tree, TemplateBlueprintDto.class);
         } catch (Exception e) {
-            // Log error in real app
+            log.warn("Template {} has an unreadable blueprint; creating an empty project: {}", templateId, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * The built-in templates describe their plan as an outline: phase names, and under {@code tasks} the task titles of
+     * each phase by name.
+     */
+    private static TemplateBlueprintDto outline(JsonNode tree) {
+        List<TemplatePhaseDto> phases = new ArrayList<>();
+        for (JsonNode phase : tree.path("phases")) {
+            String name = phase.asText();
+            List<TemplateTaskDto> tasks = new ArrayList<>();
+            for (JsonNode title : tree.path("tasks").path(name)) {
+                tasks.add(new TemplateTaskDto(null, title.asText(), null, null, null, null, null));
+            }
+            phases.add(new TemplatePhaseDto(null, name, tasks));
+        }
+        return new TemplateBlueprintDto(null, null, phases, null, null, null, null, null);
+    }
+
+    /** Blueprint keys are template data the user cannot fix: an unknown one falls back, like priorities. */
+    private TaskStatus blueprintStatus(String name, TaskStatus fallback) {
+        if (isBlank(name)) return fallback;
+        return taskStatusRepository.findByNameIgnoreCase(name.trim()).orElse(fallback);
+    }
+
+    private TaskStatus requireStatus(String name) {
+        return taskStatusRepository.findByNameIgnoreCase(name.trim())
+                .orElseThrow(() -> new BadRequestException("Unknown task status: " + name.trim()));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

@@ -37,6 +37,7 @@ import java.util.Set;
 })
 @SQLDelete(sql = "UPDATE tasks SET deleted_at = CURRENT_TIMESTAMP, version = version + 1 WHERE id = ? AND version = ?", verify = org.hibernate.jdbc.Expectation.RowCount.class)
 @Where(clause = "deleted_at IS NULL")
+@jakarta.persistence.EntityListeners(com.lorenzodm.librepm.core.reference.ReferenceNumberListener.class)
 public class Task extends BaseSyncEntity {
 
     /**
@@ -55,7 +56,9 @@ public class Task extends BaseSyncEntity {
         MILESTONE,
         DELIVERABLE_TASK,  // PRD-01-FR-003: task linked to a contractual deliverable
         REVIEW_TASK,       // PRD-01-FR-003: review/approval task
-        FINANCE_TASK       // PRD-01-FR-003: task with financial impact
+        FINANCE_TASK,      // PRD-01-FR-003: task with financial impact
+        BUG,               // PRD-03: defect to fix
+        FEATURE            // PRD-03: new capability to build
     }
 
     /**
@@ -117,6 +120,13 @@ public class Task extends BaseSyncEntity {
     @Column(name = "phase_id", length = 36)
     private String phaseId;
 
+    /** The sprint the task is planned in; none means the backlog. */
+    @Column(name = "sprint_id", length = 36)
+    private String sprintId;
+
+    @Column(name = "version_id", length = 36)
+    private String versionId;
+
     /** Deliverable linkage (FK added when deliverables table is created) */
     @Column(name = "deliverable_id", length = 36)
     private String deliverableId;
@@ -138,6 +148,13 @@ public class Task extends BaseSyncEntity {
     private boolean financeEnabled = false;
 
     /* Planning constraints and critical path (Phase 8.2) */
+
+    /** AUTO: the planning engine moves the task after its predecessors. MANUAL: its dates stay as set. */
+    public enum SchedulingMode { AUTO, MANUAL }
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "scheduling_mode", nullable = false, length = 10)
+    private SchedulingMode schedulingMode = SchedulingMode.AUTO;
 
     @Column(name = "constraint_type", length = 32)
     private String constraintType;
@@ -169,6 +186,10 @@ public class Task extends BaseSyncEntity {
 
     @Column
     private Double actualEffortHours;
+
+    /** How far along the task is, 0-100; null when nobody set it. A done task counts as complete wherever shown. */
+    @Column
+    private Integer progress;
 
     /* Legacy fields (to be refactored) */
     @Column(length = 200)
@@ -230,6 +251,10 @@ public class Task extends BaseSyncEntity {
 
     @Column(nullable = false)
     private int sortOrder = 0;
+
+    /** Number of the task inside its project's register, assigned once at creation. */
+    @Column(name = "reference_number", updatable = false)
+    private Integer referenceNumber;
 
     /* Concurrency Control */
     @Version
@@ -335,6 +360,10 @@ public class Task extends BaseSyncEntity {
     public LocalDate getActualEnd() { return actualEnd; }
     public void setActualEnd(LocalDate actualEnd) { this.actualEnd = actualEnd; }
 
+    public String getSprintId() { return sprintId; }
+    public void setSprintId(String sprintId) { this.sprintId = sprintId; }
+    public String getVersionId() { return versionId; }
+    public void setVersionId(String versionId) { this.versionId = versionId; }
     public String getPhaseId() { return phaseId; }
     public void setPhaseId(String phaseId) { this.phaseId = phaseId; }
     public String getDeliverableId() { return deliverableId; }
@@ -351,6 +380,8 @@ public class Task extends BaseSyncEntity {
     public void setEstimatedEffortHours(Double estimatedEffortHours) { this.estimatedEffortHours = estimatedEffortHours; }
     public Double getActualEffortHours() { return actualEffortHours; }
     public void setActualEffortHours(Double actualEffortHours) { this.actualEffortHours = actualEffortHours; }
+    public Integer getProgress() { return progress; }
+    public void setProgress(Integer progress) { this.progress = progress; }
 
     public String getOwner() { return owner; }
     public void setOwner(String owner) { this.owner = owner; }
@@ -390,6 +421,9 @@ public class Task extends BaseSyncEntity {
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }
+
+    public SchedulingMode getSchedulingMode() { return schedulingMode; }
+    public void setSchedulingMode(SchedulingMode schedulingMode) { this.schedulingMode = schedulingMode; }
 
     public String getConstraintType() { return constraintType; }
     public void setConstraintType(String constraintType) { this.constraintType = constraintType; }
@@ -482,14 +516,6 @@ public class Task extends BaseSyncEntity {
     }
 
     /**
-     * Calculates the total time spent on this task across all focus sessions.
-     * @return Total duration in milliseconds.
-     */
-    public long getTotalFocusTimeMs() {
-        return focusSessions.stream().mapToLong(FocusSession::getDurationMs).sum();
-    }
-
-    /**
      * Checks if the task is overdue based on its deadline.
      * @return true if the deadline has passed and the task is not done.
      */
@@ -508,4 +534,7 @@ public class Task extends BaseSyncEntity {
         this.tags.remove(tag);
         tag.getTasks().remove(this);
     }
+
+    public Integer getReferenceNumber() { return referenceNumber; }
+    public void setReferenceNumber(Integer referenceNumber) { this.referenceNumber = referenceNumber; }
 }

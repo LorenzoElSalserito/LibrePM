@@ -9,7 +9,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 /**
- * Configurazione Spring Security per LibrePM
+ * Spring Security configuration for LibrePM
  *
  * @author Lorenzo DM
  * @since 1.0.0
@@ -22,14 +22,13 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            OAuth2UserProvisioningService oauth2UserProvisioningService,
             AuthProperties authProperties
     ) throws Exception {
 
         http.cors(Customizer.withDefaults());
 
-        // Se auth disabilitata (desktop/dev) -> permetti tutto per non bloccare lo sviluppo,
-        // ma manteniamo CSRF off perché non ha senso senza sessione.
+        // With auth disabled (desktop/dev) allow everything so development is not blocked,
+        // but keep CSRF off since it makes no sense without a session.
         if (!authProperties.isEnabled()) {
             http.csrf(csrf -> csrf.disable());
             http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
@@ -37,41 +36,43 @@ public class SecurityConfig {
             return http.build();
         }
 
-        // Auth abilitata -> session-based con CSRF cookie (XSRF-TOKEN)
+        // Auth enabled: session-based, with the CSRF cookie (XSRF-TOKEN)
         http.csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                // Webhooks come from GitHub or GitLab, without a session: their signature is checked instead.
+                // The other app of the suite presents its pairing token, without a session either, and so do the
+                // programs that call the local API with a personal token.
+                .ignoringRequestMatchers("/api/webhooks/**", "/api/suite/v1/**", "/api/local/v1/**")
         );
 
         http.authorizeHttpRequests(auth -> auth
-                // Endpoint pubblici (sempre accessibili)
+                // Public endpoints (always open)
                 .requestMatchers(
                         "/error",
                         "/actuator/health",
                         "/actuator/info",
-                        "/api/auth/login-url",
                         "/api/auth/csrf",
                         "/api/health"
                 ).permitAll()
-                // Endpoint bootstrap (accessibili senza autenticazione per onboarding)
+                // Bootstrap endpoints (open without authentication, for onboarding)
                 .requestMatchers(
                         "/api/bootstrap",
                         "/api/bootstrap/**"
                 ).permitAll()
-                // Endpoint users base (per lista profili)
+                // Base users endpoint (for the profile list)
                 .requestMatchers(
                         "/api/users"
                 ).permitAll()
-                // OAuth2 e login
-                .requestMatchers("/oauth2/**", "/login/**").permitAll()
-                // Tutti gli altri endpoint API richiedono autenticazione
+                // Signed webhooks from code repositories (signature verified by CodeWebhookController)
+                .requestMatchers("/api/webhooks/**").permitAll()
+                // Suite channel: SuiteTokenFilter requires the token of a pairing (POST /pair is guarded by its code)
+                .requestMatchers("/api/suite/v1/**").permitAll()
+                // Local API: LocalApiFilter requires a personal token while the API is on
+                .requestMatchers("/api/local/v1/**").permitAll()
+                // All other API endpoints require authentication
                 .requestMatchers("/api/**").authenticated()
-                // Richieste statiche (frontend) sempre permesse
+                // Static (frontend) requests are always allowed
                 .anyRequest().permitAll()
-        );
-
-        http.oauth2Login(oauth2 -> oauth2
-                .userInfoEndpoint(userInfo -> userInfo.userService(oauth2UserProvisioningService))
-                .successHandler(new OAuth2LoginSuccessHandler(authProperties))
         );
 
         http.logout(logout -> logout

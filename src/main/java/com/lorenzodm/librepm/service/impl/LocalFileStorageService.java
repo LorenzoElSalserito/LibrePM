@@ -56,7 +56,7 @@ public class LocalFileStorageService implements FileStorageService {
             Files.createDirectories(root);
 
             String id = UUID.randomUUID().toString();
-            String targetName = id + "-" + cleaned;
+            String targetName = id + "-" + tail(cleaned, MAX_STORED_NAME);
             Path target = root.resolve(targetName);
 
             // Copia file
@@ -67,14 +67,8 @@ public class LocalFileStorageService implements FileStorageService {
             // Checksum SHA-256
             String checksum = sha256(target);
 
-            // path relativo (coerente con Asset.filePath)
-            // Nota: salviamo solo il nome file o un path relativo alla root di storage
-            // Qui assumiamo che 'assets/' sia un prefisso virtuale o una sottocartella
-            // Per semplicità, salviamo il nome file come path relativo se è nella root
-            String relative = targetName; 
-
             return new StoredFile(
-                    relative,
+                    targetName,
                     cleaned,
                     file.getContentType(),
                     file.getSize(),
@@ -132,13 +126,22 @@ public class LocalFileStorageService implements FileStorageService {
                 .anyMatch(a -> a.equals(ext.toLowerCase(Locale.ROOT)));
     }
 
+    /** Longest file name shown to users. */
+    static final int MAX_NAME = 200;
+
+    /**
+     * Longest file name on disk. With the 36-character UUID and the dash, the relative path stays within
+     * the 191 characters that a unique utf8mb4 column can index on a shared MariaDB.
+     */
+    static final int MAX_STORED_NAME = 150;
+
     private String sanitizeFileName(String name) {
-        String cleaned = StringUtils.cleanPath(name);
-        cleaned = cleaned.replace("\\", "_").replace("/", "_");
-        if (cleaned.length() > 200) {
-            cleaned = cleaned.substring(cleaned.length() - 200);
-        }
-        return cleaned;
+        return tail(StringUtils.cleanPath(name).replace("\\", "_").replace("/", "_"), MAX_NAME);
+    }
+
+    /** The last {@code max} characters, so the extension survives. */
+    private static String tail(String name, int max) {
+        return name.length() > max ? name.substring(name.length() - max) : name;
     }
 
     private String getExtension(String fileName) {

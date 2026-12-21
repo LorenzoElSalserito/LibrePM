@@ -18,9 +18,6 @@ public interface EffortEstimateRepository extends JpaRepository<EffortEstimate, 
     @Query("SELECT ee FROM EffortEstimate ee WHERE ee.task.id = :taskId AND ee.deletedAt IS NULL ORDER BY ee.estimationDate DESC")
     Optional<EffortEstimate> findLatestByTaskId(@Param("taskId") String taskId);
 
-    @Query("SELECT ee FROM EffortEstimate ee WHERE ee.estimator.id = :userId AND ee.deletedAt IS NULL ORDER BY ee.estimationDate DESC")
-    List<EffortEstimate> findByEstimatorId(@Param("userId") String userId);
-
     @Query("SELECT ee FROM EffortEstimate ee WHERE ee.task.project.id = :projectId AND ee.deletedAt IS NULL ORDER BY ee.estimationDate DESC")
     List<EffortEstimate> findByProjectId(@Param("projectId") String projectId);
 }

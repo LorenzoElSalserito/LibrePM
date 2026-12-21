@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
@@ -18,17 +19,15 @@ import java.nio.file.Paths;
 /**
  * LibrePM Backend Application
  *
- * Architettura:
- * - Offline-first: funziona embedded in Electron
- * - Cloud-ready: stesso codice per servizio web futuro
- * - Porta dinamica: trova porta libera e la salva su file per Electron
- * - Cross-platform: dati salvati in user.home/.librepm
+ * Architecture:
+ * - Offline-first: runs embedded in Electron
+ * - Cloud-ready: same code for a future web service
+ * - Dynamic port: finds a free port and saves it to a file for Electron
+ * - Cross-platform: data stored in user.home/.librepm
  *
- * Modalità operative:
- * - desktop: embedded in Electron, porta dinamica, SQLite locale
- * - web: standalone server, porta fissa, MariaDB remoto
- *CD DESKTOP
- *
+ * Operating modes:
+ * - desktop: embedded in Electron, dynamic port, local SQLite
+ * - web: standalone server, fixed port, remote MariaDB
  *
  * @author Lorenzo DM
  * @since 0.0.0
@@ -40,6 +39,12 @@ public class LibrePMApplication {
 	private static final Logger log = LoggerFactory.getLogger(LibrePMApplication.class);
 
 	public static void main(String[] args) throws Exception {
+        if (java.util.Arrays.asList(args).contains("--check-database")) {
+            var result = com.lorenzodm.librepm.migration.DatabaseConnectionProbe.inspect(
+                    System.getenv("LIBREPM_DB_URL"), System.getenv("LIBREPM_DB_USERNAME"), System.getenv("LIBREPM_DB_PASSWORD"));
+            System.out.println("LIBREPM_DATABASE_RESULT=" + new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(result));
+            return;
+        }
         if (java.util.Arrays.asList(args).contains("--provision-mariadb")) {
             var report = com.lorenzodm.librepm.migration.MariaDbProvisioner.provision();
             log.info("MariaDB provisioned: {} tables, {} rows", report.tables(), report.rows());
@@ -48,7 +53,7 @@ public class LibrePMApplication {
 		// 1. Configura Data Path Cross-Platform
 		String dataPath = setupDataPath();
 		
-		// Imposta property per Spring (usata in application.yml)
+		// Sets the property for Spring (used in application.yml)
 		System.setProperty("librepm.data.path", dataPath);
 		
 		// Banner custom
@@ -58,14 +63,14 @@ public class LibrePMApplication {
 	}
 
 	/**
-	 * Calcola e prepara la cartella dati dell'applicazione.
-	 * Usa ~/.librepm su Linux/Mac e C:\Users\User\.librepm su Windows.
+	 * Computes and prepares the application data folder.
+	 * Uses ~/.librepm on Linux/Mac and C:\Users\User\.librepm on Windows.
 	 */
 	private static String setupDataPath() {
 		String userHome = System.getProperty("user.home");
 		String appFolderName = ".librepm";
 		
-		// Su Windows potremmo voler usare AppData, ma .librepm in user home è standard e sicuro
+		// On Windows AppData could be used, but .librepm in the user home is standard and safe
 		String configured = System.getProperty("librepm.data.path");
         if (configured == null || configured.isBlank()) configured = System.getenv("LIBREPM_DATA_PATH");
         String appPath = configured == null || configured.isBlank()
@@ -75,10 +80,10 @@ public class LibrePMApplication {
 		if (!appDir.exists()) {
 			boolean created = appDir.mkdirs();
 			if (created) {
-				System.out.println("✅ Creata cartella dati: " + appPath);
+				System.out.println("Data folder created: " + appPath);
 			} else {
-				System.err.println("❌ Errore creazione cartella dati: " + appPath);
-				// Fallback alla directory corrente in caso di disastro
+				System.err.println("Could not create the data folder: " + appPath);
+				// Fall back to the current directory if everything else fails
 				return "./data";
 			}
 		}
@@ -87,8 +92,7 @@ public class LibrePMApplication {
 	}
 
 	/**
-	 * Listener per evento ApplicationReady
-	 * Scrive la porta dinamica su file per comunicazione con Electron
+	 * Writes the dynamic port to a file for Electron.
 	 */
 	@Bean
 	ApplicationListener<ApplicationReadyEvent> applicationReadyListener(
@@ -107,10 +111,8 @@ public class LibrePMApplication {
 				log.info("🔌 Porta: {}", port);
 				log.info("💾 Data path: {}", dataPath);
 
-				// Assicurati che le sottodirectory esistano
 				ensureDirectories(dataPath);
 
-				// Se modalità desktop, salva porta su file
 				if ("desktop".equals(mode)) {
 					portManager.savePortToFile(Integer.parseInt(port));
 					log.info("✅ Porta salvata su file config per Electron");
@@ -125,9 +127,14 @@ public class LibrePMApplication {
 		};
 	}
 
-	/**
-	 * Crea directory necessarie se non esistono
-	 */
+	/** At a graceful stop, the port file of the desktop mode goes with the port it named. */
+	@Bean
+	ApplicationListener<ContextClosedEvent> portFileCleanup(Environment environment, PortManager portManager) {
+		return event -> {
+			if ("desktop".equals(environment.getProperty("librepm.mode", "desktop"))) portManager.cleanupPortFile();
+		};
+	}
+
 	private void ensureDirectories(String dataPath) {
 		try {
 			Path root = Paths.get(dataPath);

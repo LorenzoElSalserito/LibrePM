@@ -2,17 +2,12 @@ package com.lorenzodm.librepm.api.dto.response;
 
 import java.time.Instant;
 
+/** A running timer: the task it measures and when it started. */
 public record FocusSessionResponse(
         String id,
-        Instant startedAt,
-        Instant endedAt,
-        long durationMs,
-        String notes,
-        String sessionType,
-        Instant createdAt,
-        Instant lastSyncedAt,
-        String syncStatus,
         String taskId,
+        String taskTitle,
+        String projectId,
         String userId,
-        boolean running
+        Instant startedAt
 ) {}

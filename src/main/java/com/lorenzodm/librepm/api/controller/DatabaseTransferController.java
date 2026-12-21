@@ -5,7 +5,7 @@ import com.lorenzodm.librepm.api.dto.response.DatabaseStatusResponse;
 import com.lorenzodm.librepm.service.DatabaseTransferService;
 import com.lorenzodm.librepm.service.EncryptionService;
 import com.lorenzodm.librepm.service.EventJournalService;
-import org.springframework.core.io.ByteArrayResource;
+import com.lorenzodm.librepm.service.FullBackupService;
 import org.springframework.core.io.InputStreamResource;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
@@ -24,14 +24,17 @@ public class DatabaseTransferController {
     private final DatabaseTransferService databaseTransferService;
     private final EncryptionService encryptionService;
     private final EventJournalService eventJournalService;
+    private final FullBackupService fullBackup;
 
     /** Marker written into encrypted backups so the importer can recognise them. */
     public static final String ENCRYPTED_FORMAT = "librepm-encrypted-db";
 
     public DatabaseTransferController(DatabaseTransferService databaseTransferService,
                                       EncryptionService encryptionService,
-                                      EventJournalService eventJournalService) {
+                                      EventJournalService eventJournalService,
+                                      FullBackupService fullBackup) {
         this.databaseTransferService = databaseTransferService;
+        this.fullBackup = fullBackup;
         this.encryptionService = encryptionService;
         this.eventJournalService = eventJournalService;
     }
@@ -52,14 +55,17 @@ public class DatabaseTransferController {
             @RequestParam(name = "includeAssets", defaultValue = "false") boolean includeAssets
     ) {
         DatabaseTransferService.ExportedFile exported;
+        InputStreamResource resource;
 
         if ("zip".equalsIgnoreCase(format)) {
-            exported = databaseTransferService.exportZip(includeAssets);
+            FullBackupService.Exported backup = fullBackup.export(includeAssets);
+            exported = new DatabaseTransferService.ExportedFile(backup.path(), "application/zip", backup.downloadName());
+            resource = new InputStreamResource(fullBackup.download(backup.path()));
         } else {
             exported = databaseTransferService.exportDbSnapshot();
+            resource = databaseTransferService.asResource(exported.path());
         }
 
-        InputStreamResource resource = databaseTransferService.asResource(exported.path());
         eventJournalService.record("DB_EXPORT", "DATABASE", null, "{\"format\":\"" + format + "\"}", null);
 
         return ResponseEntity.ok()
@@ -82,6 +88,24 @@ public class DatabaseTransferController {
         try (var in = request.getInputStream()) {
             return importResult(databaseTransferService.importDbStream(in));
         }
+    }
+
+    /**
+     * Restores a full backup (ZIP of {@code format=zip}): every file is checked against the manifest before anything
+     * is staged; the database and, when the backup has them, the attachments replace the current ones at the next
+     * start. A refused backup answers 400 with the first difference ({@code BACKUP_CHECKSUM}, {@code BACKUP_MISSING_FILE},
+     * {@code BACKUP_EXTRA_FILE}, ...), or 409 {@code BACKUP_NO_SPACE}.
+     */
+    @PostMapping(value = "/restore", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    public ResponseEntity<Map<String, Object>> restore(HttpServletRequest request) throws java.io.IOException {
+        FullBackupService.Restored restored;
+        try (var in = request.getInputStream()) {
+            restored = fullBackup.restore(in);
+        }
+        eventJournalService.record("DB_RESTORE", "DATABASE", null,
+                "{\"files\":" + restored.files() + ",\"assets\":" + restored.includesAssets() + "}", null);
+        return ResponseEntity.ok(Map.of("accepted", true, "appliedOnNextStart", true, "files", restored.files(),
+                "bytes", restored.bytes(), "includesAssets", restored.includesAssets()));
     }
 
     private ResponseEntity<DatabaseImportResponse> importResult(DatabaseImportResponse result) {

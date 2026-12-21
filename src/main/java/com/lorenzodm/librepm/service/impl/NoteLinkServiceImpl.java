@@ -1,5 +1,6 @@
 package com.lorenzodm.librepm.service.impl;
 
+import com.lorenzodm.librepm.service.PermissionChecker;
 import com.lorenzodm.librepm.api.dto.request.CreateNoteLinkRequest;
 import com.lorenzodm.librepm.api.exception.ConflictException;
 import com.lorenzodm.librepm.api.exception.OwnershipViolationException;
@@ -8,9 +9,9 @@ import com.lorenzodm.librepm.core.entity.Note;
 import com.lorenzodm.librepm.core.entity.NoteLink;
 import com.lorenzodm.librepm.repository.NoteLinkRepository;
 import com.lorenzodm.librepm.repository.NoteRepository;
-import com.lorenzodm.librepm.repository.ProjectMemberRepository;
 import com.lorenzodm.librepm.service.NoteLinkService;
 import com.lorenzodm.librepm.service.NoteService;
+import com.lorenzodm.librepm.service.NoteVisibility;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -28,14 +29,16 @@ public class NoteLinkServiceImpl implements NoteLinkService {
     private final NoteLinkRepository noteLinkRepository;
     private final NoteRepository noteRepository;
     private final NoteService noteService;
-    private final ProjectMemberRepository projectMemberRepository;
+    private final PermissionChecker permissions;
+    private final NoteVisibility visibility;
 
     public NoteLinkServiceImpl(NoteLinkRepository noteLinkRepository, NoteRepository noteRepository,
-                               NoteService noteService, ProjectMemberRepository projectMemberRepository) {
+                               NoteService noteService, PermissionChecker permissions, NoteVisibility visibility) {
+        this.visibility = visibility;
         this.noteLinkRepository = noteLinkRepository;
         this.noteRepository = noteRepository;
         this.noteService = noteService;
-        this.projectMemberRepository = projectMemberRepository;
+        this.permissions = permissions;
     }
 
     @Override
@@ -43,7 +46,7 @@ public class NoteLinkServiceImpl implements NoteLinkService {
         log.debug("Creazione link nota: note={}, type={}, entity={}", 
                 request.noteId(), request.linkedEntityType(), request.linkedEntityId());
 
-        // ANTI-IDOR: accesso al contesto, poi solo l'autore collega la propria nota
+        // ANTI-IDOR: check context access, then only the author can link their own note
         Note note = noteService.get(userId, request.noteId());
         requireOwner(userId, note);
 
@@ -77,11 +80,12 @@ public class NoteLinkServiceImpl implements NoteLinkService {
     @Transactional(readOnly = true)
     public List<NoteLink> findByLinkedEntity(String userId, String entityType, String entityId) {
         NoteLink.LinkedEntityType type = NoteLink.LinkedEntityType.valueOf(entityType.toUpperCase());
-        Set<String> projectIds = projectMemberRepository.findByUserId(userId).stream()
-                .map(pm -> pm.getProject().getId())
-                .collect(Collectors.toSet());
+        Set<String> projectIds = permissions.readableProjects(userId);
+        // A note kept from this reader (team or chosen roles) does not show up here either.
+        var readable = visibility.readableBy(userId);
         return noteLinkRepository.findByLinkedEntity(type, entityId).stream()
-                .filter(link -> link.getNote().getDeletedAt() == null && projectIds.contains(link.getNote().getProjectId()))
+                .filter(link -> link.getNote().getDeletedAt() == null && projectIds.contains(link.getNote().getProjectId())
+                        && readable.test(link.getNote()))
                 .collect(Collectors.toList());
     }
 
@@ -94,9 +98,11 @@ public class NoteLinkServiceImpl implements NoteLinkService {
         noteLinkRepository.delete(link);
     }
 
+    /** The author links their note while they may still write notes in its project, as for editing it. */
     private void requireOwner(String userId, Note note) {
         if (!note.getOwner().getId().equals(userId)) {
             throw new OwnershipViolationException("Non puoi modificare i collegamenti di una nota di un altro utente");
         }
+        if (note.getProjectId() != null) permissions.requirePermission(userId, note.getProjectId(), "NOTE_WRITE");
     }
 }

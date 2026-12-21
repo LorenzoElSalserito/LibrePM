@@ -10,6 +10,4 @@ import java.util.Optional;
 public interface ProjectCharterRepository extends JpaRepository<ProjectCharter, String> {
 
     Optional<ProjectCharter> findByProjectId(String projectId);
-
-    boolean existsByProjectId(String projectId);
 }

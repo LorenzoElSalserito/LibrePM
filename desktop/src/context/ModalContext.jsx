@@ -1,13 +1,13 @@
-import React, { createContext, useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 
-export const ModalContext = createContext(null);
+import { ModalContext } from "./modal.js";
 
 export function ModalProvider({ children }) {
   const [modal, setModal] = useState(null);
   const previousFocusElement = useRef(null); // <-- Per salvare il focus
 
   const showModal = useCallback((Component, props = {}) => {
-    previousFocusElement.current = document.activeElement; // Salva l'elemento attivo
+    previousFocusElement.current = document.activeElement;
     setModal({ Component, props });
   }, []);
 

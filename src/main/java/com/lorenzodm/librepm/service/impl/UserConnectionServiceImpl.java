@@ -8,6 +8,7 @@ import com.lorenzodm.librepm.core.entity.User;
 import com.lorenzodm.librepm.core.entity.UserConnection;
 import com.lorenzodm.librepm.repository.UserConnectionRepository;
 import com.lorenzodm.librepm.repository.UserRepository;
+import com.lorenzodm.librepm.repository.WatcherRepository;
 import com.lorenzodm.librepm.service.NotificationService;
 import com.lorenzodm.librepm.service.UserConnectionService;
 import org.springframework.stereotype.Service;
@@ -23,11 +24,14 @@ public class UserConnectionServiceImpl implements UserConnectionService {
     private final UserConnectionRepository connectionRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final WatcherRepository watcherRepository;
 
-    public UserConnectionServiceImpl(UserConnectionRepository connectionRepository, UserRepository userRepository, NotificationService notificationService) {
+    public UserConnectionServiceImpl(UserConnectionRepository connectionRepository, UserRepository userRepository,
+                                     NotificationService notificationService, WatcherRepository watcherRepository) {
         this.connectionRepository = connectionRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.watcherRepository = watcherRepository;
     }
 
     @Override
@@ -55,7 +59,9 @@ public class UserConnectionServiceImpl implements UserConnectionService {
             Notification.NotificationType.CONNECTION_REQUEST,
             requester.getDisplayName() + " ti ha inviato una richiesta di connessione",
             "USER",
-            requester.getId()
+            requester.getId(),
+            null,
+            null
         );
     }
 
@@ -82,7 +88,9 @@ public class UserConnectionServiceImpl implements UserConnectionService {
             Notification.NotificationType.CONNECTION_ACCEPTED,
             conn.getTarget().getDisplayName() + " ha accettato la tua richiesta di connessione",
             "USER",
-            conn.getTarget().getId()
+            conn.getTarget().getId(),
+            null,
+            null
         );
     }
 
@@ -203,6 +211,7 @@ public class UserConnectionServiceImpl implements UserConnectionService {
         }
 
         // Hard delete: ghost users are fictional, no need to keep them
+        watcherRepository.deleteByUserId(ghost.getId());
         userRepository.delete(ghost);
     }
 }

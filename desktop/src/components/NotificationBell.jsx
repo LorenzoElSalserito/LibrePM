@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
+import { localeTag } from "../utils/format.js";
+import { notificationTarget, notificationText, notificationTitle, openLabel, reasonOf } from "../utils/notifications.js";
+import { openTarget } from "../utils/navigation.js";
 
 export default function NotificationBell({ shell = null }) {
     const { t } = useTranslation();
@@ -40,6 +43,19 @@ export default function NotificationBell({ shell = null }) {
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
+
+    // Escape closes the list and gives focus back to the bell.
+    const bellRef = useRef(null);
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const close = (event) => {
+            if (event.key !== "Escape") return;
+            setIsOpen(false);
+            bellRef.current?.focus();
+        };
+        document.addEventListener("keydown", close);
+        return () => document.removeEventListener("keydown", close);
+    }, [isOpen]);
 
     const toggleDropdown = async () => {
         if (!isOpen) {
@@ -84,81 +100,40 @@ export default function NotificationBell({ shell = null }) {
         }
     };
 
-    const canOpen = (n) => Boolean(shell) && ['FILE_ADDED', 'NEW_NOTE'].includes(n.type) && Boolean(n.referenceId);
-
-    const selectProject = (projectId) => {
-        const project = shell?.projects?.find(p => p.id === projectId);
-        if (project) shell.setCurrentProject(project);
-    };
-
-    // Opens what the notification is about: the task (planner) or the project (dashboard files).
-    const openNotification = async (n) => {
+    // Opens what the notification is about, in its project.
+    const openNotification = (n) => {
         setIsOpen(false);
         markAsRead(n.id);
-        try {
-            if (n.type === 'NEW_NOTE') {
-                shell.navigate("notes", n.referenceType === 'TASK' ? { taskId: n.referenceId } : { projectId: n.referenceId });
-            } else if (n.referenceType === 'TASK') {
-                const files = await librepm.attachmentsListForTask(n.referenceId).catch(() => []);
-                if (files?.[0]?.projectId) selectProject(files[0].projectId);
-                shell.navigate("planner", { taskId: n.referenceId });
-            } else {
-                selectProject(n.referenceId);
-                shell.navigate("dashboard", { projectId: n.referenceId });
-            }
-        } catch (e) {
-            console.error("Error opening notification:", e);
-        }
+        openTarget(shell, notificationTarget(n));
     };
 
-    const getNotificationIcon = (type) => {
-        switch (type) {
-            case 'NEW_NOTE':
-                return <i className="bi bi-chat-square-text text-primary fs-5"></i>;
-            case 'FILE_ADDED':
-                return <i className="bi bi-paperclip text-success fs-5" aria-hidden="true"></i>;
-            case 'CONNECTION_REQUEST':
-                return <i className="bi bi-person-plus text-warning fs-5"></i>;
-            case 'CONNECTION_ACCEPTED':
-                return <i className="bi bi-check-circle text-success fs-5"></i>;
-            default:
-                return <i className="bi bi-info-circle text-secondary fs-5"></i>;
-        }
-    };
-
-    const getNotificationTitle = (type) => {
-        switch (type) {
-            case 'NEW_NOTE':
-                return t("New comment");
-            case 'FILE_ADDED':
-                return t("New file");
-            case 'CONNECTION_REQUEST':
-                return t("Incoming Requests");
-            case 'CONNECTION_ACCEPTED':
-                return t("Success");
-            default:
-                return t("Notification");
-        }
+    const showAll = () => {
+        setIsOpen(false);
+        shell.navigate("notifications");
     };
 
     return (
         <div className="position-relative" ref={dropdownRef}>
-            <button 
-                className="btn btn-link text-dark position-relative p-2" 
+            <button
+                ref={bellRef}
+                type="button"
+                className="btn jl-cmd-btn position-relative"
                 onClick={toggleDropdown}
                 title={t("Notifications")}
+                aria-label={t("Notifications")}
+                aria-expanded={isOpen}
             >
-                <i className="bi bi-bell fs-5"></i>
+                <i className="bi bi-bell" aria-hidden="true"></i>
                 {unreadCount > 0 && (
-                    <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style={{ fontSize: '0.6rem' }}>
+                    <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger notification-badge">
                         {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                 )}
             </button>
 
             {isOpen && (
-                <div className="card shadow position-absolute end-0 mt-2" style={{ width: '320px', zIndex: 1050, maxHeight: '400px', overflow: 'hidden' }}>
-                    <div className="card-header bg-white d-flex justify-content-between align-items-center py-2">
+                <div className="card position-absolute end-0 mt-2 notification-popover" role="region" aria-label={t("Notifications")}>
+                    <div className="card-header d-flex justify-content-between align-items-center py-2">
                         <h6 className="mb-0 fw-bold small">{t("Notifications")}</h6>
                         {notifications.length > 0 && (
                             <button className="btn btn-link btn-sm p-0 text-decoration-none small" onClick={markAllRead}>
@@ -166,7 +141,7 @@ export default function NotificationBell({ shell = null }) {
                             </button>
                         )}
                     </div>
-                    <div className="list-group list-group-flush overflow-auto" style={{ maxHeight: '350px' }}>
+                    <div className="list-group list-group-flush notification-popover-list">
                         {loading ? (
                             <div className="p-3 text-center text-muted small">{t("Loading...")}</div>
                         ) : notifications.length === 0 ? (
@@ -176,21 +151,21 @@ export default function NotificationBell({ shell = null }) {
                                 <div key={n.id} className="list-group-item list-group-item-action p-3">
                                     <div className="d-flex w-100 justify-content-between mb-1 align-items-center">
                                         <div className="d-flex align-items-center gap-2">
-                                            {getNotificationIcon(n.type)}
-                                            <small className="fw-bold">{getNotificationTitle(n.type)}</small>
+                                            <i className={`bi ${reasonOf(n.type).icon} notification-icon`} aria-hidden="true"></i>
+                                            <small className="fw-bold">{notificationTitle(n, t)}</small>
                                         </div>
-                                        <small className="text-muted" style={{fontSize: '0.7rem'}}>
-                                            {new Date(n.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                        <small className="text-muted notification-popover-time">
+                                            {new Date(n.createdAt).toLocaleString(localeTag(), {day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit'})}
                                         </small>
                                     </div>
-                                    <p className="mb-1 small text-break ps-4">{n.message}</p>
+                                    <p className="mb-1 small text-break ps-4">{notificationText(n, t)}</p>
                                     <div className="mt-2 d-flex justify-content-end gap-2">
-                                        {canOpen(n) && (
-                                            <button className="btn btn-sm btn-outline-primary py-0 px-2" style={{fontSize: '0.7rem'}} onClick={(e) => { e.stopPropagation(); openNotification(n); }}>
-                                                {n.type === 'FILE_ADDED' ? t("Open files") : t("Open")}
+                                        {shell && notificationTarget(n) && (
+                                            <button type="button" className="btn btn-sm btn-outline-primary notification-popover-action" onClick={(e) => { e.stopPropagation(); openNotification(n); }}>
+                                                {openLabel(n, t)}
                                             </button>
                                         )}
-                                        <button className="btn btn-sm btn-outline-secondary py-0 px-2" style={{fontSize: '0.7rem'}} onClick={(e) => { e.stopPropagation(); markAsRead(n.id); }}>
+                                        <button type="button" className="btn btn-sm btn-outline-secondary notification-popover-action" onClick={(e) => { e.stopPropagation(); markAsRead(n.id); }}>
                                             {t("Mark as read")}
                                         </button>
                                     </div>
@@ -198,6 +173,13 @@ export default function NotificationBell({ shell = null }) {
                             ))
                         )}
                     </div>
+                    {shell && (
+                        <div className="card-footer py-2 text-center">
+                            <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none small" onClick={showAll}>
+                                {t("notifications.all")}
+                            </button>
+                        </div>
+                    )}
                 </div>
             )}
         </div>

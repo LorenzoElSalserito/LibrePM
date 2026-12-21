@@ -30,7 +30,6 @@ public class ExecutiveDashboardServiceImpl implements ExecutiveDashboardService 
     private final RiskRegisterEntryService riskService;
     private final OkrService okrService;
     private final VarianceService varianceService;
-    private final WorkloadService workloadService;
     private final TaskRepository taskRepository;
 
     private final ProjectCharterMapper charterMapper;
@@ -45,7 +44,6 @@ public class ExecutiveDashboardServiceImpl implements ExecutiveDashboardService 
             RiskRegisterEntryService riskService,
             OkrService okrService,
             VarianceService varianceService,
-            WorkloadService workloadService,
             TaskRepository taskRepository,
             ProjectCharterMapper charterMapper,
             DeliverableMapper deliverableMapper,
@@ -57,7 +55,6 @@ public class ExecutiveDashboardServiceImpl implements ExecutiveDashboardService 
         this.riskService = riskService;
         this.okrService = okrService;
         this.varianceService = varianceService;
-        this.workloadService = workloadService;
         this.taskRepository = taskRepository;
         this.charterMapper = charterMapper;
         this.deliverableMapper = deliverableMapper;
@@ -107,19 +104,9 @@ public class ExecutiveDashboardServiceImpl implements ExecutiveDashboardService 
         // Project status — derive from variance or deliverable risk
         String projectStatus = deriveProjectStatus(latestVariance, risks);
 
-        // Workload — check overbooking for the current month
+        // No count of overbooked people: overload per person is for those who manage the team (PRD-08), never in a
+        // management summary.
         LocalDate today = LocalDate.now();
-        LocalDate monthEnd = today.withDayOfMonth(today.lengthOfMonth());
-        List<WorkloadSliceResponse> workloadSlices;
-        int overbookedUsersCount = 0;
-        try {
-            workloadSlices = workloadService.getProjectWorkload(userId, projectId, today, monthEnd);
-            overbookedUsersCount = (int) workloadSlices.stream()
-                    .filter(WorkloadSliceResponse::isOverbooked)
-                    .count();
-        } catch (Exception ignored) {
-            // No members or allocations yet
-        }
 
         // Task metrics
         Double completionPct = taskRepository.getCompletionPercentage(projectId);
@@ -138,7 +125,6 @@ public class ExecutiveDashboardServiceImpl implements ExecutiveDashboardService 
                 highImpactRisks,
                 okrResponses,
                 latestVariance,
-                overbookedUsersCount,
                 completionPercentage,
                 overdueTaskCount
         );

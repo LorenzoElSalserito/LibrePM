@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface ActualCostRecordRepository extends JpaRepository<ActualCostRecord, String> {
     List<ActualCostRecord> findByBudgetLineIdOrderByCostDateDesc(String budgetLineId);
+
+    List<ActualCostRecord> findByBudgetLineIdInOrderByCostDateDesc(java.util.Collection<String> budgetLineIds);
 }

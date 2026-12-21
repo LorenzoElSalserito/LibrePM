@@ -44,17 +44,17 @@ public class WbsNodeServiceImpl implements WbsNodeService {
         node.setSortOrder(req.sortOrder() != null ? req.sortOrder() : 0);
 
         if (req.parentId() != null && !req.parentId().isBlank()) {
-            WbsNode parent = wbsNodeRepository.findById(req.parentId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Nodo padre non trovato"));
+            WbsNode parent = getById(userId, projectId, req.parentId());
             node.setParent(parent);
         }
 
         if (req.taskId() != null && !req.taskId().isBlank()) {
-            Task task = taskRepository.findById(req.taskId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Task non trovato"));
+            Task task = projectTask(projectId, req.taskId());
             node.setTask(task);
         }
-        
+        // The code column is NOT NULL: a provisional value until the renumbering below gives the real one.
+        node.setWbsCode("");
+
         node = wbsNodeRepository.save(node);
         regenerateCodes(projectId); // Regenerate after creation
         return node;
@@ -91,8 +91,7 @@ public class WbsNodeServiceImpl implements WbsNodeService {
             if (req.parentId().isBlank()) {
                 node.setParent(null);
             } else {
-                WbsNode parent = wbsNodeRepository.findById(req.parentId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Nodo padre non trovato"));
+                WbsNode parent = getById(userId, projectId, req.parentId());
                 node.setParent(parent);
             }
         }
@@ -101,8 +100,7 @@ public class WbsNodeServiceImpl implements WbsNodeService {
             if (req.taskId().isBlank()) {
                 node.setTask(null);
             } else {
-                Task task = taskRepository.findById(req.taskId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Task non trovato"));
+                Task task = projectTask(projectId, req.taskId());
                 node.setTask(task);
             }
         }
@@ -143,5 +141,12 @@ public class WbsNodeServiceImpl implements WbsNodeService {
                 assignCodes(children, code, allNodes);
             }
         }
+    }
+
+    /** A task of this project only: the node shows its title, so one of another project is reported as missing. */
+    private Task projectTask(String projectId, String taskId) {
+        return taskRepository.findById(taskId)
+                .filter(task -> task.getProject() != null && projectId.equals(task.getProject().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Task non trovato"));
     }
 }

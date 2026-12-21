@@ -1,6 +1,6 @@
 {
   "name": "librepm",
-  "version": "0.2.0",
+  "version": "0.2.27",
   "description": "LibrePM - European Project Governance Platform",
   "license": "AGPL-3.0-only",
   "author": {
@@ -14,9 +14,9 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
-    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "dev": "node scripts/dev.cjs",
     "dev:renderer": "vite",
-    "dev:electron": "wait-on http://localhost:5173 && electron .",
+    "dev:electron": "wait-on --timeout 120000 http://127.0.0.1:5173 && electron .",
     "build": "vite build",
     "build:jre": "node scripts/build-jre.cjs",
     "version:bump": "node scripts/version-bump.cjs",
@@ -27,18 +27,27 @@
     "prepare:desktop": "npm run build:jre && npm run build && node scripts/prepare-self-contained.cjs",
     "prebuild:all": "npm run prepare:backend && npm run prepare:desktop",
     "build:unpack": "npm run package:prepare && electron-builder --dir",
-    "build:win": "npm run version:bump && npm run package:prepare && electron-builder --win",
-    "build:mac": "npm run version:bump && npm run package:prepare && electron-builder --mac",
-    "build:linux": "npm run version:bump && npm run package:prepare && electron-builder --linux",
-    "dist": "npm run version:bump && npm run package:prepare && electron-builder",
+    "build:win": "npm run version:bump -- --no-bump && npm run package:prepare && electron-builder --win",
+    "build:mac": "npm run version:bump -- --no-bump && npm run package:prepare && electron-builder --mac",
+    "build:linux": "npm run version:bump -- --no-bump && npm run package:prepare && electron-builder --linux",
+    "dist": "npm run version:bump -- --no-bump && npm run package:prepare && electron-builder",
     "dist:win": "npm run build:win",
     "dist:mac": "npm run build:mac",
     "dist:linux": "npm run build:linux",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "postinstall": "electron-builder install-app-deps",
     "preview": "vite preview",
-    "test": "node --test test/release-packaging.test.mjs",
-    "test:e2e": "playwright test"
+    "test": "node --test test",
+    "test:e2e": "playwright test",
+    "dev:reset": "node scripts/dev-workspace.cjs",
+    "typecheck": "tsc -p tsconfig.tools.json",
+    "format": "prettier --write scripts/dev.cjs scripts/dev-workspace.cjs scripts/check-e2e-report.cjs tsconfig.tools.json .prettierrc.json scripts/certify-sprint00.cjs scripts/process-group.cjs src/utils/workspace-status.js src/utils/support.js",
+    "format:check": "prettier --check scripts/dev.cjs scripts/dev-workspace.cjs scripts/check-e2e-report.cjs tsconfig.tools.json .prettierrc.json scripts/certify-sprint00.cjs scripts/process-group.cjs src/utils/workspace-status.js src/utils/support.js",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
+    "test:e2e:check": "node scripts/check-e2e-report.cjs",
+    "certify": "node scripts/certify-sprint00.cjs",
+    "certify:sprint00": "node scripts/certify-sprint00.cjs",
+    "certify:sprint00A": "node scripts/certify-sprint00.cjs --sprint=00A"
   },
   "dependencies": {
     "@uiw/react-md-editor": "^4.0.4",
@@ -60,23 +69,35 @@
     "react-tooltip": "^5.26.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "8.57.1",
     "@playwright/test": "^1.64.1",
+    "@types/node": "20.19.39",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
-    "concurrently": "^8.2.2",
     "electron": "^32.3.3",
     "electron-builder": "^25.0.5",
     "eslint": "^8.57.0",
-    "eslint-plugin-react": "^7.34.3",
     "eslint-plugin-react-hooks": "^4.6.2",
     "eslint-plugin-react-refresh": "^0.4.7",
+    "globals": "15.15.0",
+    "prettier": "3.6.2",
     "sass-embedded": "^1.98.0",
+    "typescript": "5.9.3",
     "vite": "^5.4.2",
     "wait-on": "^7.2.0"
   },
   "build": {
     "appId": "com.lorenzodm.librepm",
+    "protocols": [
+      {
+        "name": "LibrePM link",
+        "schemes": [
+          "librepm"
+        ]
+      }
+    ],
     "productName": "LibrePM",
     "artifactName": "librepm_v${version}.${ext}",
     "executableName": "librepm",
@@ -86,7 +107,9 @@
     },
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "src/styles/tokens.css",
+      "src/assets/fonts/**/*"
     ],
     "afterAllArtifactBuild": "scripts/after-all-artifact-build.cjs",
     "extraResources": [
@@ -104,6 +127,17 @@
       {
         "from": "../LICENSE",
         "to": "LICENSE"
+      },
+      {
+        "from": "build-resources/sbom",
+        "to": "sbom"
+      },
+      {
+        "from": "src/assets/fonts/outfit",
+        "to": "licenses/outfit",
+        "filter": [
+          "OFL.txt"
+        ]
       }
     ],
     "mac": {
@@ -173,7 +207,6 @@
       "category": "Office",
       "target": [
         "AppImage",
-        "snap",
         "deb",
         "rpm"
       ],
@@ -195,9 +228,6 @@
         "--replaces",
         "librepm-desktop < 0.1.6"
       ]
-    },
-    "snap": {
-      "summary": "European project governance platform"
     }
   }
 }

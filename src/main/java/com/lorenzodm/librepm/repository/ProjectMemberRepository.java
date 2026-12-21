@@ -14,8 +14,7 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Pr
     List<ProjectMember> findByUserId(String userId);
     Optional<ProjectMember> findByProjectIdAndUserId(String projectId, String userId);
     
-    /**
-     * Verifica efficiente se un utente è membro di un progetto.
-     */
     boolean existsByProjectIdAndUserId(String projectId, String userId);
+
+    long countBySystemRoleId(String systemRoleId);
 }

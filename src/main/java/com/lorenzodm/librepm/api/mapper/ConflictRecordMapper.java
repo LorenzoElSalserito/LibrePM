@@ -2,6 +2,7 @@ package com.lorenzodm.librepm.api.mapper;
 
 import com.lorenzodm.librepm.api.dto.response.ConflictRecordResponse;
 import com.lorenzodm.librepm.core.entity.ConflictRecord;
+import com.lorenzodm.librepm.service.impl.ConflictResolutionServiceImpl;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -22,7 +23,8 @@ public class ConflictRecordMapper {
                 cr.getResolution(),
                 cr.getResolvedAt(),
                 cr.getResolvedBy(),
-                cr.getCreatedAt()
+                cr.getCreatedAt(),
+                ConflictResolutionServiceImpl.writable(cr.getEntityType())
         );
     }
 }

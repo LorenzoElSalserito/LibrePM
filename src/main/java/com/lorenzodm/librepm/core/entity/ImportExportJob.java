@@ -23,7 +23,11 @@ public class ImportExportJob extends BaseSyncEntity {
         EXPORT_JSON,
         EXPORT_CHARTER_JSON,
         IMPORT_CSV_TASKS,
-        EXPORT_ICS_SNAPSHOT
+        EXPORT_ICS_SNAPSHOT,
+        IMPORT_USERS,
+        IMPORT_EXTERNAL_TASKS,
+        IMPORT_WIKI,
+        IMPORT_WORKSPACE_PACKAGE
     }
 
     public enum JobStatus {

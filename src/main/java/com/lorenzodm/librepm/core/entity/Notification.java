@@ -26,18 +26,24 @@ public class Notification {
     private NotificationType type;
 
     @Column(name = "reference_id")
-    private String referenceId; // ID del Task o Progetto
+    private String referenceId; // ID of the task or project
 
     @Column(name = "reference_type")
     private String referenceType; // "TASK", "PROJECT"
 
     @Column(nullable = false)
-    private String message;
+    private String message; // Kept for older rows and as a fallback; the app words a notification from type and subject
+
+    @Column(name = "project_id")
+    private String projectId;
+
+    @Column(name = "subject")
+    private String subject; // Title of what the notification is about, when it was sent
 
     @Column(name = "is_read", nullable = false)
     private boolean read = false;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false) // A refreshed notice of a followed item moves up
     private Instant createdAt = Instant.now();
 
     public enum NotificationType {
@@ -52,10 +58,28 @@ public class Notification {
         BUDGET_THRESHOLD,
         REVIEW_REQUESTED,
         APPROVAL_REQUESTED,
-        APPROVAL_RESOLVED
+        APPROVAL_RESOLVED,
+        WATCHED,
+        CODE_MERGED
     }
 
     // Getters and Setters
+
+    public String getProjectId() {
+        return projectId;
+    }
+
+    public void setProjectId(String projectId) {
+        this.projectId = projectId;
+    }
+
+    public String getSubject() {
+        return subject;
+    }
+
+    public void setSubject(String subject) {
+        this.subject = subject;
+    }
 
     public String getId() {
         return id;

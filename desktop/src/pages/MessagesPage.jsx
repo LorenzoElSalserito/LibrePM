@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { librepm } from '../api/librepm.js';
+import { localeTag } from "../utils/format.js";
 
 export default function MessagesPage({ shell }) {
     const { t } = useTranslation();
@@ -43,23 +44,24 @@ export default function MessagesPage({ shell }) {
     async function send(event) {
         event.preventDefault();
         if (!content.trim() || sending) return;
+        const draft = content;
         setSending(true);
+        setContent('');
         try {
-            await librepm.messagesSend(projectId, content.trim());
+            await librepm.messagesSend(projectId, draft.trim());
             if (activeProject.current !== projectId) return;
-            setContent('');
             setPage(0);
             if (page === 0) await load();
-        } catch (e) { if (activeProject.current === projectId) setError(e.message); }
+        } catch (e) { if (activeProject.current === projectId) { setContent(draft); setError(e.message); } }
         finally { setSending(false); }
     }
     const senderLabel = (message) => message.senderId === shell.currentUser?.id
         ? t('You')
         : message.senderName || t('Former member');
-    return <section className="mx-auto" style={{ maxWidth: 960 }}>
+    return <section className="mx-auto" style={{ maxWidth: "60rem" }}>
         <div className="d-flex justify-content-between align-items-center gap-3 mb-4 flex-wrap">
             <div><h2>{t('Messages')}</h2><p className="text-muted mb-0">{t('Conversations shared within the project.')}</p></div>
-            <select aria-label={t('Messages project')} className="form-select w-auto" value={projectId || ''}
+            <select aria-label={t('Messages project')} className="form-select w-auto" disabled={sending} value={projectId || ''}
                 onChange={e => shell.setCurrentProject(shell.projects.find(p => p.id === e.target.value))}>
                 <option value="" disabled>{t('Select project')}</option>
                 {shell.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -71,7 +73,7 @@ export default function MessagesPage({ shell }) {
                 {!messages.length && !error && <p className="text-muted" role="status">{loading ? t('Loading…') : t('No messages yet. Start the conversation.')}</p>}
                 <ol className="list-unstyled mb-0" aria-label={t('Project messages')}>
                     {messages.map(message => <li key={message.id} className="border-bottom py-3">
-                        <div className="d-flex justify-content-between gap-3 small text-muted mb-2"><span className="fw-semibold">{senderLabel(message)}</span><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString()}</time></div>
+                        <div className="d-flex justify-content-between gap-3 small text-muted mb-2"><span className="fw-semibold">{senderLabel(message)}</span><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString(localeTag())}</time></div>
                         <p className="mb-0" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.content}</p>
                     </li>)}
                 </ol>
@@ -83,7 +85,7 @@ export default function MessagesPage({ shell }) {
             </div>
             <form onSubmit={send} className="card p-3">
                 <label htmlFor="message-content" className="form-label">{t('New message')}</label>
-                <textarea id="message-content" className="form-control mb-3" rows={3} maxLength={4000} required value={content} onChange={e => setContent(e.target.value)} />
+                <textarea id="message-content" className="form-control mb-3" rows={3} maxLength={4000} required disabled={sending} value={content} onChange={e => setContent(e.target.value)} />
                 <div className="d-flex justify-content-between align-items-center"><small className="text-muted">{content.length}/4000</small><button className="btn btn-primary" disabled={sending || !content.trim()}>{sending ? t('Sending…') : t('Send message')}</button></div>
             </form>
         </>}

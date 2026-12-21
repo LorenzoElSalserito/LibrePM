@@ -10,12 +10,12 @@ public interface PhaseService {
     Phase create(String projectId, String name, String description,
                  LocalDate plannedStart, LocalDate plannedEnd, String color, int sortOrder);
 
-    Phase update(String phaseId, String name, String description,
+    Phase update(String projectId, String phaseId, String name, String description,
                  LocalDate plannedStart, LocalDate plannedEnd,
                  LocalDate actualStart, LocalDate actualEnd,
                  String status, String color, int sortOrder);
 
     List<Phase> listByProject(String projectId);
 
-    void delete(String phaseId);
+    void delete(String projectId, String phaseId);
 }

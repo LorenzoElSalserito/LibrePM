@@ -2,14 +2,14 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { librepm } from "@api/librepm.js";
+import DatabaseSettings from "./components/DatabaseSettings.jsx";
 import AppShell from "./layout/AppShell.jsx";
+import { preloadPages } from "./layout/pages.js";
 import OnboardingPage from "./pages/OnboardingPage.jsx";
 import SplashScreen from "@pages/SplashScreen.jsx";
-import DebugLogger from "./components/DebugLogger.jsx"; // Re-import DebugLogger PERMANENTE
-import "./styles/index.css";
-import "./styles/librepm-shell.css";
-import "./styles/premium.css";
-import "./i18n"; // Import i18n configuration
+import i18n from "./i18n";
+import { labelled } from "./utils/format.js";
+import { followRootSize } from "./utils/chart-scale.js";
 import { useTranslation } from 'react-i18next';
 
 // Import Chart.js registration
@@ -38,6 +38,7 @@ ChartJS.register(
     Legend,
     ArcElement
 );
+followRootSize(ChartJS);
 
 /**
  * Application States
@@ -66,9 +67,23 @@ const AppState = {
  * @since 0.5.2
  * @updated 0.7.0 - Hard Reload on Logout
  */
-export default function App() {
-    const { t, i18n } = useTranslation();
-    
+/** The close button of a notice, named in the language in use (the library's own says "close" in English). */
+function ToastClose({ closeToast }) {
+    const { t } = useTranslation();
+    return (
+        <button type="button" className="Toastify__close-button Toastify__close-button--colored" aria-label={t("Close")} onClick={closeToast}>
+            <i className="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    );
+}
+
+const toastClose = ({ closeToast }) => <ToastClose closeToast={closeToast} />;
+
+function ApplicationFlow() {
+    // After the first paint: the pages load while the person signs in.
+    useEffect(() => { preloadPages(); }, []);
+    const { t } = useTranslation();
+
     // ========================================
     // State
     // ========================================
@@ -93,31 +108,26 @@ export default function App() {
     const runBootstrap = useCallback(async () => {
         // Guard: prevent concurrent executions (React StrictMode double-invoke)
         if (bootstrapRunning.current) {
-            console.log("[App] Bootstrap già in corso, skip");
             return;
         }
         bootstrapRunning.current = true;
 
-        console.log("[App] Avvio bootstrap...");
         setAppState(AppState.BOOTSTRAP_LOADING);
         setError(null);
 
         try {
             // 1. Initialize API client
             await librepm.init();
-            console.log("[App] API inizializzata");
 
             // 2. Health check
             const health = await librepm.healthCheck();
             if (!health.ok) {
-                throw new Error("Backend non raggiungibile: " + health.error);
+                throw new Error(labelled(i18n.t("startup.backendUnreachable"), health.error));
             }
-            console.log("[App] Backend OK");
 
             // 3. Load bootstrap data
             const bootstrap = await librepm.bootstrapGet();
             setBootstrapData(bootstrap);
-            console.log("[App] Bootstrap data:", bootstrap);
 
             // 4. Check autologin and language preferences
             const { autologinEnabled, lastUserId } = bootstrap.preferences;
@@ -129,11 +139,11 @@ export default function App() {
             }
 
             // Client choice takes precedence over shared backend preferences
-            const shouldAutologin = localPrefs.lastUserId ? localPrefs.autologinEnabled : autologinEnabled;
+            const databaseChanged = new URLSearchParams(window.location.search).has("databaseChanged");
+            const shouldAutologin = !databaseChanged && (localPrefs.lastUserId ? localPrefs.autologinEnabled : autologinEnabled);
             const userIdToUse = localPrefs.lastUserId || lastUserId;
 
             if (shouldAutologin && userIdToUse) {
-                console.log("[App] Tentativo autologin con:", userIdToUse);
 
                 // Validate user existence
                 const validation = await librepm.bootstrapValidateUser(userIdToUse);
@@ -142,11 +152,10 @@ export default function App() {
                     const user = await librepm.bootstrapSelectProfile(userIdToUse);
                     setCurrentUser(user);
                     setAppState(AppState.ENTER_APP);
-                    console.log("[App] Autologin riuscito:", user.displayName);
-                    toast.success(`${t("Welcome back")}, ${user.displayName || user.username}!`);
+                    toast.success(i18n.t("startup.welcomeBack", { name: user.displayName || user.username }));
                     return;
                 } else {
-                    console.warn("[App] Autologin fallito: utente non valido");
+                    console.warn("[App] Automatic sign-in skipped: the saved person no longer exists");
                     // Reset local prefs to avoid loops
                     librepm.setLocalPreferences({ lastUserId: null });
                 }
@@ -156,13 +165,13 @@ export default function App() {
             setAppState(AppState.ONBOARDING);
 
         } catch (e) {
-            console.error("[App] Errore bootstrap:", e);
-            setError(e.message || "Errore durante l'avvio dell'applicazione");
+            console.error("[App] Start-up failed:", e);
+            setError(e.message || i18n.t("startup.failed"));
             setAppState(AppState.BOOTSTRAP_ERROR);
         } finally {
             bootstrapRunning.current = false;
         }
-    }, []); // Removed i18n and t from dependencies to avoid loop
+    }, []);
 
     // ========================================
     // Effects
@@ -181,7 +190,7 @@ export default function App() {
             document.documentElement.setAttribute("data-theme", "light");
             document.body.setAttribute("data-theme", "light");
             document.documentElement.removeAttribute("data-bs-theme");
-            
+
             // Extra cleanup for modal/body styles
             document.body.classList.remove("modal-open");
             document.body.style.overflow = "";
@@ -199,10 +208,9 @@ export default function App() {
      * @param {Object} user - The selected user profile.
      */
     const handleProfileSelected = (user) => {
-        console.log("[App] Profilo selezionato:", user.displayName || user.username);
         setCurrentUser(user);
         setAppState(AppState.ENTER_APP);
-        toast.success(`${t("Welcome")}, ${user.displayName || user.username}!`);
+        toast.success(t("startup.welcome", { name: user.displayName || user.username }));
     };
 
     /**
@@ -217,8 +225,7 @@ export default function App() {
      * Implements a "Hard Reload" strategy to ensure clean state.
      */
     const handleLogout = useCallback(async () => {
-        console.log("[App] Logout avviato...");
-        
+
         // 1. Show transition screen
         setAppState(AppState.LOGGING_OUT);
 
@@ -229,7 +236,7 @@ export default function App() {
             try {
                 await librepm.bootstrapUpdatePreferences({ autologinEnabled: false });
             } catch (e) {
-                console.warn("[App] Errore reset preferenze backend (ignorato):", e);
+                console.warn("[App] Resetting the saved preferences failed (ignored):", e);
             }
 
             // 3. Reset current user state
@@ -239,11 +246,10 @@ export default function App() {
             await new Promise(resolve => setTimeout(resolve, 800));
 
             // 5. HARD RELOAD
-            console.log("[App] Eseguo Hard Reload...");
             window.location.reload();
 
         } catch (e) {
-            console.error("[App] Errore critico durante logout:", e);
+            console.error("[App] Sign-out failed:", e);
             window.location.reload();
         }
     }, []);
@@ -261,15 +267,13 @@ export default function App() {
             <div className="jl-root">
                 <div className="jl-loading d-flex flex-column align-items-center justify-content-center vh-100">
                     <div className="spinner-border text-primary mb-3" role="status">
-                        <span className="visually-hidden">Caricamento...</span>
+                        <span className="visually-hidden">{t("Loading...")}</span>
                     </div>
                     <h5 className="text-muted">
-                        {appState === AppState.APP_START
-                            ? "Avvio LibrePM..."
-                            : "Preparazione in corso..."}
+                        {appState === AppState.APP_START ? t("startup.starting") : t("startup.preparing")}
                     </h5>
                     <p className="small text-muted">
-                        Connessione al backend in corso
+                        {t("startup.connecting")}
                     </p>
                 </div>
             </div>
@@ -284,22 +288,23 @@ export default function App() {
         return (
             <div className="jl-root">
                 <div className="jl-error d-flex flex-column align-items-center justify-content-center vh-100">
-                    <div className="alert alert-danger text-center" style={{ maxWidth: 500 }}>
+                    <div className="alert alert-danger text-center" style={{ maxWidth: "31.25rem" }}>
                         <h5 className="alert-heading">
-                            <i className="bi bi-exclamation-triangle me-2"></i>
-                            Errore di Connessione
+                            <i className="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+                            {t("startup.connectionError")}
                         </h5>
                         <p className="mb-2">{error}</p>
                         <hr />
                         <p className="small mb-3">
-                            Qualcosa è andato storto. Riprova.
+                            {t("startup.tryAgainHint")}
                         </p>
                         <button
+                            type="button"
                             className="btn btn-primary"
                             onClick={handleRetry}
                         >
-                            <i className="bi bi-arrow-clockwise me-2"></i>
-                            Riprova
+                            <i className="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>
+                            {t("Try again")}
                         </button>
                     </div>
                 </div>
@@ -314,7 +319,6 @@ export default function App() {
     if (appState === AppState.ONBOARDING) {
         return (
             <>
-                <DebugLogger contextName="Onboarding" />
                 <OnboardingPage
                     bootstrapData={bootstrapData}
                     onProfileSelected={handleProfileSelected}
@@ -331,6 +335,7 @@ export default function App() {
                     draggable
                     pauseOnHover
                     theme="colored"
+                    closeButton={toastClose}
                 />
             </>
         );
@@ -342,7 +347,6 @@ export default function App() {
 
     return (
         <>
-            <DebugLogger contextName="AppShell" />
             <AppShell
                 initialUser={currentUser}
                 onLogout={handleLogout}
@@ -358,7 +362,13 @@ export default function App() {
                 draggable
                 pauseOnHover
                 theme="colored"
+                closeButton={toastClose}
             />
         </>
     );
+}
+
+export default function App() {
+    return new URLSearchParams(window.location.search).get("databaseSettings") === "1"
+        ? <DatabaseSettings standalone /> : <ApplicationFlow />;
 }

@@ -1,0 +1,4 @@
+Summary,Issue key,Issue id,Issue Type,Status,Priority,Assignee,Parent,Due date,Original Estimate,Labels,Labels,Description
+Nuovo sito,SITO-1,10001,Epic,In Progress,High,marta.e2e,,,,web,sito,
+Pagina contatti,SITO-2,10002,Story,To Do,Highest,,10001,16/Dec/26 9:00 AM,28800,web,,Modulo con email
+Errore nel menu,SITO-3,10003,Bug,Done,Low,,SITO-1,,3600,,,

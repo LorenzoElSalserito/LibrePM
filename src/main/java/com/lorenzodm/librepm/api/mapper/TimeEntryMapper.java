@@ -18,6 +18,7 @@ public class TimeEntryMapper {
                 entry.getEntryDate(),
                 entry.getDurationMinutes(),
                 entry.getType().name(),
+                entry.getActivity().name(),
                 entry.getDescription(),
                 entry.getCreatedAt()
         );

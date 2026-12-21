@@ -1,9 +1,9 @@
 package com.lorenzodm.librepm.service;
 
 import com.lorenzodm.librepm.api.dto.response.GanttTaskResponse;
-import com.lorenzodm.librepm.core.entity.Task;
 
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Set;
 
 /**
@@ -30,6 +30,12 @@ public interface PlanningEngine {
      * PRD-08-FR-008: planning recalculation engine.
      */
     void recalculatePlan(String projectId);
+
+    /**
+     * Runs {@code work} with the recalculations it triggers for the project held back, then recalculates once: a
+     * batch of tasks costs one plan instead of one per task.
+     */
+    <T> T recalculatingOnceAfter(String projectId, Supplier<T> work);
 
     /**
      * Returns the set of task IDs that are on the critical path.

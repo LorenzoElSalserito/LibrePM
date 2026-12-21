@@ -1,0 +1,58 @@
+/* Time page, the running timer in the header and its stop dialog; cost entries in Finance. Tokens only (tokens.css). */
+
+.time-page { display: grid; gap: var(--space-4); }
+.time-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); align-items: start; }
+.time-panel { background: var(--card-bg); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md); padding: var(--space-4); }
+.time-panel-title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-md); font-weight: 600; margin: 0 0 var(--space-3); }
+.time-panel-title .bi { color: var(--primary-color); }
+
+.time-timer-running { display: grid; justify-items: start; gap: var(--space-1); }
+.time-timer-clock { font-size: var(--font-size-2xl); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--text-color); }
+.time-timer-task { font-weight: 600; margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.time-timer-idle { display: grid; gap: var(--space-2); justify-items: start; }
+.time-timer-idle .form-select { inline-size: 100%; }
+.time-timer-idle .form-text { margin: 0; }
+
+.time-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-3); }
+.time-form-wide { grid-column: 1 / -1; }
+
+.time-summary { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
+.time-totals { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.time-totals > div { padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-sm); background: var(--card-bg); }
+.time-totals > div:first-child { border-color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 8%, var(--card-bg)); }
+.time-totals dt { font-size: var(--font-size-xs); font-weight: 600; color: var(--text-muted); }
+.time-totals dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.time-filter { display: flex; align-items: center; gap: var(--space-2); }
+.time-filter .form-select { inline-size: auto; min-inline-size: 10rem; }
+
+.time-day-title { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--font-size-sm); font-weight: 600; color: var(--text-muted);
+  text-transform: capitalize; margin: 0 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: var(--border-width) solid var(--border-color); }
+.time-day-total { font-variant-numeric: tabular-nums; text-transform: none; }
+.time-entries { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.time-entry { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-muted); }
+.time-entry.is-editing { display: block; background: var(--card-bg); border: var(--border-width) solid var(--primary-color); }
+.time-entry-icon { color: var(--primary-color); }
+.time-entry-task { font-weight: 600; overflow-wrap: anywhere; }
+.time-entry-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--font-size-sm); color: var(--text-muted); }
+.time-entry-duration { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.time-entry-actions { display: flex; gap: var(--space-1); }
+@media (max-width: 560px) {
+  .time-entry { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .time-entry-actions { grid-column: 2 / -1; justify-content: end; }
+}
+
+/* The running timer in the header: always visible while it runs. */
+.time-running { display: inline-flex; align-items: center; gap: var(--space-2); max-inline-size: 18rem;
+  color: var(--primary-color); border-color: color-mix(in srgb, var(--primary-color) 45%, transparent); }
+.time-running-clock { font-variant-numeric: tabular-nums; font-weight: 600; }
+.time-running-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-color); }
+@media (max-width: 900px) { .time-running-task { display: none; } }
+
+.time-stop-task { font-weight: 600; font-size: var(--font-size-md); margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
+.time-stop-actions { gap: var(--space-2); }
+
+/* Cost entries (Finance). */
+.cost-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-3); align-items: end; }
+.cost-amount { font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.cost-table th { white-space: nowrap; }

@@ -1,3 +1,8 @@
 /gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
+# Metamodel inputs and outputs are compared byte for byte by ./gradlew checkMetamodel.
+/schemas/** text eol=lf
+/src/main/java/com/lorenzodm/librepm/metamodel/generated/** text eol=lf
+/desktop/src/generated/metamodel/** text eol=lf
+/src/test/resources/metamodel/** text eol=lf

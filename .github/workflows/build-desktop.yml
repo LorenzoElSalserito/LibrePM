@@ -64,15 +64,23 @@ jobs:
           path: ci-artifacts/backend
       - run: npm ci
         working-directory: desktop
+      - run: npm run check
       - run: npx playwright install --with-deps chromium
         working-directory: desktop
       - run: npm run build
         working-directory: desktop
+      - run: sudo apt-get update && sudo apt-get install -y dbus-x11 gnome-keyring
+      - run: ./gradlew writeQaClasspath --console=plain
       - name: Browser E2E against isolated backend
         shell: bash
+        env:
+          LIBREPM_E2E_BACKEND_JAR: ${{ github.workspace }}/ci-artifacts/backend/backend.jar
         run: |
           TEST_DATA_PATH="$(mktemp -d)"
-          java -Dlibrepm.data.path="$TEST_DATA_PATH" -jar ci-artifacts/backend/backend.jar --server.port=8080 --server.address=127.0.0.1 > backend-e2e.log 2>&1 &
+          # The desktop app hands the backend a key from the system keychain; the suite tests need one for this run.
+          # Their stand-in AssociaGo on the local network listens on loopback, as the runner has no network to share.
+          LIBREPM_SECRET_KEY="$(head -c 32 /dev/urandom | base64)" LIBREPM_SUITE_LAN_LOOPBACK_FOR_TESTS=true \
+            java -Dlibrepm.data.path="$TEST_DATA_PATH" -jar ci-artifacts/backend/backend.jar --server.port=8080 --server.address=127.0.0.1 > backend-e2e.log 2>&1 &
           TEST_BACKEND_PID=$!
           trap 'kill "$TEST_BACKEND_PID" || true' EXIT
           for attempt in $(seq 1 60); do
@@ -81,6 +89,7 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:8080/api/health
           xvfb-run -a npm --prefix desktop run test:e2e
+          npm --prefix desktop run test:e2e:check
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -160,10 +169,10 @@ jobs:
             desktop/dist-electron/*.AppImage
             desktop/dist-electron/*.deb
             desktop/dist-electron/*.rpm
-            desktop/dist-electron/*.snap
             desktop/dist-electron/*.exe
             desktop/dist-electron/*.zip
             desktop/dist-electron/*.dmg
+            desktop/dist-electron/*.cdx.json
 
   # Crea archivio sorgenti scaricabile come artifact
   source-archive:

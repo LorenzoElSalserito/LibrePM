@@ -28,7 +28,7 @@ public class CorsConfig implements WebMvcConfigurer {
             String o = origin.trim();
             if (o.isEmpty()) continue;
 
-            // Se contiene wildcard, trattala come "pattern"
+            // An origin with a wildcard is treated as a pattern
             if (o.contains("*") || o.contains("?")) {
                 originPatterns.add(o);
             } else {
@@ -42,7 +42,7 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowCredentials(cors.isAllowCredentials())
                 .maxAge(cors.getMaxAgeSeconds());
 
-        // Importante: non usare allowedOrigins con wildcard, altrimenti problemi con credenziali
+        // Do not use allowedOrigins with wildcards: it breaks credentialed requests
         if (!exactOrigins.isEmpty()) {
             reg.allowedOrigins(exactOrigins.toArray(new String[0]));
         }

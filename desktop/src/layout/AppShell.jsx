@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useRef, useState, useCallback, lazy, Suspense } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback, Suspense } from "react";
+import { useDueReminders } from "../hooks/useDueReminders.js";
+import { useRunningTimer } from "../hooks/useRunningTimer.js";
+import RunningTimer from "../components/time/RunningTimer.jsx";
+import TimerStopDialog from "../components/time/TimerStopDialog.jsx";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import { useTranslation } from 'react-i18next';
@@ -7,48 +11,56 @@ import { useModal } from "../hooks/useModal.js";
 // Layout components
 import LeftNav from "./LeftNav.jsx";
 import TopHeader from "./TopHeader.jsx";
+import PageActions from "./PageActions.jsx";
 import ProfileMenu from "./ProfileMenu.jsx";
 import CommandPalette from "../components/CommandPalette.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
+import WorkspaceStatus from "../components/WorkspaceStatus.jsx";
 import PortalModal from "../components/PortalModal.jsx";
+import PrivacyGate from "../components/PrivacyGate.jsx";
+import SupportPrompt from "../components/SupportPrompt.jsx";
+import SupportTrigger from "../components/SupportTrigger.jsx";
+import { DONATION_URL } from "../utils/support.js";
 
 // Pages
 import PageErrorBoundary from "../components/PageErrorBoundary.jsx";
-const MessagesPage = lazy(() => import("../pages/MessagesPage.jsx"));
-const MenuPage = lazy(() => import("../pages/MenuPage.jsx"));
-const CalendarPage = lazy(() => import("../pages/CalendarPage.jsx"));
-const PlannerPage = lazy(() => import("../pages/PlannerPage.jsx"));
-const KanbanPage = lazy(() => import("../pages/KanbanPage.jsx"));
-const NotesPage = lazy(() => import("../pages/NotesPage.jsx"));
-const SettingsPage = lazy(() => import("../pages/SettingsPage.jsx"));
-const Dashboard = lazy(() => import("../pages/Dashboard.jsx"));
-const AnalyticsPage = lazy(() => import("../pages/AnalyticsPage.jsx"));
-const TeamPage = lazy(() => import("../pages/TeamPage.jsx"));
-const ResourcePage = lazy(() => import("../pages/ResourcePage.jsx"));
-const ConnectionsPage = lazy(() => import("../pages/ConnectionsPage.jsx"));
-const GanttPage = lazy(() => import("../pages/GanttPage.jsx"));
-const ChartPage = lazy(() => import("../pages/ChartPage.jsx"));
-const TemplatesPage = lazy(() => import("../pages/TemplatesPage.jsx"));
-const IntegrationsPage = lazy(() => import("../pages/IntegrationsPage.jsx"));
-const GuidesPage = lazy(() => import("../pages/GuidesPage.jsx"));
-const InboxPage = lazy(() => import("../pages/InboxPage.jsx"));
-const TimeTrackingPage = lazy(() => import("../pages/TimeTrackingPage.jsx"));
-const ConflictReviewPage = lazy(() => import("../pages/ConflictReviewPage.jsx"));
-const FinancePage = lazy(() => import("../pages/FinancePage.jsx"));
-const GrantsPage = lazy(() => import("../pages/GrantsPage.jsx"));
-const StakeholderPage = lazy(() => import("../pages/StakeholderPage.jsx"));
-const ChangeControlPage = lazy(() => import("../pages/ChangeControlPage.jsx"));
-const PortfolioPage = lazy(() => import("../pages/PortfolioPage.jsx"));
-
-const DONATION_URL = "https://www.paypal.com/paypalme/lorenzodemarco92";
+import {
+    MessagesPage,
+    MenuPage,
+    CalendarPage,
+    PlannerPage,
+    KanbanPage,
+    NotesPage,
+    SettingsPage,
+    Dashboard,
+    AnalyticsPage,
+    TeamPage,
+    ResourcePage,
+    ConnectionsPage,
+    GanttPage,
+    ChartPage,
+    TemplatesPage,
+    IntegrationsPage,
+    GuidesPage,
+    NotificationsPage,
+    InboxPage,
+    TimeTrackingPage,
+    ConflictReviewPage,
+    DataReviewPage,
+    FinancePage,
+    GrantsPage,
+    StakeholderPage,
+    ChangeControlPage,
+    PortfolioPage,
+} from "./pages.js";
 
 function AboutLibrePMModal({ onClose, t }) {
     return (
-        <PortalModal className="modal-dialog-centered modal-md" onClick={onClose}>
+        <PortalModal labelledBy="about-dialog-title" className="modal-dialog-centered modal-md" onClick={onClose}>
             <div className="modal-header border-0 pb-0">
                 <div>
-                    <h5 className="modal-title d-flex align-items-center gap-2 mb-1">
-                        <span className="d-inline-flex align-items-center justify-content-center rounded-2 bg-primary-subtle text-primary" style={{ width: 36, height: 36 }}>
+                    <h5 id="about-dialog-title" className="modal-title d-flex align-items-center gap-2 mb-1">
+                        <span className="d-inline-flex align-items-center justify-content-center rounded-2 bg-primary-subtle text-primary" style={{ width: "2.25rem", height: "2.25rem" }}>
                             <i className="bi bi-info-circle"></i>
                         </span>
                         LibrePM
@@ -92,8 +104,42 @@ function AboutLibrePMModal({ onClose, t }) {
     );
 }
 
+function NoProjectsNotice({ t, onClose, onOpenProjects }) {
+    return <PortalModal labelledBy="no-projects-title" onClick={onClose} className="modal-dialog-centered">
+        <section>
+            <div className="modal-header"><h2 id="no-projects-title" className="modal-title h5">{t("no_projects_title")}</h2></div>
+            <div className="modal-body">
+                <p>{t("no_projects_message")}</p>
+            </div>
+            <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={onClose}>{t("Close")}</button>
+                <button type="button" className="btn btn-primary" onClick={onOpenProjects}>
+                    <i className="bi bi-folder2-open me-2" aria-hidden="true" />{t("Go to Projects")}
+                </button>
+            </div>
+        </section>
+    </PortalModal>;
+}
+
 // Context
 import { WorkflowProvider } from "../context/WorkflowContext.jsx";
+import { labelled } from "../utils/format.js";
+
+const NARROW_PANEL = "(max-width: 768px)";
+
+/** Rail layout by window width (suite §Shell 2.1): drawer below 600 px, icons below 1024 px. */
+function useRailLayout() {
+    const read = () => (window.matchMedia("(max-width: 599.98px)").matches ? "drawer"
+        : window.matchMedia("(max-width: 1023.98px)").matches ? "compact" : "wide");
+    const [layout, setLayout] = useState(read);
+    useEffect(() => {
+        const queries = ["(max-width: 599.98px)", "(max-width: 1023.98px)"].map((q) => window.matchMedia(q));
+        const update = () => setLayout(read());
+        queries.forEach((q) => q.addEventListener("change", update));
+        return () => queries.forEach((q) => q.removeEventListener("change", update));
+    }, []);
+    return layout;
+}
 
 // Assets
 
@@ -130,40 +176,49 @@ export default function AppShell({ initialUser, onLogout }) {
     const [currentProject, setCurrentProject] = useState(null);
     const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [supportOpen, setSupportOpen] = useState(false);
+    const [showNoProjectsNotice, setShowNoProjectsNotice] = useState(false);
     const [error, setError] = useState(null);
     const [workspaceModules, setWorkspaceModules] = useState({});
+    // Cases an update could not settle alone: shown on the navigation until they are reviewed.
+    const [dataReviewOpen, setDataReviewOpen] = useState(0);
 
     // ========================================
     // State - Pages and Navigation
     // ========================================
 
     const PAGES = useMemo(() => [
-        { id: "dashboard", label: t("Dashboard"), icon: "bi-speedometer2", component: Dashboard },
-        { id: "messages", label: t("Messages"), icon: "bi-chat-dots", component: MessagesPage },
-        { id: "inbox", label: t("Inbox"), icon: "bi-inbox", component: InboxPage },
-        { id: "charter", label: t("Charter"), icon: "bi-file-earmark-text", component: ChartPage },
-        { id: "menu", label: t("Projects"), icon: "bi-folder2-open", component: MenuPage },
-        { id: "templates", label: t("Gallery"), icon: "bi-grid-3x3-gap", component: TemplatesPage },
-        { id: "team", label: t("Team"), icon: "bi-people", component: TeamPage },
-        { id: "resources", label: t("Resources"), icon: "bi-bar-chart-steps", component: ResourcePage, module: "planning" },
-        { id: "connections", label: t("Contacts"), icon: "bi-person-lines-fill", component: ConnectionsPage },
-        { id: "calendar", label: t("Calendar"), icon: "bi-calendar3", component: CalendarPage },
-        { id: "planner", label: t("Planner"), icon: "bi-card-checklist", component: PlannerPage },
-        { id: "gantt", label: t("Gantt"), icon: "bi-bar-chart-steps", component: GanttPage, module: "planning" },
-        { id: "kanban", label: t("Kanban"), icon: "bi-kanban", component: KanbanPage },
-        { id: "notes", label: t("Notes"), icon: "bi-journal-text", component: NotesPage },
-        { id: "time-tracking", label: t("Time Tracking"), icon: "bi-clock", component: TimeTrackingPage },
-        { id: "finance", label: t("Finance"), icon: "bi-calculator", component: FinancePage },
-        { id: "grants", label: t("Grants"), icon: "bi-megaphone", component: GrantsPage },
-        { id: "stakeholders", label: t("Stakeholders"), icon: "bi-diagram-3", component: StakeholderPage },
-        { id: "change-control", label: t("Change Control"), icon: "bi-signpost-split", component: ChangeControlPage },
-        { id: "portfolio", label: t("Portfolio"), icon: "bi-collection", component: PortfolioPage },
-        { id: "guides", label: t("Guides"), icon: "bi-book", component: GuidesPage },
-        { id: "analytics", label: t("Analytics"), icon: "bi-graph-up", component: AnalyticsPage },
-        { id: "integrations", label: t("Integrations"), icon: "bi-plug", component: IntegrationsPage },
-        { id: "sync-conflicts", label: t("Sync Conflicts"), icon: "bi-arrow-left-right", component: ConflictReviewPage },
-        { id: "settings", label: t("Settings"), icon: "bi-gear", component: SettingsPage },
-    ], [t]);
+        { id: "dashboard", group: "overview", label: t("Dashboard"), icon: "bi-speedometer2", component: Dashboard },
+        { id: "inbox", group: "overview", label: t("Inbox"), icon: "bi-inbox", component: InboxPage },
+        { id: "menu", group: "projects", label: t("Projects"), icon: "bi-folder2-open", component: MenuPage },
+        { id: "charter", group: "projects", label: t("Charter"), icon: "bi-file-earmark-text", component: ChartPage },
+        { id: "templates", group: "projects", label: t("Gallery"), icon: "bi-grid-3x3-gap", component: TemplatesPage },
+        { id: "planner", group: "planning", label: t("Planner"), icon: "bi-card-checklist", component: PlannerPage },
+        { id: "gantt", group: "planning", label: t("Gantt"), icon: "bi-bar-chart-steps", component: GanttPage, module: "planning" },
+        { id: "kanban", group: "planning", label: t("Kanban"), icon: "bi-kanban", component: KanbanPage },
+        { id: "calendar", group: "planning", label: t("Calendar"), icon: "bi-calendar3", component: CalendarPage },
+        { id: "resources", group: "planning", label: t("Resources"), icon: "bi-person-workspace", component: ResourcePage, module: "planning" },
+        { id: "time-tracking", group: "planning", label: t("Time Tracking"), icon: "bi-clock", component: TimeTrackingPage },
+        { id: "messages", group: "collaboration", label: t("Messages"), icon: "bi-chat-dots", component: MessagesPage },
+        { id: "notes", group: "collaboration", label: t("Notes"), icon: "bi-journal-text", component: NotesPage },
+        { id: "team", group: "collaboration", label: t("Team"), icon: "bi-people", component: TeamPage },
+        { id: "connections", group: "collaboration", label: t("Contacts"), icon: "bi-person-lines-fill", component: ConnectionsPage },
+        { id: "finance", group: "governance", label: t("Finance"), icon: "bi-calculator", component: FinancePage, module: "finance" },
+        { id: "grants", group: "governance", label: t("Grants"), icon: "bi-megaphone", component: GrantsPage, module: "grants" },
+        { id: "stakeholders", group: "governance", label: t("Stakeholders"), icon: "bi-diagram-3", component: StakeholderPage },
+        { id: "change-control", group: "governance", label: t("Change Control"), icon: "bi-signpost-split", component: ChangeControlPage },
+        { id: "portfolio", group: "governance", label: t("Portfolio"), icon: "bi-collection", component: PortfolioPage, module: "portfolio" },
+        { id: "analytics", group: "governance", label: t("Analytics"), icon: "bi-graph-up", component: AnalyticsPage },
+        { id: "integrations", group: "tools", label: t("Integrations"), icon: "bi-plug", component: IntegrationsPage },
+        { id: "data-review", group: "tools", label: t("Complete the data"), icon: "bi-clipboard-check", component: DataReviewPage, badge: dataReviewOpen,
+          // Listed only while an update has left cases to review, or while it is open.
+          hidden: dataReviewOpen === 0 },
+        { id: "sync-conflicts", group: "tools", label: t("Sync Conflicts"), icon: "bi-arrow-left-right", component: ConflictReviewPage },
+        { id: "settings", group: "tools", label: t("Settings"), icon: "bi-gear", component: SettingsPage },
+        { id: "guides", group: "help", label: t("Guides"), icon: "bi-book", component: GuidesPage },
+        // Opened from the bell and the command palette, not listed in the navigation.
+        { id: "notifications", group: "overview", label: t("Notifications"), icon: "bi-bell", component: NotificationsPage, outsideNav: true },
+    ], [t, dataReviewOpen]);
 
     const [activeId, setActiveId] = useState(() => {
         try { return localStorage.getItem('librepm_lastPage') || 'dashboard'; } catch { return 'dashboard'; }
@@ -171,11 +226,12 @@ export default function AppShell({ initialUser, onLogout }) {
     const [navContext, setNavContext] = useState(null);
     const [navAction, setNavAction] = useState(null);
 
-    // Filter pages based on workspace profile modules
+    // A page of a module the user switched off leaves the navigation and the command palette; opening it shows the
+    // first page instead.
     const filteredPages = useMemo(() => {
         if (loading) return []; // Return empty array while loading
-        return PAGES;
-    }, [PAGES, loading]);
+        return PAGES.filter((p) => (!p.hidden || p.id === activeId) && (!p.module || workspaceModules[p.module] !== false));
+    }, [PAGES, loading, activeId, workspaceModules]);
 
     const activePage = useMemo(() => filteredPages.find((p) => p.id === activeId) ?? filteredPages[0], [filteredPages, activeId]);
 
@@ -186,13 +242,47 @@ export default function AppShell({ initialUser, onLogout }) {
     const [title, setTitle] = useState(activePage?.label || "Loading...");
     const [headerActions, setHeaderActions] = useState(null);
     const [rightPanel, setRightPanel] = useState(null);
-    const [rightPanelOpen, setRightPanelOpen] = useState(true);
+    // At 768 px and below the right panel floats over the page: it starts closed there, closes when the window narrows
+    // to that width and opens again when it widens, unless the person closed it.
+    const [rightPanelOpen, setRightPanelOpen] = useState(() => !window.matchMedia(NARROW_PANEL).matches);
+    const rightPanelOpenNow = useRef(rightPanelOpen);
+    rightPanelOpenNow.current = rightPanelOpen;
+    const closedByWidth = useRef(window.matchMedia(NARROW_PANEL).matches);
+    /** The person opens or closes the panel: from now on the window width leaves it as they chose. */
+    const setRightPanelByPerson = useCallback((open) => {
+        closedByWidth.current = false;
+        setRightPanelOpen(open);
+    }, []);
+    useEffect(() => {
+        const query = window.matchMedia(NARROW_PANEL);
+        const onChange = (event) => {
+            if (event.matches) {
+                closedByWidth.current = rightPanelOpenNow.current;
+                setRightPanelOpen(false);
+            } else if (closedByWidth.current) {
+                closedByWidth.current = false;
+                setRightPanelOpen(true);
+            }
+        };
+        query.addEventListener("change", onChange);
+        return () => query.removeEventListener("change", onChange);
+    }, []);
 
     // ========================================
     // State - Theme
     // ========================================
 
     const [currentTheme, setCurrentTheme] = useState("dark");
+    const railLayout = useRailLayout();
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const [scrolled, setScrolled] = useState(false);
+    const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+    useEffect(() => { if (railLayout !== "drawer") setDrawerOpen(false); }, [railLayout]);
+    const toggleTheme = useCallback(() => {
+        const next = currentTheme === "dark" ? "light" : "dark";
+        setCurrentTheme(next);
+        librepm.settingsUpdate({ theme: next }).catch(() => toast.error(t("Error saving settings")));
+    }, [currentTheme, t]);
 
     // ========================================
     // State - Profile Menu
@@ -228,7 +318,7 @@ export default function AppShell({ initialUser, onLogout }) {
                 onClick: async () => {
                     const path = await librepm.getLocalDataPath();
                     if (path) {
-                        toast.info(`${t("Data folder")}: ${path}`);
+                        toast.info(labelled(t("Data folder"), path));
                     } else {
                         toast.warning(t("Data path not available"));
                     }
@@ -250,7 +340,7 @@ export default function AppShell({ initialUser, onLogout }) {
                     } catch (e) {
                         toast.dismiss(pending);
                         console.error('Export error:', e);
-                        toast.error(t("Export error") + ': ' + e.message);
+                        toast.error(labelled(t("Export error"), e.message));
                     }
                 },
             },
@@ -318,13 +408,13 @@ export default function AppShell({ initialUser, onLogout }) {
             // Esc — Close modals/panels
             if (e.key === "Escape") {
                 if (rightPanelOpen) {
-                    setRightPanelOpen(false);
+                    setRightPanelByPerson(false);
                 }
             }
         };
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [onLogout, rightPanelOpen]);
+    }, [onLogout, rightPanelOpen, setRightPanelByPerson]);
 
     // ========================================
     // Effect - Load theme from settings
@@ -338,7 +428,7 @@ export default function AppShell({ initialUser, onLogout }) {
                     setCurrentTheme(settings.theme);
                 }
             } catch (e) {
-                console.warn("[AppShell] Impossibile caricare tema, uso default:", e.message);
+                console.warn("[AppShell] Could not load the theme, using the default:", e.message);
                 setCurrentTheme("dark");
             }
         }
@@ -346,6 +436,14 @@ export default function AppShell({ initialUser, onLogout }) {
         if (currentUser) {
             loadTheme();
         }
+    }, [currentUser]);
+
+    useDueReminders(currentUser?.id);
+    const timer = useRunningTimer(currentUser?.id);
+
+    useEffect(() => {
+        if (!currentUser) return;
+        librepm.dataReviewCount().then((r) => setDataReviewOpen(r?.open || 0)).catch(() => setDataReviewOpen(0));
     }, [currentUser]);
 
     // ========================================
@@ -375,30 +473,24 @@ export default function AppShell({ initialUser, onLogout }) {
 
                 const projectsList = await librepm.projectsList();
                 setProjects(projectsList);
+                setShowNoProjectsNotice(projectsList.length === 0);
 
                 if (projectsList.length > 0) {
                     setCurrentProject(projectsList[0]);
                     librepm.setCurrentProject(projectsList[0].id);
                 }
 
-                // Load workspace profile modules
+                // The user's modules; if they cannot be read every page stays, as for a user who never chose.
                 try {
-                    const profileId = currentUser.workspaceProfileId || 'wp-personal';
-                    const profile = await librepm.workspaceProfileGet(profileId);
-                    if (profile?.modulesJson) {
-                        const modules = typeof profile.modulesJson === 'string'
-                            ? JSON.parse(profile.modulesJson)
-                            : profile.modulesJson;
-                        setWorkspaceModules(modules);
-                    }
+                    setWorkspaceModules(await librepm.userModulesGet(currentUser.id));
                 } catch (wpErr) {
-                    console.warn('[AppShell] Could not load workspace profile, all modules enabled:', wpErr.message);
+                    console.warn('[AppShell] Could not load the modules, all enabled:', wpErr.message);
                     setWorkspaceModules({});
                 }
 
                 setLoading(false);
             } catch (e) {
-                console.error('[AppShell] Errore caricamento dati:', e);
+                console.error('[AppShell] Could not load the data:', e);
                 setError(e.message);
                 setLoading(false);
             }
@@ -446,8 +538,8 @@ export default function AppShell({ initialUser, onLogout }) {
         return projectsList;
     }, []);
 
-    const createProjectFn = useCallback(async (name, description) => {
-        const newProject = await librepm.projectsCreate(name, description);
+    const createProjectFn = useCallback(async (name, description, options) => {
+        const newProject = await librepm.projectsCreate(name, description, options);
         const projectsList = await librepm.projectsList();
         setProjects(projectsList);
         setCurrentProject(newProject);
@@ -491,6 +583,7 @@ export default function AppShell({ initialUser, onLogout }) {
         // Workspace profile
         workspaceModules,
         setWorkspaceModules,
+        setDataReviewOpen,
 
         // Stable action callbacks
         setCurrentProject: setCurrentProjectFn,
@@ -498,14 +591,53 @@ export default function AppShell({ initialUser, onLogout }) {
         createProject: createProjectFn,
         deleteProject: deleteProjectFn,
         logout: onLogout,
-    }), [currentUser, currentProject, projects, currentTheme, onLogout, navContext, navAction, workspaceModules,
+
+        // The person's running timer (one at a time, stopped through its dialog)
+        timer,
+    }), [timer, currentUser, currentProject, projects, currentTheme, onLogout, navContext, navAction, workspaceModules,
          navigateFn, clearNavActionFn, setCurrentProjectFn, refreshProjectsFn, createProjectFn, deleteProjectFn]);
+
+    // Suite deep links: the main process keeps the validated link until this signed-in shell takes it, so the
+    // sign-in always comes first. Opening only navigates; access is checked by the API as for any other page.
+    const openDeepLink = useCallback(async (link) => {
+        if (link.type === "project") {
+            const project = projects.find((item) => item.id === link.id);
+            if (!project) { toast.warning(t("This link points to something you cannot open here.")); return; }
+            setCurrentProjectFn(project);
+            navigateFn("dashboard");
+            return;
+        }
+        if (link.type === "task") {
+            const located = await librepm.taskProject(link.id).catch(() => null);
+            const project = located && projects.find((item) => item.id === located.projectId);
+            if (!project) { toast.warning(t("This link points to something you cannot open here.")); return; }
+            setCurrentProjectFn(project);
+            navigateFn("planner", { taskId: link.id });
+            return;
+        }
+        if (link.type === "home") return;
+        toast.info(t("LibrePM cannot open this kind of link yet."));
+    }, [projects, setCurrentProjectFn, navigateFn, t]);
+
+    const openDeepLinkRef = useRef(openDeepLink);
+    openDeepLinkRef.current = openDeepLink;
+    useEffect(() => {
+        if (loading || typeof window.librepm?.takeDeepLink !== "function") return undefined;
+        let active = true;
+        const take = async () => {
+            const link = await window.librepm.takeDeepLink();
+            if (active && link) await openDeepLinkRef.current(link);
+        };
+        take();
+        const off = window.librepm.on?.("app:deep-link", take);
+        return () => { active = false; off?.(); };
+    }, [loading]);
 
     // ========================================
     // Effect - Reset slots on page change ONLY
     // ========================================
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (activePage) {
             setTitle(activePage.label);
         }
@@ -541,7 +673,7 @@ export default function AppShell({ initialUser, onLogout }) {
         return (
             <div className={`jl-root ${currentTheme === 'dark' ? 'dark-theme' : ''}`}>
                 <div className="jl-error d-flex flex-column align-items-center justify-content-center vh-100">
-                    <div className="alert alert-danger text-center" style={{ maxWidth: 500 }}>
+                    <div className="alert alert-danger text-center" style={{ maxWidth: "31.25rem" }}>
                         <h5 className="alert-heading">
                             <i className="bi bi-exclamation-triangle me-2"></i>
                             {t("Loading Error")}
@@ -583,12 +715,15 @@ export default function AppShell({ initialUser, onLogout }) {
 
     const panelToggleBtn = (
         <button
-            className="btn btn-sm btn-light"
+            className="btn jl-cmd-btn"
             type="button"
             title={rightPanelOpen ? t("Hide right panel") : t("Show right panel")}
-            onClick={() => setRightPanelOpen((v) => !v)}
+            aria-label={rightPanelOpen ? t("Hide right panel") : t("Show right panel")}
+            aria-expanded={rightPanelOpen}
+            aria-controls="context-panel"
+            onClick={() => setRightPanelByPerson(!rightPanelOpen)}
         >
-            {rightPanelOpen ? `${t("Panel")} ▸` : `${t("Panel")} ◂`}
+            <i className={`bi ${rightPanelOpen ? "bi-layout-sidebar-inset-reverse" : "bi-layout-sidebar-reverse"}`} aria-hidden="true" />
         </button>
     );
 
@@ -597,12 +732,28 @@ export default function AppShell({ initialUser, onLogout }) {
         <div className={`jl-root ${currentTheme === 'dark' ? 'dark-theme' : ''}`}>
             <div className="jl-appframe">
                 <div className="jl-shell">
+                    <a className="jl-skip-link" href="#main-content">{t("navigation.skip")}</a>
                     {/* Command Palette */}
-                    <CommandPalette shell={shell} />
+                    <CommandPalette shell={shell} pages={filteredPages} />
+                    {timer.stopping && timer.session && (
+                        <TimerStopDialog session={timer.session} onFinish={timer.finish} onCancel={timer.cancelStop} />
+                    )}
 
                     {/* Sidebar Navigation */}
                     <LeftNav
-                        items={filteredPages}
+                        layout={railLayout}
+                        drawerOpen={drawerOpen}
+                        onOpenDrawer={() => setDrawerOpen(true)}
+                        onCloseDrawer={closeDrawer}
+                        context={{
+                            project: currentProject?.name,
+                            user: currentUser?.displayName || currentUser?.username,
+                            canSwitch: projects.length > 1,
+                            onSwitch: () => navigateFn("menu"),
+                        }}
+                        onSupport={() => setSupportOpen(true)}
+                        showSupport={!rightPanelOpen}
+                        items={filteredPages.filter((p) => !p.outsideNav)}
                         activeId={activeId}
                         onSelect={(id) => {
                             setActiveId(id);
@@ -616,13 +767,27 @@ export default function AppShell({ initialUser, onLogout }) {
                         {/* Top Header */}
                         <TopHeader
                             title={title}
-                            actions={
+                            crumbs={[currentProject?.name, t(`navigation.${activePage.group}`)].filter(Boolean)}
+                            reference={currentProject?.reference}
+                            scrolled={scrolled}
+                            globalActions={
                                 <>
-                                    {headerActions}
+                                    <button type="button" className="btn jl-cmd-btn jl-search-btn" onClick={() => window.dispatchEvent(new Event("librepm:command-palette"))}
+                                        aria-keyshortcuts="Control+K Meta+K" title={t("Find a function")}>
+                                        <i className="bi bi-search" aria-hidden="true" />
+                                        <span className="jl-search-label">{t("Find a function")}</span>
+                                        <kbd className="jl-search-kbd" aria-hidden="true">Ctrl / ⌘ K</kbd>
+                                    </button>
+                                    <button type="button" className="btn jl-cmd-btn" onClick={toggleTheme}
+                                        aria-label={currentTheme === "dark" ? t("Light theme") : t("Dark theme")}
+                                        title={currentTheme === "dark" ? t("Light theme") : t("Dark theme")}>
+                                        <i className={`bi ${currentTheme === "dark" ? "bi-sun" : "bi-moon"}`} aria-hidden="true" />
+                                    </button>
+                                    <RunningTimer session={timer.session} onStop={timer.requestStop} />
                                     <NotificationBell shell={shell} />
                                     {panelToggleBtn}
                                     <ProfileMenu
-                                        initials={currentUser?.displayName?.substring(0, 2)?.toUpperCase() || "JL"}
+                                        initials={(currentUser?.displayName || currentUser?.username || "").substring(0, 2).toUpperCase()}
                                         title={currentUser?.displayName || t("User")}
                                         subtitle={`@${currentUser?.username || "librepm"}`}
                                         items={profileItems}
@@ -634,55 +799,38 @@ export default function AppShell({ initialUser, onLogout }) {
                         {/* Content Section */}
                         <section className="jl-content">
                             {/* Page Content */}
-                            <div className="jl-page" id="main-content">
+                            <div className="jl-page" id="main-content" tabIndex={-1}
+                                onScroll={(event) => { const next = event.currentTarget.scrollTop > 0; if (next !== scrolled) setScrolled(next); }}>
+                                {headerActions && <div className="jl-page-toolbar"><PageActions>{headerActions}</PageActions></div>}
                                 <PageErrorBoundary key={activePage.id}>
-                                    <Suspense fallback={<div className="p-5 text-center" role="status"><span className="spinner-border text-primary" /><span className="visually-hidden">Caricamento pagina</span></div>}>
-                                        <PageComponent shell={shell} />
+                                    <Suspense fallback={<div className="p-5 text-center" role="status"><span className="spinner-border text-primary" /><span className="visually-hidden">{t("Loading page")}</span></div>}>
+                                        {["team", "connections", "stakeholders"].includes(activePage.id) ? <PrivacyGate key={currentUser.id} userId={currentUser.id}><PageComponent shell={shell} /></PrivacyGate> : <PageComponent shell={shell} />}
                                     </Suspense>
                                 </PageErrorBoundary>
                             </div>
 
                             {/* Right Panel */}
-                            <aside className={"jl-rightpanel " + (rightPanelOpen ? "" : "closed")}>
-                                {rightPanel ?? (
-                                    <div className="d-flex flex-column gap-2">
-                                        <div className="d-flex align-items-start justify-content-between gap-2">
-                                            <div>
-                                                <div className="fw-bold">LibrePM v{__APP_VERSION__}</div>
-                                                <div className="jl-muted small">
-                                                    {t("Info panel. Pages can customize this space.")}
-                                                </div>
-                                            </div>
-                                            <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                                v{__APP_VERSION__}
-                                            </span>
-                                        </div>
-                                        {currentProject && (
-                                            <div className="p-2 border rounded-3">
-                                                <div className="small fw-bold">{t("Active Project")}</div>
-                                                <div className="text-primary">{currentProject.name}</div>
-                                            </div>
-                                        )}
-
-                                        {currentUser && (
-                                            <div className="p-2 border rounded-3">
-                                                <div className="small fw-bold">{t("User")}</div>
-                                                <div className="jl-muted small">
-                                                    {currentUser.displayName || currentUser.username}
-                                                </div>
-                                                <div className="text-muted small" style={{ fontSize: '0.75rem' }}>
-                                                    @{currentUser.username}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
+                            <aside id="context-panel" className={"jl-rightpanel " + (rightPanelOpen ? "" : "closed")}
+                                aria-hidden={!rightPanelOpen} inert={rightPanelOpen ? undefined : ""}>
+                                <div className="support-panel-header" data-testid="support-panel-header">
+                                    <SupportTrigger panel onClick={() => setSupportOpen(true)} />
+                                </div>
+                                <div className="jl-rightpanel-body" data-testid="right-panel-content">
+                                {rightPanel}
+                                </div>
+                                <div className="jl-rightpanel-status">
+                                    <WorkspaceStatus />
+                                </div>
                             </aside>
                         </section>
                     </main>
                 </div>
             </div>
         </div>
+            {showNoProjectsNotice && projects.length === 0 && activePage.id === "dashboard" && <NoProjectsNotice t={t}
+                onClose={() => setShowNoProjectsNotice(false)}
+                onOpenProjects={() => { setShowNoProjectsNotice(false); navigateFn("menu"); }} />}
+            <SupportPrompt userId={currentUser.id} manualOpen={supportOpen} onOpenChange={setSupportOpen} theme={currentTheme} />
         </WorkflowProvider>
     );
 }

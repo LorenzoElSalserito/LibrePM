@@ -1,14 +1,14 @@
-# Chapter 8: Executive Dashboard and Charter 📊
+# Chapter 8: Charter and executive dashboard
 
-The **Charter** page (its title is **"Executive Dashboard"**) is LibrePM's most complete management view. It brings together project governance, objectives, risks, deliverables and performance tracking in one place, always for the **current project**.
+The **Charter** page, titled **Executive Dashboard**, brings together objectives, risks, deliverables and indicators for the **current project**.
 
 ---
 
-## 🎛️ Choosing the Project
+## Choosing the Project
 
 In the top bar you'll find:
 *   A **project selector**: choose the project to analyze. The **"Select project..."** entry takes you to the Projects page.
-*   A 🔄 **Refresh** button to reload the data.
+*   A  **Refresh** button to reload the data.
 
 If no project is selected, the page only shows the message **"Select a project"**.
 
@@ -16,7 +16,7 @@ At the top of the page you see the **project name**, the caption "Executive Dash
 
 ---
 
-## 📊 The Stats Row
+## The Stats Row
 
 Four summary cards give an instant overview:
 
@@ -29,16 +29,16 @@ Four summary cards give an instant overview:
 
 ### The Status Badge
 Next to the project name you see the overall status:
-*   🟢 **On Track**: everything is going to plan.
-*   🟡 **At Risk**: the latest baseline shows a small deviation.
-*   🔴 **Delayed**: the latest baseline shows a significant deviation.
-*   ⚫ **Blocked**: at least one risk has **Critical** impact.
+*    **On Track** (green): everything is going to plan.
+*    **At Risk** (yellow): the latest baseline shows a small deviation.
+*    **Delayed** (red): the latest baseline shows a significant deviation.
+*    **Blocked**: at least one risk has **Critical** impact.
 
 How it's calculated: if any risk has Critical impact the status is always **Blocked**; otherwise it comes from the comparison with the most recent baseline (see "Baselines and Variance"). Without baselines the project is **On Track**.
 
 ---
 
-## 📋 Project Charter
+## Project Charter
 
 The Charter is your project's founding document.
 
@@ -57,7 +57,7 @@ Each section has an **"Edit"** / **"Save"** button. In edit mode the Markdown ed
 
 ---
 
-## 🎯 OKRs (Objectives and Key Results)
+## OKRs (Objectives and Key Results)
 
 OKRs help you track strategic objectives and measurable results.
 
@@ -78,7 +78,7 @@ Each OKR can have several Key Results:
 ### Tracking Progress
 *   Click an OKR to **expand** its Key Results.
 *   Each Key Result shows a field with the **current value** (edit it: it's saved when you leave the field), the target with its unit ("/ 1000 users") and a small progress bar.
-*   The OKR's **overall progress** is the average of its Key Results. Its bar is 🟢 green (≥100%), 🔵 blue (≥50%) or 🟡 yellow (<50%).
+*   The OKR's **overall progress** is the average of its Key Results. Its bar is green (≥100%),  blue (≥50%) or yellow (<50%).
 
 ### Deleting
 *   Click the **trash icon** next to an OKR to delete it (with confirmation).
@@ -86,7 +86,7 @@ Each OKR can have several Key Results:
 
 ---
 
-## ⚠️ Risk Register
+## Risk Register
 
 Track and manage project risks with probability and impact assessment. The red badge in the header shows the total number of risks.
 
@@ -104,11 +104,11 @@ Track and manage project risks with probability and impact assessment. The red b
 *   Click a risk to **expand** it and read the **Mitigation**.
 *   Click the **trash icon** to delete it (with confirmation).
 
-> **💡 Remember:** a risk with **Critical** impact sets the project status to **Blocked**, and risks with High or Critical impact are counted in **High Risks**.
+> **Remember:** a risk with **Critical** impact sets the project status to **Blocked**, and risks with High or Critical impact are counted in **High Risks**.
 
 ---
 
-## 📦 Key Deliverables
+## Key Deliverables
 
 Track what your project must produce, with progress and risk status.
 
@@ -124,17 +124,17 @@ Each deliverable shows:
 *   **Name** (struck through when progress reaches 100%) and due date.
 *   **Risk status dropdown**: OK, At Risk or Blocked.
 *   **Progress bar** and a number field (0–100) to update the percentage.
-*   **✕ button**: deletes the deliverable (with confirmation).
+*   **button**: deletes the deliverable (with confirmation).
 
 ---
 
-## 📈 Baselines and Variance
+## Baselines and Variance
 
 Baselines are a "snapshot" of the project plan at a specific moment: they let you measure how far reality is drifting from the plan.
 
 ### Creating a Baseline
 1. Click the **"+"** button in the **Baselines** section header.
-2. Enter a name in the **"Baseline name..."** field (e.g., "Sprint 1 Plan", "Original Timeline").
+2. Enter a name in the **"Baseline name..."** field (e.g., "Initial plan", "Original timeline").
 3. Click **"Create"**.
 
 LibrePM saves each task's **planned start and finish dates** and **estimated effort**.
@@ -142,7 +142,7 @@ LibrePM saves each task's **planned start and finish dates** and **estimated eff
 ### Viewing Variance
 At the top of the section, the **"Latest Variance"** box compares the current plan with the most recent baseline:
 *   **Baseline name** and **status badge** (On Track, At Risk, Delayed).
-*   **Schedule Variance**: how many days the project's planned finish has moved compared to the baseline. 🔴 Red (positive) = late, 🟢 green (negative) = early.
+*   **Schedule Variance**: how many days the project's planned finish has moved compared to the baseline.  Red (positive) = late,  green (negative) = early.
 *   **Effort Variance**: difference in hours between the current estimated effort and the baseline's.
 
 The status is **On Track** if neither schedule nor effort has grown, **At Risk** if the slip is at most 3 days or effort has grown by at most 10%, otherwise **Delayed**.
@@ -154,7 +154,7 @@ The status is **On Track** if neither schedule nor effort has grown, **At Risk**
 
 ---
 
-## 👥 Team Card
+## Team Card
 
 A quick card showing:
 *   The **Sponsor** and **Project Manager** (from the Charter).
@@ -164,7 +164,7 @@ A quick card showing:
 
 ---
 
-## 🔗 Quick Links
+## Quick Links
 
 At the bottom of the right column:
 *   **"Go to Gantt Chart"**: opens the Gantt view.
@@ -172,5 +172,6 @@ At the bottom of the right column:
 
 ---
 
-### 👉 Next Step
-Now that you have complete project governance, let's explore resource planning. Next chapter: **Resources and Workload**.
+## Next chapter
+
+See Chapter 9: **Resources and workload**.

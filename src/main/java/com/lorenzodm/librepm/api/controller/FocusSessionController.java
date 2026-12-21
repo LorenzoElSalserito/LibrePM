@@ -1,85 +1,52 @@
 package com.lorenzodm.librepm.api.controller;
 
-import com.lorenzodm.librepm.api.dto.request.StartFocusSessionRequest;
 import com.lorenzodm.librepm.api.dto.request.StopFocusSessionRequest;
 import com.lorenzodm.librepm.api.dto.response.FocusSessionResponse;
+import com.lorenzodm.librepm.api.dto.response.TimeEntryResponse;
 import com.lorenzodm.librepm.api.mapper.FocusSessionMapper;
-import com.lorenzodm.librepm.core.entity.FocusSession;
+import com.lorenzodm.librepm.api.mapper.TimeEntryMapper;
+import com.lorenzodm.librepm.security.CurrentUser;
 import com.lorenzodm.librepm.service.FocusSessionService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.net.URI;
 import java.util.List;
 
+/** The person's running timer: only their own. */
 @RestController
 @RequestMapping("/api/users/{userId}/focus-sessions")
 public class FocusSessionController {
 
-    private final FocusSessionService focusSessionService;
-    private final FocusSessionMapper focusSessionMapper;
+    private final FocusSessionService service;
+    private final FocusSessionMapper mapper;
+    private final TimeEntryMapper entries;
 
-    public FocusSessionController(FocusSessionService focusSessionService, FocusSessionMapper focusSessionMapper) {
-        this.focusSessionService = focusSessionService;
-        this.focusSessionMapper = focusSessionMapper;
+    public FocusSessionController(FocusSessionService service, FocusSessionMapper mapper, TimeEntryMapper entries) {
+        this.service = service;
+        this.mapper = mapper;
+        this.entries = entries;
     }
 
     @PostMapping("/tasks/{taskId}/start")
-    public ResponseEntity<FocusSessionResponse> start(
-            @PathVariable String userId,
-            @PathVariable String taskId,
-            @Valid @RequestBody(required = false) StartFocusSessionRequest req
-    ) {
-        FocusSession created = focusSessionService.start(userId, taskId, req);
-        return ResponseEntity.created(URI.create("/api/users/" + userId + "/focus-sessions/" + created.getId()))
-                .body(focusSessionMapper.toResponse(created));
+    public ResponseEntity<FocusSessionResponse> start(@CurrentUser String actor, @PathVariable String userId,
+                                                      @PathVariable String taskId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toResponse(service.start(actor, userId, taskId)));
     }
 
+    /** 200 with the saved time entry, or 204 when the time was discarded. */
     @PostMapping("/{sessionId}/stop")
-    public ResponseEntity<FocusSessionResponse> stop(
-            @PathVariable String userId,
-            @PathVariable String sessionId,
-            @Valid @RequestBody(required = false) StopFocusSessionRequest req
-    ) {
-        return ResponseEntity.ok(focusSessionMapper.toResponse(focusSessionService.stop(userId, sessionId, req)));
-    }
-
-    @PostMapping("/current/stop")
-    public ResponseEntity<FocusSessionResponse> stopCurrent(
-            @PathVariable String userId,
-            @Valid @RequestBody(required = false) StopFocusSessionRequest req
-    ) {
-        FocusSession current = focusSessionService.getCurrentRunning(userId);
-        if (current == null) {
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.ok(focusSessionMapper.toResponse(focusSessionService.stop(userId, current.getId(), req)));
-    }
-
-    @GetMapping("/current")
-    public ResponseEntity<FocusSessionResponse> getCurrent(@PathVariable String userId) {
-        FocusSession current = focusSessionService.getCurrentRunning(userId);
-        if (current == null) {
-            return ResponseEntity.noContent().build();
-        }
-        return ResponseEntity.ok(focusSessionMapper.toResponse(current));
+    public ResponseEntity<TimeEntryResponse> stop(@CurrentUser String actor, @PathVariable String userId,
+                                                  @PathVariable String sessionId,
+                                                  @Valid @RequestBody StopFocusSessionRequest req) {
+        return service.stop(actor, userId, sessionId, req)
+                .map(entry -> ResponseEntity.ok(entries.toResponse(entry)))
+                .orElse(ResponseEntity.noContent().build());
     }
 
     @GetMapping("/running")
-    public ResponseEntity<List<FocusSessionResponse>> getAllRunning(@PathVariable String userId) {
-        List<FocusSessionResponse> out = focusSessionService.getAllRunning(userId)
-                .stream().map(focusSessionMapper::toResponse).toList();
-        return ResponseEntity.ok(out);
-    }
-
-    @GetMapping
-    public ResponseEntity<List<FocusSessionResponse>> list(
-            @PathVariable String userId,
-            @RequestParam(required = false) String taskId
-    ) {
-        List<FocusSessionResponse> out = focusSessionService.listByUser(userId, taskId)
-                .stream().map(focusSessionMapper::toResponse).toList();
-        return ResponseEntity.ok(out);
+    public List<FocusSessionResponse> running(@CurrentUser String actor, @PathVariable String userId) {
+        return service.running(actor, userId).stream().map(mapper::toResponse).toList();
     }
 }

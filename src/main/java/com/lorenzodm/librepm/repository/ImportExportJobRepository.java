@@ -12,6 +12,4 @@ public interface ImportExportJobRepository extends JpaRepository<ImportExportJob
     List<ImportExportJob> findByUserIdOrderByCreatedAtDesc(String userId);
 
     List<ImportExportJob> findByUserIdAndProjectIdOrderByCreatedAtDesc(String userId, String projectId);
-
-    List<ImportExportJob> findByStatusOrderByCreatedAtDesc(ImportExportJob.JobStatus status);
 }

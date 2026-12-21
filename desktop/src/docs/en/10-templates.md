@@ -1,10 +1,10 @@
-# Chapter 10: Templates and Gallery 🎨
+# Chapter 10: Templates and Gallery
 
-Don't want to build every project from scratch? The **Gallery** page offers a collection of pre-configured project templates that give you a head start.
+The **Gallery** contains configured templates for creating projects. Available content and options depend on the selected template.
 
 ---
 
-## 🖼️ The Template Gallery
+## The Template Gallery
 
 Click **"Gallery"** in the sidebar (the page title is **"Template Gallery"**). At the top you read "Project Templates — Start your project with a pre-configured structure." and below it you see a grid of cards.
 
@@ -14,7 +14,7 @@ Above the grid you'll find two dropdowns and a counter:
 *   **"All Complexity"**: filter by complexity — **Simple**, **Moderate** or **Advanced**.
 *   The number of templates matching the filters (e.g., "11 templates").
 
-The 🔄 **Refresh** button in the top bar reloads the list.
+The  **Refresh** button in the top bar reloads the list.
 
 ### Template Cards
 Each card shows:
@@ -45,7 +45,7 @@ LibrePM includes these system templates:
 
 ---
 
-## 🚀 Using a Template
+## Using a Template
 
 Click **"Preview & Use"** on a card. The **"Use Template: name"** window opens:
 
@@ -58,6 +58,7 @@ Click **"Preview & Use"** on a card. The **"Use Template: name"** window opens:
 ### Right Column: Project Configuration
 *   **Project Name \*** (required): pre-filled as "New Project - template name", you can change it.
 *   **Description**: pre-filled with the template's description, editable.
+*   **Initial task status**: with **Template default** tasks take the status the template sets, otherwise **To Do**. If you pick a status, every created task starts with it, except tasks the template already gives their own status.
 
 ### Creating the Project
 1. Check or edit the name and description.
@@ -69,5 +70,6 @@ Click **"Cancel"** to close without creating anything.
 
 ---
 
-### 👉 Next Step
-Now let's see how to monitor productivity and estimates. Next chapter: **Analytics**.
+## Next chapter
+
+See Chapter 11: **Analytics and estimates**.

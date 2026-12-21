@@ -8,6 +8,5 @@ import java.util.List;
 
 @Repository
 public interface RetentionPolicyRepository extends JpaRepository<RetentionPolicy, String> {
-    List<RetentionPolicy> findByDataCategoryId(String dataCategoryId);
     List<RetentionPolicy> findByIsActiveTrue();
 }

@@ -10,6 +10,4 @@ import java.util.List;
 public interface DeliverableRepository extends JpaRepository<Deliverable, String> {
 
     List<Deliverable> findByProjectId(String projectId);
-
-    List<Deliverable> findByProjectIdAndRiskStatus(String projectId, Deliverable.RiskStatus riskStatus);
 }

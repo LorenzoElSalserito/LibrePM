@@ -1,37 +1,66 @@
-# Benvenuto su LibrePM! 👋
+# Capitolo 1: Introduzione e accesso
 
-Ciao! Immagina LibrePM come il tuo **laboratorio digitale**. È un posto speciale dove puoi mettere in ordine le tue idee, i tuoi lavori e i tuoi progetti, senza paura di perdere nulla.
+LibrePM permette di gestire progetti, attività, documenti e dati di pianificazione. Questo capitolo descrive accesso, profili e navigazione.
 
-Non serve internet per usarlo: di base LibrePM vive nel tuo computer (è "Local-First"), proprio come i tuoi file personali. È veloce, sicuro e sempre pronto.
+Il profilo desktop usa SQLite locale per impostazione predefinita. Le funzioni locali non richiedono Internet; un database condiviso richiede accesso alla rete configurata.
 
-> **💡 Lavori in team?** Un amministratore può collegare più computer allo stesso database condiviso (MariaDB): così tu e i tuoi colleghi vedete gli stessi progetti, note e messaggi. Trovi tutto nel Capitolo 21.
+## Installare e aggiornare
+
+Scarica LibrePM solo dalla [pagina delle release ufficiali](https://github.com/LorenzoElSalserito/LibrePM/releases). I pacchetti per Windows e macOS non sono ancora firmati digitalmente: alla prima apertura il sistema avvisa che l’editore è sconosciuto. È un avviso previsto.
+
+**Windows**
+1. Apri il file `librepm_v<versione>.exe`.
+2. Nella finestra **Windows ha protetto il PC** seleziona **Ulteriori informazioni**.
+3. Seleziona **Esegui comunque** e completa l’installazione.
+
+**macOS**
+1. Apri il file `.dmg` e trascina LibrePM nella cartella **Applicazioni**, poi apri l’app.
+2. Quando macOS dice che non può verificare lo sviluppatore, chiudi il messaggio e apri **Impostazioni di Sistema › Privacy e sicurezza**.
+3. Accanto al messaggio su LibrePM seleziona **Apri comunque** e conferma con la tua password.
+
+Basta farlo una volta; dopo un aggiornamento l’avviso può comparire ancora una volta. Su macOS 15 e successivi il clic destro › Apri non basta più: usa **Apri comunque**. Il file `.dmg` è per i Mac con Apple silicon. Se macOS dice che l’app «è danneggiata e non può essere aperta», apri **Terminale**, esegui `xattr -cr /Applications/LibrePM.app` e riapri l’app.
+
+**Linux**
+- AppImage: rendi eseguibile il file (`chmod +x librepm_v<versione>.AppImage`) e aprilo.
+- Debian e Ubuntu: `sudo apt install ./librepm_v<versione>.deb`.
+- Fedora: `sudo dnf install ./librepm_v<versione>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<versione>.rpm` (il pacchetto non è firmato, senza l’opzione zypper si ferma a chiedere).
+
+**Aggiornare.** Installa la nuova versione sopra quella esistente: dati e impostazioni restano.
+
+## Avviare l’applicazione
+
+Apri LibrePM dal collegamento installato. L’applicazione avvia il backend Java e attende che sia disponibile prima di mostrare l’interfaccia. Non occorre avviare un server separato nella configurazione desktop. La chiusura dell’applicazione arresta il backend che ha avviato.
+
+Se l’avvio non riesce, consulta il messaggio nella schermata iniziale. **Configura database** permette di correggere host, porta e credenziali MariaDB o tornare a SQLite prima dell’accesso. **Prova connessione** verifica i dati; **Applica e riavvia** applica la scelta dopo conferma. Puoi anche usare **Riprova**. La configurazione amministrativa di un database condiviso è descritta nel Capitolo 21.
+
+> **Lavori in team?** Un amministratore può collegare più computer allo stesso database condiviso (MariaDB): così tu e i tuoi colleghi vedete gli stessi progetti, note e messaggi. Trovi tutto nel Capitolo 21.
 
 ---
 
-## 🏗️ Passo 1: Chi sei tu? (Il Profilo)
+## Passo 1: Chi sei tu? (il profilo)
 
 Ogni persona che usa LibrePM ha un **Profilo**, protetto da una password.
-Pensa al profilo come al tuo camice da lavoro: serve a LibrePM per sapere chi sta spostando le cose nel laboratorio.
+Il profilo identifica l’utente nelle attività e conserva le sue preferenze.
 
-### 🌍 Scegli la lingua subito
-In alto a destra della schermata di avvio ci sono due pulsanti, **IT** e **EN**. Cliccane uno per passare all'italiano o all'inglese ancora prima di entrare.
+### Scegli la lingua subito
+In alto a destra della schermata di avvio c'è il pulsante della lingua, con il globo e il codice della lingua attuale (per esempio **IT**). Cliccalo per aprire l'elenco delle lingue, ognuna con il proprio nome, e sceglierne una ancora prima di entrare. Da tastiera: Invio apre l'elenco, le frecce si spostano, una lettera porta alla lingua che inizia con quella lettera, Esc chiude.
 
 ### Creare il tuo profilo
 Al primo avvio non ci sono profili, quindi LibrePM ti mostra direttamente il modulo **"Crea il tuo profilo"**. (Se esistono già altri profili, clicca **"Crea nuovo profilo"** sotto l'elenco.)
 
 1. **Username** *(obbligatorio)*: un identificativo univoco di almeno 3 caratteri (es. "mario.rossi").
-2. **Nome Visualizzato** *(obbligatorio)*: come vuoi essere chiamato (es. "Mario Rossi").
+2. **Nome visualizzato** *(obbligatorio)*: come vuoi essere chiamato (es. "Mario Rossi").
 3. **Email** *(facoltativa)*: se la inserisci deve essere un indirizzo valido.
-4. **Password** *(obbligatoria)*: almeno 8 caratteri, con almeno una lettera maiuscola, una minuscola, un numero e un carattere speciale (es. `!@#`). Il pulsante con l'occhio 👁️ mostra o nasconde quello che scrivi.
+4. **Password** *(obbligatoria)*: almeno 8 caratteri, con almeno una lettera maiuscola, una minuscola, un numero e un carattere speciale (es. `!@#`). Il pulsante con l’icona di un occhio mostra o nasconde quello che scrivi.
 5. Se vuoi, spunta **"Accedi automaticamente al prossimo avvio"**.
 6. Clicca **"Crea profilo e inizia"**.
 
 Se lo username è già usato, LibrePM te lo segnala sotto il campo.
 
 #### Scegli il tuo workspace (facoltativo)
-Subito dopo la creazione, se sono disponibili più profili di workspace, compare la schermata **"Scegli il tuo workspace"**: clicca il profilo che descrive meglio il tuo modo di lavorare, oppure **"Salta per ora"**. Potrai cambiarlo in seguito da **Impostazioni** → **Profilo Workspace** (Capitolo 13).
+Subito dopo la creazione, se sono disponibili più profili di workspace, compare la schermata **"Scegli il tuo workspace"**: clicca il profilo che descrive meglio il tuo modo di lavorare, oppure **"Salta per ora"**. Potrai cambiarlo in seguito da **Impostazioni** → **Profilo workspace** (Capitolo 13).
 
-🎉 **Fatto!** Ora sei dentro.
+ **Fatto!** Ora sei dentro.
 
 ### Entrare con un profilo esistente
 Se ci sono già dei profili, vedrai la schermata **"Seleziona un profilo"**:
@@ -50,58 +79,61 @@ Sotto l'elenco dei profili c'è la casella **"Accedi automaticamente con l'ultim
 ### Eliminare un profilo
 Ogni card ha un'**icona cestino** (**"Elimina profilo"**). Dopo la conferma il profilo viene eliminato: l'azione non si può annullare.
 
-> **💡 Curiosità:** Puoi creare più profili sullo stesso computer! È utile se vuoi tenere separato il lavoro ("Mario Lavoro") dagli hobby ("Mario Hobby").
+> **Profili separati:** sullo stesso computer puoi creare più profili, per esempio per distinguere attività di lavoro e personali.
 
 ---
 
-## 🧭 Passo 2: La Mappa del Laboratorio (L'Interfaccia)
+## Struttura dell’interfaccia
 
-Guardiamo insieme lo schermo. È diviso in quattro zone, come un banco di lavoro ben organizzato.
+L’interfaccia è organizzata in quattro aree.
 
-### 1. La Barra Laterale (A Sinistra)
-Questa è la tua cassetta degli attrezzi. Da qui puoi andare ovunque (le voci sono in quest'ordine):
+### 1. La barra laterale (A sinistra)
+La barra laterale permette di aprire le pagine dell’applicazione, organizzate nei gruppi Panoramica, Progetti, Pianificazione, Collaborazione, Gestione, Strumenti e Guida. Le voci seguono questo ordine:
 *   **Dashboard**: Il cruscotto con i riassunti del tuo lavoro (Capitolo 5).
-*   **Messaggi**: Le conversazioni condivise del progetto (Capitolo 19).
 *   **In arrivo**: Cattura veloce di task da smistare poi nei progetti (Capitolo 3).
+*   **Progetti**: Elenco dei progetti e accesso ai relativi dati (Capitolo 2).
 *   **Charter**: Dashboard esecutiva con charter di progetto, OKR, rischi, deliverable e baseline (Capitolo 8).
-*   **Progetti**: Dove sono conservate tutte le tue "scatole" di lavoro (Capitolo 2).
 *   **Galleria**: Template preconfigurati per avviare nuovi progetti rapidamente (Capitolo 10).
-*   **Team**: I membri dei tuoi progetti e i loro ruoli (Capitolo 6).
-*   **Risorse**: Carichi di lavoro e allocazione delle persone (Capitolo 9).
-*   **Contatti**: La tua rete di altri utenti LibrePM (Capitolo 6).
-*   **Calendario**: Una vista calendario dei tuoi task ed eventi (Capitolo 7).
-*   **Planner**: Una lista ordinata, perfetta per vedere tutto insieme (Capitolo 3).
+*   **Planner**: Elenco delle attività del progetto (Capitolo 3).
 *   **Gantt**: Un diagramma temporale con dipendenze e milestone (Capitolo 4).
 *   **Kanban**: Cartellini da spostare tra colonne (Capitolo 3).
-*   **Note**: Il tuo quaderno Markdown, condiviso con i membri del progetto (Capitolo 5).
-*   **Registrazione Tempo**: Timer e inserimento manuale delle ore lavorate (Capitolo 20).
+*   **Calendario**: Una vista calendario dei tuoi task ed eventi (Capitolo 7).
+*   **Risorse**: Carichi di lavoro e allocazione delle persone (Capitolo 9).
+*   **Registrazione tempo**: Timer e inserimento manuale delle ore lavorate (Capitolo 20).
+*   **Messaggi**: Le conversazioni condivise del progetto (Capitolo 19).
+*   **Note**: Documenti Markdown condivisi con i membri del progetto (Capitolo 5).
+*   **Team**: I membri dei tuoi progetti e i loro ruoli (Capitolo 6).
+*   **Contatti**: La tua rete di altri utenti LibrePM (Capitolo 6).
 *   **Finanza**: Budget, finanziamenti e costi (Capitolo 14).
 *   **Bandi**: Bandi di finanziamento e relativi obblighi (Capitolo 15).
 *   **Stakeholder**: Registro e mappa degli stakeholder (Capitolo 15).
-*   **Controllo Modifiche**: Richieste di modifica, branch e decisioni (Capitolo 16).
+*   **Controllo modifiche**: Richieste di modifica, branch e decisioni (Capitolo 16).
 *   **Portfolio**: Programmi che raggruppano più progetti (Capitolo 17).
-*   **Guide**: Questa documentazione — sempre a portata di mano.
 *   **Analisi**: Grafici e statistiche sulla tua produttività (Capitolo 11).
 *   **Integrazioni**: Feed calendario, import/export dei dati (Capitolo 12).
-*   **Conflitti Sincronizzazione**: Revisione di eventuali conflitti di sincronizzazione (Capitolo 21).
+*   **Conflitti sincronizzazione**: Revisione di eventuali conflitti di sincronizzazione (Capitolo 21).
 *   **Impostazioni**: Aspetto, sicurezza, backup e preferenze (Capitolo 13).
+*   **Guide**: Manuale utente nella lingua dell'interfaccia.
 
 Tutte le voci sono sempre visibili, qualunque profilo di workspace tu abbia scelto. La barra laterale può essere **compressa** cliccando il pulsante con la freccia in basso: restano solo le icone (passaci sopra con il mouse per leggerne il nome).
 
-> **💡 Bentornato:** LibrePM ricorda l'ultima pagina che hai aperto e la ripropone al prossimo accesso.
+> **Ultima pagina:** LibrePM ricorda l'ultima pagina che hai aperto e la ripropone al prossimo accesso.
 
-### 2. La Barra Superiore (In Alto)
+### 2. La barra superiore (in alto)
 A sinistra trovi il titolo della pagina dove ti trovi. Sul lato destro:
 
-*   **Azioni Pagina**: Pulsanti che cambiano in base alla pagina (es. "+ Nuovo Progetto", ricerche, filtri).
-*   **🔔 Campanella Notifiche**: Un badge rosso mostra quante notifiche non lette hai (il conteggio si aggiorna ogni 30 secondi). Clicca la campanella per vedere le notifiche **non lette**:
-    *   **Nuovo commento** (icona blu): un membro del progetto ha scritto una nuova nota su un progetto o task che condividi con te.
-    *   **Richieste in Arrivo** (icona gialla): qualcuno vuole connettersi con te nei Contatti.
-    *   **Successo** (icona verde): una tua richiesta di connessione è stata accettata.
-    *   **Notifica** (icona grigia): tutti gli altri avvisi, ad esempio quando qualcuno ti assegna un task.
-    *   Il pulsante **"Segna letta"** su ogni notifica e **"Segna tutte lette"** in alto le tolgono dall'elenco.
-*   **Pannello ▸ / Pannello ◂**: Mostra o nasconde il pannello informativo a destra.
-*   **👤 Menu Profilo**: Le tue iniziali in un cerchio. Cliccaci sopra per aprire un menu con:
+*   **Azioni pagina**: Pulsanti che cambiano in base alla pagina (es. "+ Nuovo progetto", ricerche, filtri).
+*   **Campanella notifiche**: un badge rosso mostra quante notifiche non lette hai (il conteggio si aggiorna ogni 30 secondi). Clicca la campanella per vedere le notifiche **non lette**, ciascuna con il motivo, la frase che dice chi ha fatto cosa, la data e l’ora:
+    *   **Menzione**: qualcuno ti ha nominato con **@** e il tuo nome utente in una nota, in un commento a un task o in una pagina wiki.
+    *   **Assegnazione**, **Promemoria**, **Nuovo file**, **Nuovo commento**, **Revisioni e approvazioni**, **Contatti**: gli altri avvisi del lavoro di squadra.
+    *   **Elemento seguito**: qualcun altro ha modificato un task, una pagina wiki, un documento, un budget o un bando che segui.
+    *   **Sei responsabile**: la spesa di un progetto di cui sei responsabile ha raggiunto la soglia di avviso del budget, o l'intero pianificato.
+    *   Il pulsante **Apri** porta a ciò di cui parla la notifica, nel suo progetto (per i file: **Apri i file**). **Segna letta** e **Segna tutte lette** la tolgono dall’elenco; **Tutte le notifiche** apre il centro notifiche.
+*   **Centro notifiche**: raccoglie tutte le tue notifiche, anche già lette, dalla più recente. Puoi filtrarle per **motivo**, per **progetto** e **solo da leggere**, segnarle di nuovo da leggere o eliminarle (con conferma). Le notifiche dei progetti che non puoi più leggere non compaiono.
+*   **Segui**: il pulsante con l’occhio su task, pagine wiki, documenti, budget e bandi. Chi segue un elemento riceve una notifica quando altre persone lo modificano, finché può leggerlo; il numero accanto dice quante persone lo seguono.
+*   **Menziona**: negli editor delle note e della wiki apre l’elenco delle persone del progetto e aggiunge **@nomeutente** al testo. Al salvataggio solo le persone nominate per la prima volta, e che possono leggere quel testo, ricevono la notifica.
+*   **Pannello ▸ / pannello ◂**: Mostra o nasconde il pannello informativo a destra.
+*   **Menu profilo**: Le tue iniziali in un cerchio. Cliccaci sopra per aprire un menu con:
     *   Il tuo nome e username in alto.
     *   **Impostazioni**: Apre la pagina Impostazioni.
     *   **Info LibrePM**: Un popup con versione, sito web, copyright, licenza e il pulsante **"Donazioni"**.
@@ -110,31 +142,34 @@ A sinistra trovi il titolo della pagina dove ti trovi. Sul lato destro:
     *   **Cambia profilo**: Torna alla schermata di selezione dei profili (con conferma).
     *   **Esci**: Chiude la sessione (con conferma) e disattiva l'accesso automatico.
 
-### 3. L'Area di Lavoro (Al Centro)
-Qui è dove succede la magia! Se sei nei Progetti, vedrai le tue scatole. Se sei nel Planner, vedrai le tue liste.
+### 3. L'area di lavoro (al centro)
+L’area centrale mostra i contenuti della pagina selezionata, per esempio le card dei progetti o la lista del Planner.
 
-### 4. Il Pannello Destro (Lato Destro)
+### 4. Il pannello destro (lato destro)
+**Sostieni LibrePM** resta fisso in cima al pannello destro e apre la finestra interna di sostegno. I contenuti informativi scorrono sotto il pulsante, senza coprirlo. Se nascondi il pannello, il comando resta disponibile in fondo alla barra sinistra.
+
 Sul lato destro dello schermo c'è un **pannello informativo** che si adatta alla pagina in cui ti trovi. Può mostrare dettagli sull'elemento selezionato, statistiche e suggerimenti. Quando la pagina non lo usa, mostra la versione di LibrePM, il **Progetto attivo** e l'utente con cui sei entrato.
 
 Puoi mostrarlo o nasconderlo in qualsiasi momento con il pulsante **"Pannello"** nella barra superiore, oppure chiuderlo con **Esc**.
 
 ---
 
-## ⌨️ Passo 3: La Command Palette (Scorciatoia da Professionista)
+## Passo 3: La command palette (scorciatoia da professionista)
 
-LibrePM ha una **Command Palette** — una barra di ricerca rapida per muoverti e trovare le cose all'istante.
+LibrePM ha una **Command palette** — una barra di ricerca rapida per muoverti e trovare le cose all'istante.
 
 ### Come aprirla:
 Premi **Ctrl+K** (o **Cmd+K** su Mac). Premi di nuovo **Ctrl+K** o **Esc** per chiuderla.
 
 ### Cosa puoi fare:
-*   **A campo vuoto** vedi i comandi rapidi: **Vai a Dashboard**, **Vai a Progetti**, **Vai a Planner**, **Vai a Kanban**, **Vai a Calendario**, **Vai a Note**, **Vai a Impostazioni** e **Nuovo Progetto** (apre subito la finestra di creazione progetto).
-*   **Scrivendo** filtri i comandi "Vai a…" per Dashboard, Planner, Kanban e Note; da 2 caratteri in su LibrePM cerca anche nel **testo dei tuoi task e delle tue note**. Scegli un risultato per aprire il task nel Planner o la nota nella pagina Note.
-*   Usa le **frecce** per navigare la lista e **Invio** per selezionare.
+*   **A campo vuoto** vedi le **Azioni** (**Nuovo progetto**, **Nuova riunione** nel progetto attivo, **Registra tempo**, **Esporta i dati**), gli elementi **Recenti** aperti dalla palette e **Vai a…** per ogni pagina che hai, compresa **Notifiche** (le pagine dei moduli disattivati non compaiono).
+*   **Scrivendo** filtri azioni e pagine; la prima azione diventa **Crea l’attività «testo»**: con **Invio** l’attività nasce nel progetto attivo e si apre nel Planner. Da 2 caratteri in su LibrePM cerca anche in **attività, note, pagine wiki, documenti, riunioni, bandi e stakeholder**, solo dove il tuo ruolo li può leggere; scegli un risultato per aprirlo nel suo progetto.
+*   Quando la ricerca trova attività, le prime tre compaiono anche fra le azioni come **Assegna a me: …**: sceglila per prendere l'attività (se il tuo ruolo può modificarla).
+*   Usa le **frecce** per scorrere la lista e **Invio** per scegliere; **Tab** passa dal campo all’elenco dei risultati e ritorno, **Esc** chiude e riporta il focus dov’era.
 
 ---
 
-## ⌨️ Scorciatoie da Tastiera
+## Scorciatoie da tastiera
 
 | Scorciatoia | Cosa fa |
 |-------------|---------|
@@ -148,7 +183,7 @@ Su Mac usa **Cmd** al posto di **Ctrl**.
 
 ---
 
-## 🎨 Passo 4: Chiaro e Scuro (Temi)
+## Passo 4: Chiaro e scuro (temi)
 
 LibrePM supporta due temi visivi:
 *   **Chiaro**: Pulito e luminoso, ideale per lavorare di giorno.
@@ -158,13 +193,20 @@ Puoi passare da un tema all'altro in **Impostazioni** → **Aspetto** → **Tema
 
 ---
 
-## 🌍 Passo 5: La Tua Lingua
+## Passo 5: La tua lingua
 
-LibrePM è disponibile in **Italiano** e **Inglese**. Puoi scegliere la lingua dai pulsanti **IT/EN** della schermata di avvio oppure da **Impostazioni** → **Aspetto** → **Lingua**.
+LibrePM è disponibile in italiano, inglese, tedesco, spagnolo, francese, olandese, polacco e portoghese. Scegli la lingua da **Impostazioni** → **Aspetto** → **Lingua**; dalla schermata di avvio la scegli con il pulsante della lingua in alto a destra.
 
-> **📖 Nota:** Nella pagina **Guide** puoi scegliere la lingua del manuale con un selettore dedicato, indipendente dalla lingua dell'interfaccia.
+> **Nota:** Nella pagina **Guide** puoi scegliere la lingua del manuale con un selettore dedicato, indipendente dalla lingua dell'interfaccia.
 
 ---
 
-## 🚀 E adesso?
-Ora che hai il tuo camice (Profilo) e sai dove sono gli attrezzi (Interfaccia), sei pronto per iniziare a costruire. Nel prossimo capitolo impareremo a creare la tua prima "scatola": il **Progetto**.
+## Sostenere LibrePM
+
+Alla prima apertura dopo l’accesso di ogni mese viene mostrato un richiamo a sostenere il progetto. Vale anche per l’accesso automatico ed è separato per profilo su questo dispositivo. Puoi chiudere il richiamo con **Continua a lavorare**, il pulsante di chiusura, **Esc** o un clic fuori dalla finestra. Non esiste un’opzione per disattivare i mesi successivi.
+
+Il pulsante **Sostieni LibrePM** nella barra laterale permette di riaprire la finestra in qualsiasi momento, anche con la navigazione ridotta. Importi e modalità sono descritti nel Capitolo 13. La donazione è volontaria e si conferma su PayPal; l’app non avvia pagamenti automatici.
+
+## Capitolo successivo
+
+Vedi il Capitolo 2: **Progetti**.

@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import PortalModal from '../components/PortalModal';
 import { useModal } from '../hooks/useModal.js';
+import { labelOnly, labelled } from "../utils/format.js";
 
 export default function ConnectionsPage({ shell }) {
     const { t } = useTranslation();
@@ -32,6 +33,31 @@ export default function ConnectionsPage({ shell }) {
     const [editUsername, setEditUsername] = useState('');
     const [saving, setSaving] = useState(false);
 
+    const loadData = useCallback(async () => {
+        try {
+            setLoading(true);
+
+            const [friendsList, ghostsList, incoming, outgoing, projectsList] = await Promise.all([
+                librepm.connectionsList(),
+                librepm.ghostsList(),
+                librepm.connectionsPendingIncoming(),
+                librepm.connectionsPendingOutgoing(),
+                librepm.projectsList().catch(() => [])
+            ]);
+
+            setFriends(friendsList);
+            setGhosts(ghostsList);
+            setPendingIncoming(incoming);
+            setPendingOutgoing(outgoing);
+            setProjects(projectsList);
+        } catch (e) {
+            console.error("[Connections] Could not load the connections:", e);
+            toast.error(t("Error loading"));
+        } finally {
+            setLoading(false);
+        }
+    }, [t]);
+
     useEffect(() => {
         shell?.setTitle?.(t("Contacts"));
         shell?.setRightPanel?.(
@@ -54,32 +80,7 @@ export default function ConnectionsPage({ shell }) {
             shell?.setHeaderActions?.(null);
             shell?.setRightPanel?.(null);
         };
-    }, [shell, t]);
-
-    const loadData = async () => {
-        try {
-            setLoading(true);
-
-            const [friendsList, ghostsList, incoming, outgoing, projectsList] = await Promise.all([
-                librepm.connectionsList(),
-                librepm.ghostsList(),
-                librepm.connectionsPendingIncoming(),
-                librepm.connectionsPendingOutgoing(),
-                librepm.projectsList().catch(() => [])
-            ]);
-
-            setFriends(friendsList);
-            setGhosts(ghostsList);
-            setPendingIncoming(incoming);
-            setPendingOutgoing(outgoing);
-            setProjects(projectsList);
-        } catch (e) {
-            console.error("Errore caricamento connessioni:", e);
-            toast.error(t("Error loading"));
-        } finally {
-            setLoading(false);
-        }
-    };
+    }, [shell, t, loadData]);
 
     const handleCreateGhost = async () => {
         if (!ghostUsername || !ghostName) {
@@ -103,7 +104,7 @@ export default function ConnectionsPage({ shell }) {
                 setShowAssignModal(true);
             }
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         } finally {
             setCreatingGhost(false);
         }
@@ -121,7 +122,7 @@ export default function ConnectionsPage({ shell }) {
             }
             toast.success(t("Success"));
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         } finally {
             setAssigning(false);
             setShowAssignModal(false);
@@ -151,7 +152,7 @@ export default function ConnectionsPage({ shell }) {
                 ...pendingIncoming.map(p => p.user.id),
                 ...pendingOutgoing.map(p => p.user.id)
             ]);
-            
+
             setSearchResults(results.filter(u => 
                 u.id !== currentUserId && 
                 !friendIds.has(u.id) && 
@@ -222,7 +223,7 @@ export default function ConnectionsPage({ shell }) {
             setEditGhost(null);
             loadData();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         } finally {
             setSaving(false);
         }
@@ -236,7 +237,7 @@ export default function ConnectionsPage({ shell }) {
             toast.success(t("Deleted successfully"));
             loadData();
         } catch (e) {
-            toast.error(t("Deletion error") + ": " + e.message);
+            toast.error(labelled(t("Deletion error"), e.message));
         }
     };
 
@@ -245,7 +246,7 @@ export default function ConnectionsPage({ shell }) {
     return (
         <div className="container-fluid p-4 fade-in">
             <div className="row g-4">
-                {/* Colonna Sinistra: Lista Amici e Richieste */}
+                {/* Left column: connections and requests */}
                 <div className="col-md-7">
                     {/* Richieste in Arrivo */}
                     {pendingIncoming.length > 0 && (
@@ -270,7 +271,7 @@ export default function ConnectionsPage({ shell }) {
                         </div>
                     )}
 
-                    {/* Lista Amici */}
+                    {/* Connections */}
                     <div className="card shadow-sm">
                         <div className="card-header bg-white fw-bold">
                             {t("Your Contacts")} ({friends.length})
@@ -284,7 +285,7 @@ export default function ConnectionsPage({ shell }) {
                                 {friends.map(friend => (
                                     <li key={friend.id} className="list-group-item d-flex justify-content-between align-items-center">
                                         <div className="d-flex align-items-center gap-3">
-                                            <div className="avatar-circle bg-secondary text-white d-flex align-items-center justify-content-center" style={{width: 40, height: 40, borderRadius: '50%'}}>
+                                            <div className="avatar-circle d-flex align-items-center justify-content-center" style={{width: "2.5rem", height: "2.5rem", borderRadius: '50%'}}>
                                                 {(friend.displayName || friend.username).substring(0, 2).toUpperCase()}
                                             </div>
                                             <div>
@@ -315,7 +316,7 @@ export default function ConnectionsPage({ shell }) {
                                 {ghosts.map(ghost => (
                                     <li key={ghost.id} className="list-group-item d-flex justify-content-between align-items-center">
                                         <div className="d-flex align-items-center gap-3">
-                                            <div className="avatar-circle bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center" style={{width: 40, height: 40, borderRadius: '50%'}}>
+                                            <div className="avatar-circle bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center" style={{width: "2.5rem", height: "2.5rem", borderRadius: '50%'}}>
                                                 {(ghost.displayName || ghost.username).substring(0, 2).toUpperCase()}
                                             </div>
                                             <div>
@@ -340,7 +341,7 @@ export default function ConnectionsPage({ shell }) {
                         <div className="card-footer bg-white">
                             <div className="row g-2 align-items-end">
                                 <div className="col">
-                                    <input
+                                    <input aria-label={t("Display Name")}
                                         type="text"
                                         className="form-control form-control-sm"
                                         placeholder={t("Display Name")}
@@ -349,7 +350,7 @@ export default function ConnectionsPage({ shell }) {
                                     />
                                 </div>
                                 <div className="col">
-                                    <input
+                                    <input aria-label={t("Username")}
                                         type="text"
                                         className="form-control form-control-sm"
                                         placeholder={t("Username")}
@@ -373,7 +374,7 @@ export default function ConnectionsPage({ shell }) {
                     </div>
                 </div>
 
-                {/* Colonna Destra: Cerca e Aggiungi */}
+                {/* Right column: search and add */}
                 <div className="col-md-5">
                     <div className="card shadow-sm">
                         <div className="card-header bg-white fw-bold">
@@ -381,7 +382,7 @@ export default function ConnectionsPage({ shell }) {
                         </div>
                         <div className="card-body">
                             <div className="input-group mb-3">
-                                <input 
+                                <input aria-label={t("Username or email...")} 
                                     type="text" 
                                     className="form-control" 
                                     placeholder={t("Username or email...")}
@@ -408,7 +409,7 @@ export default function ConnectionsPage({ shell }) {
                                     ))}
                                 </div>
                             )}
-                            
+
                             {pendingOutgoing.length > 0 && (
                                 <div className="mt-4">
                                     <h6 className="small text-muted text-uppercase fw-bold mb-2">{t("Sent Requests")}</h6>
@@ -429,15 +430,15 @@ export default function ConnectionsPage({ shell }) {
 
             {/* Modal: Edit ghost */}
             {showEditModal && editGhost && (
-                <PortalModal onClick={() => setShowEditModal(false)}>
+                <PortalModal labelledBy="connections-edit-title" onClick={() => setShowEditModal(false)}>
                     <div className="modal-header">
-                        <h5 className="modal-title">{t("Edit Member")}</h5>
-                        <button type="button" className="btn-close" onClick={() => setShowEditModal(false)} />
+                        <h5 id="connections-edit-title" className="modal-title">{t("Edit Member")}</h5>
+                        <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowEditModal(false)} />
                     </div>
                     <div className="modal-body">
                         <div className="mb-3">
                             <label className="form-label fw-bold">{t("Display Name")}</label>
-                            <input
+                            <input aria-label={t("Display Name")}
                                 type="text"
                                 className="form-control"
                                 value={editName}
@@ -446,7 +447,7 @@ export default function ConnectionsPage({ shell }) {
                         </div>
                         <div className="mb-3">
                             <label className="form-label fw-bold">{t("Username")}</label>
-                            <input
+                            <input aria-label={t("Username")}
                                 type="text"
                                 className="form-control"
                                 value={editUsername}
@@ -466,14 +467,14 @@ export default function ConnectionsPage({ shell }) {
 
             {/* Modal: Assign ghost to projects */}
             {showAssignModal && (
-                <PortalModal onClick={() => setShowAssignModal(false)}>
+                <PortalModal labelledBy="connections-assign-title" onClick={() => setShowAssignModal(false)}>
                     <div className="modal-header">
-                        <h5 className="modal-title">{t("Assign to Projects")}</h5>
-                        <button type="button" className="btn-close" onClick={() => setShowAssignModal(false)} />
+                        <h5 id="connections-assign-title" className="modal-title">{t("Assign to Projects")}</h5>
+                        <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowAssignModal(false)} />
                     </div>
                     <div className="modal-body">
                         <p className="text-muted small mb-3">
-                            {t("Select projects for this member")}: <strong>{newGhostName}</strong>
+                            {labelOnly(t("Select projects for this member"))} <strong>{newGhostName}</strong>
                         </p>
                         {projects.length === 0 ? (
                             <p className="text-muted">{t("No active projects")}</p>

@@ -27,13 +27,14 @@ public record GanttTaskResponse(
         Instant createdAt,
         Integer estimatedEffort,
         Integer actualEffort,
-        int progress,        // 0-100, computed from checklist or effort
+        int progress,        // 0-100: the task's own progress, else estimated from checklist or effort
         String parentTaskId,
         String wbsCode,
         int sortOrder,
         boolean isBlocked,
         boolean isCritical,  // On critical path
-        List<DependencyRef> dependencies
+        List<DependencyRef> dependencies,
+        String schedulingMode
 ) {
     public record DependencyRef(
             String dependencyId,

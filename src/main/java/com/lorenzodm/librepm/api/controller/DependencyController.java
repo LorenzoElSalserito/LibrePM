@@ -1,5 +1,6 @@
 package com.lorenzodm.librepm.api.controller;
 
+import com.lorenzodm.librepm.security.ChecksOwnPermissions;
 import com.lorenzodm.librepm.api.dto.request.CreateDependencyRequest;
 import com.lorenzodm.librepm.api.dto.response.DependencyResponse;
 import com.lorenzodm.librepm.api.mapper.DependencyMapper;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
+@ChecksOwnPermissions
 @RequestMapping("/api/users/{userId}/projects/{projectId}/dependencies")
 public class DependencyController {
 

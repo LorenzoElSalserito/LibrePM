@@ -12,5 +12,7 @@ public record CalendarFeedTokenResponse(
         Instant createdAt,
         Instant updatedAt,
         /** Convenience: the full public ICS URL. */
-        String feedUrl
+        String feedUrl,
+        /** The feed is off: no token, no URL, until it is regenerated. */
+        boolean revoked
 ) {}

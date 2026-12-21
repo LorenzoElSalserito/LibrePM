@@ -11,8 +11,6 @@ import java.util.List;
 @Repository
 public interface PermissionPolicyRepository extends JpaRepository<PermissionPolicy, String> {
 
-    List<PermissionPolicy> findByRoleId(String roleId);
-
     @Query("SELECT pp FROM PermissionPolicy pp WHERE pp.role.id = :roleId AND pp.permission = :permission AND pp.deletedAt IS NULL")
     java.util.Optional<PermissionPolicy> findByRoleIdAndPermission(@Param("roleId") String roleId, @Param("permission") String permission);
 
@@ -21,5 +19,6 @@ public interface PermissionPolicyRepository extends JpaRepository<PermissionPoli
     @Query("SELECT pp.permission FROM PermissionPolicy pp WHERE pp.role.id = :roleId AND pp.deletedAt IS NULL")
     List<String> findPermissionsByRoleId(@Param("roleId") String roleId);
 
-    void deleteByRoleId(String roleId);
+    @Query("SELECT pp FROM PermissionPolicy pp WHERE pp.role.id = :roleId")
+    List<PermissionPolicy> findByRoleId(@Param("roleId") String roleId);
 }

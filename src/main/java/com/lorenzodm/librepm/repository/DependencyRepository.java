@@ -11,10 +11,6 @@ import java.util.List;
 @Repository
 public interface DependencyRepository extends JpaRepository<Dependency, String> {
 
-    List<Dependency> findByPredecessorId(String predecessorId);
-
-    List<Dependency> findBySuccessorId(String successorId);
-
     boolean existsByPredecessorIdAndSuccessorId(String predecessorId, String successorId);
 
     @Query("SELECT d FROM Dependency d WHERE d.predecessor.project.id = :projectId")

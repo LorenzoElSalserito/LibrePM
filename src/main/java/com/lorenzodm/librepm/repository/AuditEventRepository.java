@@ -14,7 +14,5 @@ public interface AuditEventRepository extends JpaRepository<AuditEvent, String> 
 
     List<AuditEvent> findByUserIdOrderByEventTimestampDesc(String userId);
 
-    List<AuditEvent> findByActionOrderByEventTimestampDesc(AuditEvent.Action action);
-
     List<AuditEvent> findByEventTimestampAfterOrderByEventTimestampDesc(Instant since);
 }

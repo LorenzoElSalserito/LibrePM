@@ -1,15 +1,14 @@
-# Capitolo 19: Messaggi di Progetto 💬
+# Capitolo 19: Messaggi di progetto
 
-Le **Note** (Capitolo 5) sono documenti da scrivere e rileggere con calma. A volte però serve solo una battuta veloce: "Ho caricato la bozza", "Domani riunione alle 10?".
-Per questo c'è la pagina **Messaggi**: una conversazione condivisa, una per ogni progetto, visibile a tutti i membri.
+La pagina **Messaggi** offre una conversazione testuale per progetto, accessibile ai membri. Le **note** restano documenti Markdown distinti dalla conversazione.
 
-> **📌 Messaggi e Note sono due cose diverse.** Un messaggio è testo semplice in una chat di progetto; una nota è un documento Markdown collegato a un progetto o a un task, con titolo e anteprima. I messaggi non generano notifiche nella campanella 🔔: le note sì.
+> **Messaggi e Note sono due cose diverse.** Un messaggio è testo semplice in una chat di progetto; una nota è un documento Markdown collegato a un progetto o a un task, con titolo e anteprima. I messaggi non generano notifiche nella campanella: le note sì.
 
 ---
 
-## 🧭 Aprire i Messaggi
+## Aprire i messaggi
 
-Clicca **"Messaggi"** nella barra laterale (seconda voce, subito sotto la Dashboard).
+Nella barra laterale apri il gruppo **Collaborazione** e seleziona **Messaggi**.
 
 In alto trovi il titolo **"Messaggi"** con la scritta *"Conversazioni condivise nel progetto."* e, a destra, un **selettore progetto**.
 *   Scegli il progetto di cui vuoi vedere la conversazione.
@@ -18,7 +17,7 @@ In alto trovi il titolo **"Messaggi"** con la scritta *"Conversazioni condivise 
 
 ---
 
-## 📜 Leggere la Conversazione
+## Leggere la conversazione
 
 La card centrale mostra i messaggi del progetto, dal **più vecchio in alto al più recente in basso**. Ogni messaggio mostra:
 *   **Chi l'ha scritto**: **"Tu"** per i tuoi messaggi; per quelli degli altri il nome dell'autore (o "Ex membro" se quell'utente non esiste più).
@@ -37,34 +36,36 @@ La conversazione si vede a pagine di **50 messaggi** alla volta:
 
 ---
 
-## ✍️ Scrivere un Messaggio
+## Scrivere un messaggio
 
 In fondo alla pagina c'è il riquadro **"Nuovo messaggio"**:
 1. Scrivi il testo (massimo **4000 caratteri**; il contatore in basso a sinistra mostra quanti ne hai usati, es. "120/4000").
-2. Clicca **"Invia messaggio"**. Durante l'invio il pulsante mostra "Invio…".
-3. Il messaggio compare in fondo alla conversazione e la vista torna ai messaggi più recenti.
+2. Clicca **"Invia messaggio"**. Durante l'invio il riquadro si svuota, testo e selettore progetto sono disabilitati e il pulsante mostra "Invio…".
+3. Dopo la conferma del backend, il messaggio compare nella conversazione e la vista torna ai messaggi più recenti.
+4. Se l'invio fallisce e sei ancora sullo stesso progetto, la bozza originale viene ripristinata e compare un avviso. Correggi il problema e clicca nuovamente **"Invia messaggio"**.
 
-Il pulsante è disattivato finché il testo è vuoto. I messaggi sono **testo semplice**: niente Markdown, allegati o reazioni, e una volta inviati **non si possono modificare né eliminare**.
+Il pulsante resta disattivato quando il testo è vuoto. I messaggi sono **testo semplice**: niente Markdown, allegati o reazioni, e una volta inviati **non si possono modificare né eliminare**.
 
 ---
 
-## 🔐 Chi Può Leggere e Scrivere
+## Chi può leggere e scrivere
 
 I messaggi seguono il ruolo che hai nel progetto (Capitolo 6):
 
 | Ruolo | Leggere | Scrivere |
 |-------|---------|----------|
-| **OWNER** | ✅ | ✅ |
-| **ADMIN** | ✅ | ✅ |
-| **EDITOR** | ✅ | ✅ |
-| **VIEWER** | ✅ | ❌ |
-| Non membro | ❌ | ❌ |
+| **OWNER** | Sì | Sì |
+| **ADMIN** | Sì | Sì |
+| **EDITOR** | Sì | Sì |
+| **VIEWER** | Sì | No |
+| Non membro | No | No |
 
 Se provi a fare qualcosa che il tuo ruolo non permette, in cima alla pagina compare un avviso rosso con il pulsante **"Riprova"**.
 
-> **💡 Suggerimento:** I messaggi diventano davvero utili quando più persone lavorano sullo **stesso database condiviso** (Capitolo 21): ognuno, dal proprio computer, vede la stessa conversazione.
+Con lo **stesso database condiviso** (Capitolo 21), i membri del progetto vedono la stessa conversazione dai rispettivi computer.
 
 ---
 
-### 👉 Prossimo Passo
-Ora che sai come parlare con il team, vediamo come misurare il tempo che dedichi ai task. Prossimo capitolo: **Registrazione Tempo**.
+## Capitolo successivo
+
+Vedi il Capitolo 20: **Registrazione tempo**.

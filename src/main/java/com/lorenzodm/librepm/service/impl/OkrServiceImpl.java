@@ -82,9 +82,7 @@ public class OkrServiceImpl implements OkrService {
 
     @Override
     public SuccessMetric updateKeyResult(String userId, String projectId, String okrId, String metricId, UpdateSuccessMetricRequest req) {
-        getById(userId, projectId, okrId); // verify ownership
-        SuccessMetric metric = successMetricRepository.findById(metricId)
-                .orElseThrow(() -> new ResourceNotFoundException("Metrica non trovata"));
+        SuccessMetric metric = keyResult(userId, projectId, okrId, metricId);
         if (req.name() != null) metric.setName(req.name());
         if (req.targetValue() != null) metric.setTargetValue(req.targetValue());
         if (req.currentValue() != null) metric.setCurrentValue(req.currentValue());
@@ -94,17 +92,13 @@ public class OkrServiceImpl implements OkrService {
 
     @Override
     public void removeKeyResult(String userId, String projectId, String okrId, String metricId) {
-        getById(userId, projectId, okrId); // verify ownership
-        SuccessMetric metric = successMetricRepository.findById(metricId)
-                .orElseThrow(() -> new ResourceNotFoundException("Metrica non trovata"));
+        SuccessMetric metric = keyResult(userId, projectId, okrId, metricId);
         successMetricRepository.delete(metric);
     }
 
     @Override
     public TargetAchievedRecord recordAchievement(String userId, String projectId, String okrId, String metricId, RecordAchievementRequest req) {
-        getById(userId, projectId, okrId); // verify ownership
-        SuccessMetric metric = successMetricRepository.findById(metricId)
-                .orElseThrow(() -> new ResourceNotFoundException("Metrica non trovata"));
+        SuccessMetric metric = keyResult(userId, projectId, okrId, metricId);
 
         TargetAchievedRecord record = new TargetAchievedRecord();
         record.setMetric(metric);
@@ -122,7 +116,15 @@ public class OkrServiceImpl implements OkrService {
     @Override
     @Transactional(readOnly = true)
     public List<TargetAchievedRecord> getAchievementHistory(String userId, String projectId, String okrId, String metricId) {
-        getById(userId, projectId, okrId); // verify ownership
+        keyResult(userId, projectId, okrId, metricId);
         return targetAchievedRecordRepository.findByMetricIdOrderByRecordDateDesc(metricId);
+    }
+
+    /** A key result of this OKR only: one of another OKR (or project) is reported as missing. */
+    private SuccessMetric keyResult(String userId, String projectId, String okrId, String metricId) {
+        getById(userId, projectId, okrId); // verify ownership
+        return successMetricRepository.findById(metricId)
+                .filter(metric -> metric.getOkr() != null && okrId.equals(metric.getOkr().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Metrica non trovata"));
     }
 }

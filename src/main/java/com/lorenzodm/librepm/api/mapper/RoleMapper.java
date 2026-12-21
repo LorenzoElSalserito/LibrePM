@@ -16,6 +16,8 @@ public class RoleMapper {
                 role.getName(),
                 role.getDescription(),
                 permissions,
+                role.isSystem(),
+                role.getCreatedBy(),
                 role.getCreatedAt()
         );
     }

@@ -22,6 +22,10 @@ public class RateCard {
     @Column(name = "scope_entity_id", nullable = false, length = 36)
     private String scopeEntityId;
 
+    /** The project the rate applies to; rates without one are never applied to recorded time. */
+    @Column(name = "project_id", length = 36)
+    private String projectId;
+
     @Column(length = 3)
     private String currency = "EUR";
 
@@ -47,6 +51,8 @@ public class RateCard {
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
+    public String getProjectId() { return projectId; }
+    public void setProjectId(String projectId) { this.projectId = projectId; }
     public Scope getScope() { return scope; }
     public void setScope(Scope scope) { this.scope = scope; }
     public String getScopeEntityId() { return scopeEntityId; }

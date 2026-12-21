@@ -10,17 +10,10 @@ public class FocusSessionMapper {
     public FocusSessionResponse toResponse(FocusSession fs) {
         return new FocusSessionResponse(
                 fs.getId(),
-                fs.getStartedAt(),
-                fs.getEndedAt(),
-                fs.getDurationMs(),
-                fs.getNotes(),
-                fs.getSessionType(),
-                fs.getCreatedAt(),
-                fs.getLastSyncedAt(),
-                fs.getSyncStatus(),
                 fs.getTask() != null ? fs.getTask().getId() : null,
+                fs.getTask() != null ? fs.getTask().getTitle() : null,
+                fs.getTask() != null && fs.getTask().getProject() != null ? fs.getTask().getProject().getId() : null,
                 fs.getUser() != null ? fs.getUser().getId() : null,
-                fs.isRunning()
-        );
+                fs.getStartedAt());
     }
 }

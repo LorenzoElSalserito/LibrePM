@@ -109,6 +109,20 @@ public class GlobalExceptionHandler {
                 .body(ApiErrorResponse.of(405, "METHOD_NOT_ALLOWED", "Metodo non supportato", req.getRequestURI(), Map.of()));
     }
 
+    /** A wrong or expired token (e.g. a calendar feed link) is a 401, not a server error. */
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnauthorized(UnauthorizedException ex, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ApiErrorResponse.of(401, "UNAUTHORIZED", ex.getMessage(), req.getRequestURI(), Map.of()));
+    }
+
+    /** A route that does not exist (or no longer does) is a 404, not a server error. */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleNoRoute(org.springframework.web.servlet.resource.NoResourceFoundException ex, HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiErrorResponse.of(404, "NOT_FOUND", "Risorsa inesistente", req.getRequestURI(), Map.of()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleGeneric(Exception ex, HttpServletRequest req) {
         log.error("Errore non gestito", ex);

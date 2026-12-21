@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 public record CreateAssetRequest(
         @NotBlank @Size(max = 500) String fileName,
-        @NotBlank @Size(max = 1000) String filePath,
+        @NotBlank @Size(max = 191) String filePath,
         @Size(max = 100) String mimeType,
         @NotNull Long sizeBytes,
         @Size(max = 64) String checksum,

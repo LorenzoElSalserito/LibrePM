@@ -8,6 +8,5 @@ import java.util.List;
 
 @Repository
 public interface ComplianceProfileRepository extends JpaRepository<ComplianceProfile, String> {
-    List<ComplianceProfile> findByIsSystemTrue();
     List<ComplianceProfile> findAllByOrderByNameAsc();
 }

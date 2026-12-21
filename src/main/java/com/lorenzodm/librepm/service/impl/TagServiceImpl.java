@@ -44,7 +44,6 @@ public class TagServiceImpl implements TagService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User non trovato: " + userId));
 
-        // Verifica se esiste già un tag con quel nome per questo utente
         if (tagRepository.existsByNameAndOwnerId(request.name(), userId)) {
             throw new ConflictException("Esiste già un tag con nome: " + request.name());
         }
@@ -63,7 +62,7 @@ public class TagServiceImpl implements TagService {
         Tag tag = tagRepository.findById(tagId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tag non trovato: " + tagId));
 
-        // Verifica ownership
+        // Someone else's tag does not exist for the caller.
         if (!tag.getOwner().getId().equals(userId)) {
             throw new ResourceNotFoundException("Tag non trovato: " + tagId);
         }
@@ -85,7 +84,6 @@ public class TagServiceImpl implements TagService {
 
         if (request.name() != null && !request.name().isBlank()) {
             String newName = request.name().trim();
-            // Verifica se il nuovo nome è già usato da un altro tag
             if (!tag.getName().equals(newName) && 
                 tagRepository.existsByNameAndOwnerId(newName, userId)) {
                 throw new ConflictException("Esiste già un tag con nome: " + newName);
@@ -106,7 +104,6 @@ public class TagServiceImpl implements TagService {
 
         Tag tag = getOwned(userId, tagId);
         
-        // Rimuovi il tag da tutti i task associati
         tag.getTasks().forEach(task -> task.getTags().remove(tag));
         
         tagRepository.delete(tag);

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import { useTranslation } from 'react-i18next';
+import { localeTag, labelled } from "../utils/format.js";
 
 export default function ProjectNotesWidget({ projectId, onNavigateToNotes, showProjectSelector, projects, onProjectChange }) {
     const { t } = useTranslation();
@@ -16,11 +17,10 @@ export default function ProjectNotesWidget({ projectId, onNavigateToNotes, showP
             }
             try {
                 setLoading(true);
-                // Carica note del progetto
                 const list = await librepm.notesList("PROJECT", projectId);
                 setNotes(list || []);
             } catch (e) {
-                console.error("Errore caricamento note progetto:", e);
+                console.error("[ProjectNotes] Could not load the project notes:", e);
             } finally {
                 setLoading(false);
             }
@@ -41,10 +41,9 @@ export default function ProjectNotesWidget({ projectId, onNavigateToNotes, showP
                 parentId: projectId
             });
             toast.success(t("Note created"));
-            // Naviga alla pagina note per editare
             onNavigateToNotes(newNote);
         } catch (e) {
-            toast.error(t("Error creating note") + ": " + e.message);
+            toast.error(labelled(t("Error creating note"), e.message));
         }
     };
 
@@ -57,11 +56,11 @@ export default function ProjectNotesWidget({ projectId, onNavigateToNotes, showP
                         {t("Notes")}
                     </h6>
                     {showProjectSelector && projects && (
-                        <select 
+                        <select aria-label={t("Project")} 
                             className="form-select form-select-sm border-0 bg-light" 
                             value={projectId || ""}
                             onChange={(e) => onProjectChange(e.target.value)}
-                            style={{ maxWidth: '200px' }}
+                            style={{ maxWidth: '12.5rem' }}
                         >
                             <option value="">{t("Select project...")}</option>
                             {projects.map(p => (
@@ -70,7 +69,7 @@ export default function ProjectNotesWidget({ projectId, onNavigateToNotes, showP
                         </select>
                     )}
                 </div>
-                <button className="btn btn-sm btn-link" onClick={handleNewNote} disabled={!projectId}>
+                <button aria-label={t("New Note")} title={t("New Note")} className="btn btn-sm btn-link" onClick={handleNewNote} disabled={!projectId}>
                     <i className="bi bi-plus-lg"></i>
                 </button>
             </div>
@@ -97,7 +96,7 @@ export default function ProjectNotesWidget({ projectId, onNavigateToNotes, showP
                         >
                             <div className="d-flex w-100 justify-content-between">
                                 <h6 className="mb-1 text-truncate" style={{ maxWidth: "80%" }}>{note.title || t("Untitled")}</h6>
-                                <small className="text-muted">{new Date(note.updatedAt).toLocaleDateString()}</small>
+                                <small className="text-muted">{new Date(note.updatedAt).toLocaleDateString(localeTag())}</small>
                             </div>
                             <p className="mb-1 small text-muted text-truncate">
                                 {note.content ? note.content.replace(/[#*`]/g, '') : t("No content")}

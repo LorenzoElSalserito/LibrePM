@@ -22,7 +22,9 @@ public class NotificationMapper {
                 notification.getReferenceId(),
                 notification.isRead(),
                 notification.getCreatedAt(),
-                notification.getSender() != null ? userMapper.toResponseLight(notification.getSender()) : null
+                notification.getSender() != null ? userMapper.toResponseLight(notification.getSender()) : null,
+                notification.getProjectId(),
+                notification.getSubject()
         );
     }
 }

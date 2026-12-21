@@ -1,42 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { librepm } from '@api/librepm.js';
 import { Tooltip } from 'react-tooltip';
 import { useTranslation } from 'react-i18next';
+import { formatMinutes, localDay } from "../utils/time-tracking.js";
 
 const FocusHeatmapWidget = ({ projectId, range = 365 }) => {
     const { t } = useTranslation();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
 
-    useEffect(() => {
-        loadData();
-    }, [projectId, range]);
-
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         try {
             setLoading(true);
+            setFailed(false);
             const response = await librepm.analyticsFocusHeatmap(projectId, range);
-            setData(response.data);
-        } catch (err) {
-            console.error('Error loading heatmap:', err);
+            setData(response?.data || []);
+        } catch {
+            setData([]);
+            setFailed(true);
         } finally {
             setLoading(false);
         }
-    };
+    }, [projectId, range]);
+
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
 
     // Helper to generate the grid (GitHub style)
     // Simplification: we only show the last 52 weeks (or fewer)
     // Each cell is a day.
-    
-    const getColor = (minutes) => {
-        if (minutes === 0) return '#ebedf0'; // Light grey
-        if (minutes < 30) return '#9be9a8'; // Light green
-        if (minutes < 60) return '#40c463';
-        if (minutes < 120) return '#30a14e';
-        return '#216e39'; // Dark green
-    };
+
+    // Empty days take the muted surface; focus time steps up in the success tone, in both themes.
+    const LEVELS = ["var(--surface-muted)", "color-mix(in srgb, var(--success-color) 30%, var(--card-bg))",
+        "color-mix(in srgb, var(--success-color) 55%, var(--card-bg))", "color-mix(in srgb, var(--success-color) 80%, var(--card-bg))",
+        "var(--success-color)"];
+    const getColor = (minutes) => LEVELS[minutes === 0 ? 0 : minutes < 30 ? 1 : minutes < 60 ? 2 : minutes < 120 ? 3 : 4];
 
     if (loading) return <div className="text-center p-3">{t("Loading heatmap...")}</div>;
+    if (failed) return <div className="text-center p-3 text-muted" role="status">{t("The data could not be loaded.")}</div>;
 
     // Transform the data into a map for fast access
     const dataMap = new Map(data.map(d => [d.date, d.totalMinutes]));
@@ -53,7 +56,7 @@ const FocusHeatmapWidget = ({ projectId, range = 365 }) => {
     // Group by weeks (columns)
     const weeks = [];
     let currentWeek = [];
-    
+
     // Align to the day of the week (Sunday start)
     const firstDay = dates[0].getDay();
     for(let i=0; i<firstDay; i++) currentWeek.push(null); // Initial padding
@@ -73,19 +76,19 @@ const FocusHeatmapWidget = ({ projectId, range = 365 }) => {
                 {weeks.map((week, wIndex) => (
                     <div key={wIndex} className="d-flex flex-column gap-1">
                         {week.map((date, dIndex) => {
-                            if (!date) return <div key={dIndex} style={{ width: 12, height: 12 }} />;
-                            
-                            const dateStr = date.toISOString().split('T')[0];
+                            if (!date) return <div key={dIndex} style={{ width: "0.75rem", height: "0.75rem" }} />;
+
+                            const dateStr = localDay(date);
                             const minutes = dataMap.get(dateStr) || 0;
-                            
+
                             return (
                                 <div
                                     key={dateStr}
                                     data-tooltip-id="heatmap-tooltip"
-                                    data-tooltip-content={`${dateStr}: ${minutes} min`}
+                                    data-tooltip-content={`${dateStr}: ${formatMinutes(minutes, t)}`}
                                     style={{
-                                        width: 12,
-                                        height: 12,
+                                        width: "0.75rem",
+                                        height: "0.75rem",
                                         backgroundColor: getColor(minutes),
                                         borderRadius: 2,
                                         cursor: 'pointer'
@@ -97,14 +100,10 @@ const FocusHeatmapWidget = ({ projectId, range = 365 }) => {
                 ))}
             </div>
             <Tooltip id="heatmap-tooltip" />
-            
+
             <div className="d-flex align-items-center gap-2 mt-2 text-muted small">
                 <span>{t("Less")}</span>
-                <div style={{width: 10, height: 10, background: '#ebedf0'}}></div>
-                <div style={{width: 10, height: 10, background: '#9be9a8'}}></div>
-                <div style={{width: 10, height: 10, background: '#40c463'}}></div>
-                <div style={{width: 10, height: 10, background: '#30a14e'}}></div>
-                <div style={{width: 10, height: 10, background: '#216e39'}}></div>
+                {LEVELS.map((color) => <div key={color} aria-hidden="true" style={{ width: "0.625rem", height: "0.625rem", borderRadius: 2, background: color }} />)}
                 <span>{t("More")}</span>
             </div>
         </div>

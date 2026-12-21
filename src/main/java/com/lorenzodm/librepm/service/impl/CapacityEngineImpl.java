@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.function.Predicate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,11 +79,6 @@ public class CapacityEngineImpl implements CapacityEngine {
     public LocalDateTime addWorkingMinutes(String calendarId, LocalDateTime start, int durationMinutes) {
         if (durationMinutes <= 0) return start;
         Map<DayOfWeek, WorkDayRule> rules = loadRules(calendarId);
-        // We load exceptions progressively as needed, but for simplicity here we assume standard pattern
-        // Ideally, we'd query exceptions in batches. For now, we query dynamically in the loop or assume small range.
-        // Optimization: load exceptions for next 30 days?
-        // Let's keep it simple: query per day inside helper, or accept query overhead.
-        
         return advance(start, durationMinutes, rules, calendarId);
     }
 
@@ -112,6 +108,17 @@ public class CapacityEngineImpl implements CapacityEngine {
             return total;
         }
         return getWorkingMinutes(defaultCal.get().getId(), from, to);
+    }
+
+    @Override
+    public Predicate<LocalDate> workingDays() {
+        Optional<WorkCalendar> calendar = workCalendarRepository.findByName(DEFAULT_CALENDAR_NAME);
+        Map<DayOfWeek, WorkDayRule> rules = calendar.map(c -> loadRules(c.getId())).orElse(Map.of());
+        Map<LocalDate, Boolean> exceptions = calendar
+                .map(c -> calendarExceptionRepository.findByCalendarId(c.getId()).stream()
+                        .collect(Collectors.toMap(CalendarException::getDate, CalendarException::isWorkingDay, (a, b) -> b)))
+                .orElse(Map.of());
+        return date -> getWorkingSlot(date, rules, exceptions) != null;
     }
 
     // --- Private helpers ---
@@ -244,21 +251,16 @@ public class CapacityEngineImpl implements CapacityEngine {
     }
 
     private WorkingSlot getWorkingSlot(LocalDate date, Map<DayOfWeek, WorkDayRule> rules, Map<LocalDate, Boolean> exceptions) {
-        // 1. Check exceptions
+        WorkDayRule rule = rules.get(date.getDayOfWeek());
+
+        // 1. Exceptions win over rules. CalendarException carries no hours of its own: a forced working
+        // day keeps the weekday's configured hours when that weekday works, otherwise the default hours.
         if (exceptions.containsKey(date)) {
-            Boolean isWorking = exceptions.get(date);
-            if (Boolean.TRUE.equals(isWorking)) {
-                // Exception says "Working Day". If no hours specified in exception entity (implied TODO), use default.
-                // Current entity CalendarException only has boolean isWorkingDay.
-                // PRD-09 implies exceptions could override hours. For now assume default hours if exception is true.
-                return new WorkingSlot(DEFAULT_START, DEFAULT_END, null, null); 
-            } else {
-                return null; // Holiday
-            }
+            if (!Boolean.TRUE.equals(exceptions.get(date))) return null; // Holiday
+            if (rule == null || !rule.isWorkingDay()) return new WorkingSlot(DEFAULT_START, DEFAULT_END, null, null);
         }
 
         // 2. Check rules
-        WorkDayRule rule = rules.get(date.getDayOfWeek());
         if (rule == null) {
             // Default: Mon-Fri working, Sat-Sun off
             DayOfWeek dow = date.getDayOfWeek();

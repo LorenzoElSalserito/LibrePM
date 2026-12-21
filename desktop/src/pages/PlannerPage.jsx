@@ -1,54 +1,76 @@
+import { parseISO } from "date-fns";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import TaskEditorModal from "../components/TaskEditorModal.jsx";
+import WorkItemsView from "../components/workitems/WorkItemsView.jsx";
+import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
+import ReadOnlyNote from "../components/ReadOnlyNote.jsx";
 import { useTranslation } from 'react-i18next';
-import { useWorkflow } from "../context/WorkflowContext.jsx";
+import { useWorkflow } from "../hooks/useWorkflow.js";
 import { useModal } from "../hooks/useModal";
+import { textOn } from "../utils/contrast.js";
+import { localeTag, labelled } from "../utils/format.js";
+import { priorityLabel } from "../utils/status-labels.js";
 
 /**
- * PlannerPage - Vista lista per gestione task
- *
- * Features:
- * - Lista task ottimizzata
- * - Filtri e ricerca
- * - Creazione Task via modale completa (TaskEditorModal)
- * - Menu contestuale per azioni rapide (completa, elimina)
- * - Navigazione alle Note
- * - Menu contestuale Progetto (v0.4.2)
+ * PlannerPage - the current project's tasks as a reorderable list or as a table with filters, grouping, saved views
+ * and a detail beside it (WorkItemsView). The mode is remembered per user on this computer.
  *
  * @author Lorenzo DM
  * @since 0.2.0
- * @updated 0.8.0 - Integrazione TaskEditorModal e Note
  */
 
 // ========================================
 // PlannerPage Main Component
 // ========================================
 
+/** List or table, remembered per user on this computer. */
+const modeKey = (userId) => `librepm_planner_mode:${userId}`;
+function storedMode(userId) {
+    try { return localStorage.getItem(modeKey(userId)) === "table" ? "table" : "list"; } catch { return "list"; }
+}
+
 export default function PlannerPage({ shell }) {
     const { t } = useTranslation();
+    const userId = shell?.currentUser?.id;
+    const [mode, setMode] = useState(() => storedMode(userId));
+    const chooseMode = useCallback((next) => {
+        setMode(next);
+        if (next === "table") setSearchTerm("");
+        try { localStorage.setItem(modeKey(userId), next); } catch { /* the choice lasts the session */ }
+    }, [userId]);
     const modal = useModal();
     const { getStatusByName } = useWorkflow();
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
-    const [filterStatus] = useState("");
-    const [filterPriority] = useState("");
 
     const [showTaskModal, setShowTaskModal] = useState(false);
     const [selectedTask, setSelectedTask] = useState(null);
-    
+
     // Drag & Drop
     const dragItem = useRef(null);
     const dragOverItem = useRef(null);
 
     // Setup shell header
+    // A viewer reads the tasks; the actions that change them are not offered (the server refuses them anyway).
+    const can = useProjectPermissions(shell?.currentProject?.id, shell?.currentUser?.id);
+    const canWrite = can("TASK_WRITE");
+
     useEffect(() => {
         shell?.setTitle?.(t("Planner"));
         shell?.setHeaderActions?.(
             <div className="d-flex gap-2 align-items-center">
-                <select
+                <div className="jl-mode-switch" role="group" aria-label={t("Display")}>
+                    <button type="button" className="btn btn-sm" aria-pressed={mode === "list"} onClick={() => chooseMode("list")}>
+                        <i className="bi bi-list-ul" aria-hidden="true"></i> {t("List")}
+                    </button>
+                    <button type="button" className="btn btn-sm" aria-pressed={mode === "table"} onClick={() => chooseMode("table")}>
+                        <i className="bi bi-table" aria-hidden="true"></i> {t("Table")}
+                    </button>
+                </div>
+                <select aria-label={t("Project")}
                     className="form-select form-select-sm"
                     value={shell?.currentProject?.id || "__SELECT__"}
                     onChange={(e) => {
@@ -59,7 +81,7 @@ export default function PlannerPage({ shell }) {
                             shell?.setCurrentProject?.(project);
                         }
                     }}
-                    style={{ width: 200 }}
+                    style={{ width: "12.5rem" }}
                 >
                     <option value="__SELECT__">{t("Select project...")}</option>
                     {shell?.projects?.map((p) => (
@@ -67,57 +89,58 @@ export default function PlannerPage({ shell }) {
                     ))}
                 </select>
 
-                <input
-                    type="text"
-                    className="form-control form-control-sm"
-                    placeholder={t("Search...")}
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    style={{ width: 150 }}
-                />
+                {mode === "list" && (
+                    <input aria-label={t("Search...")}
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder={t("Search...")}
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        style={{ width: "9.375rem" }}
+                    />
+                )}
 
-                <button
-                    className="btn btn-sm btn-primary"
-                    onClick={() => {
-                        setSelectedTask(null); // Null per nuovo task
-                        setShowTaskModal(true);
-                    }}
-                    disabled={!shell?.currentProject}
-                >
-                    <i className="bi bi-plus-lg me-1"></i>
-                    {t("Task")}
-                </button>
+                {canWrite && (
+                    <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                            setSelectedTask(null); // Null per nuovo task
+                            setShowTaskModal(true);
+                        }}
+                        disabled={!shell?.currentProject}
+                    >
+                        <i className="bi bi-plus-lg me-1"></i>
+                        {t("Task")}
+                    </button>
+                )}
             </div>
         );
 
         return () => {
             shell?.setHeaderActions?.(null);
         };
-    }, [shell, searchTerm, t]);
+    }, [shell, searchTerm, t, mode, chooseMode, canWrite]);
 
     // Load tasks
-    const loadTasks = useCallback(async () => {
+    // A quiet reload (after an edit) keeps the page mounted, so the table keeps its view, selection and scroll.
+    const loadTasks = useCallback(async ({ quiet = false } = {}) => {
         if (!shell?.currentProject) {
             setTasks([]);
             setLoading(false);
             return;
         }
         try {
-            setLoading(true);
+            if (!quiet) setLoading(true);
             const tasksList = await librepm.tasksList(shell.currentProject.id, {
-                status: filterStatus || undefined,
-                priority: filterPriority || undefined,
                 search: searchTerm || undefined,
             });
-            // Ensure sorting by order if provided by backend, otherwise default sort
-            // Assuming backend returns tasks ordered by 'order' or creation date
             setTasks(tasksList || []);
         } catch (e) {
-            toast.error(t("Error loading tasks") + ": " + e.message);
+            toast.error(labelled(t("Error loading tasks"), e.message));
         } finally {
             setLoading(false);
         }
-    }, [shell?.currentProject, filterStatus, filterPriority, searchTerm]);
+    }, [shell?.currentProject, searchTerm, t]);
 
     useEffect(() => {
         loadTasks();
@@ -137,32 +160,6 @@ export default function PlannerPage({ shell }) {
     }, [navTaskId, tasks]);
 
     // Handlers
-    const handleSaveTask = async (taskData, uploadedFiles) => {
-        if (!shell?.currentProject) return;
-        try {
-            let taskId = taskData.id;
-            
-            if (taskId) {
-                await librepm.tasksUpdate(shell.currentProject.id, taskId, taskData);
-                toast.success(t("Task updated"));
-            } else {
-                const created = await librepm.tasksCreate(shell.currentProject.id, taskData);
-                taskId = created.id;
-                toast.success(t("Task created"));
-            }
-            
-            // Upload assets se presenti, collegandoli al task
-            if (uploadedFiles && uploadedFiles.length > 0) {
-                await librepm.assetsUploadMultiple(uploadedFiles, `Allegato Task: ${taskData.title}`, taskId);
-            }
-
-            setShowTaskModal(false);
-            loadTasks();
-        } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
-        }
-    };
-
     const handleDeleteTask = async (taskId) => {
         if (!shell?.currentProject) return;
         const confirmed = await modal.confirm({
@@ -174,9 +171,9 @@ export default function PlannerPage({ shell }) {
             await librepm.tasksDelete(shell.currentProject.id, taskId);
             toast.success(t("Task deleted"));
             setShowTaskModal(false);
-            loadTasks();
+            loadTasks({ quiet: true });
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -184,14 +181,14 @@ export default function PlannerPage({ shell }) {
         if (!shell?.currentProject) return;
         const status = getStatusByName(statusName);
         if (!status) {
-            toast.error(t("Error") + ": Status not found: " + statusName);
+            toast.error(labelled(t("Error"), labelled(t("Status not found"), statusName)));
             return;
         }
         try {
             await librepm.tasksUpdateStatus(shell.currentProject.id, taskId, status.id);
-            loadTasks();
+            loadTasks({ quiet: true });
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -208,48 +205,61 @@ export default function PlannerPage({ shell }) {
         dragOverItem.current = index;
     };
 
-    const handleDragEnd = async () => {
-        // Correct check for null/undefined
-        if (dragItem.current === null || dragOverItem.current === null || dragItem.current === dragOverItem.current) {
-            dragItem.current = null;
-            dragOverItem.current = null;
-            return;
-        }
-        
+    // One reorder path for dragging and for the «Move up/down» buttons (WCAG 2.5.7: no drag needed).
+    const moveTask = async (from, to) => {
+        if (from === to || to < 0 || to >= tasks.length) return;
         const newTasks = [...tasks];
-        const draggedItemContent = newTasks[dragItem.current];
-        newTasks.splice(dragItem.current, 1);
-        newTasks.splice(dragOverItem.current, 0, draggedItemContent);
-        
-        dragItem.current = null;
-        dragOverItem.current = null;
+        const [moved] = newTasks.splice(from, 1);
+        newTasks.splice(to, 0, moved);
         setTasks(newTasks);
-
         try {
-            // Extract ordered IDs
-            const orderedIds = newTasks.map(t => t.id);
-            // This API call assumes backend supports reordering via a list of IDs
-            // If backend support is missing, this call might fail or be a no-op until backend is implemented
-            // However, requested feature is FE implementation first.
-            await librepm.tasksReorder(shell.currentProject.id, orderedIds);
+            await librepm.tasksReorder(shell.currentProject.id, newTasks.map(task => task.id));
             toast.success(t("Order updated"));
         } catch (e) {
-            // If API doesn't exist or fails, just toast error but keep FE state (optimistic) or revert?
-            // Reverting would be safer but jarring. Let's keep optimistic for now but warn.
-            console.error("Reorder failed", e);
-            // toast.error(t("Error reordering tasks") + ": " + e.message);
-            // loadTasks(); // Uncomment to revert on error
+            toast.error(labelled(t("Error"), e.message));
+            loadTasks({ quiet: true });
         }
+    };
+
+    const handleDragEnd = () => {
+        const from = dragItem.current, to = dragOverItem.current;
+        dragItem.current = null;
+        dragOverItem.current = null;
+        if (from !== null && to !== null) moveTask(from, to);
     };
 
     if (loading) return <div className="text-center py-5"><div className="spinner-border text-primary"></div></div>;
     if (!shell?.currentProject) return <div className="text-center py-5 text-muted">{t("No project selected")}</div>;
 
+    const editor = shell?.currentProject && (
+        <TaskEditorModal
+            projectReference={shell?.currentProject?.reference}
+            show={showTaskModal}
+            onHide={() => setShowTaskModal(false)}
+            task={selectedTask}
+            projectId={shell.currentProject.id}
+            onSaved={() => loadTasks({ quiet: true })}
+            onNavigateToNote={(note) => shell.navigate('notes', { noteId: note.id })}
+        />
+    );
+
+    if (mode === "table") {
+        return (
+            <div className="planner-page h-100 p-3">
+                {!canWrite && <ReadOnlyNote />}
+                <WorkItemsView tasks={tasks} project={shell.currentProject} user={shell.currentUser} onReload={() => loadTasks({ quiet: true })} readOnly={!canWrite}
+                    onEdit={(task) => { setSelectedTask(task); setShowTaskModal(true); }} />
+                {editor}
+            </div>
+        );
+    }
+
     return (
         <div className="planner-page h-100 p-3">
+            {!canWrite && <ReadOnlyNote />}
             <div className="list-group shadow-sm">
                 {tasks.map((task, index) => {
-                    const isOverdue = task.deadline && new Date(task.deadline) < new Date() && task.statusName !== "DONE";
+                    const isOverdue = task.deadline && parseISO(task.deadline) < new Date() && task.statusName !== "DONE";
                     const checklistProgress = task.checklistItems?.length > 0
                         ? `${task.checklistItems.filter(i => i.done).length}/${task.checklistItems.length}`
                         : null;
@@ -258,40 +268,53 @@ export default function PlannerPage({ shell }) {
                         <div 
                             key={task.id} 
                             className={`list-group-item list-group-item-action d-flex align-items-center gap-3 ${isOverdue ? "border-danger" : ""}`}
-                            draggable
+                            draggable={canWrite}
                             onDragStart={(e) => handleDragStart(e, index)}
                             onDragEnter={(e) => handleDragEnter(e, index)}
                             onDragEnd={handleDragEnd}
                             onDragOver={(e) => e.preventDefault()}
-                            style={{ cursor: "grab" }}
+                            style={{ cursor: canWrite ? "grab" : undefined }}
                         >
-                            <div className="text-muted pe-2 cursor-grab" title={t("Drag to reorder")}>
-                                <i className="bi bi-grip-vertical"></i>
+                            {canWrite && (<>
+                            <div className="text-muted cursor-grab" title={t("Drag to reorder")}>
+                                <i className="bi bi-grip-vertical" aria-hidden="true"></i>
                             </div>
+                            <div className="jl-reorder" role="group" aria-label={labelled(t("Order"), task.title)}>
+                                <button type="button" className="btn btn-sm jl-reorder-btn" title={t("Move up")} aria-label={labelled(t("Move up"), task.title)}
+                                    disabled={index === 0} onClick={() => moveTask(index, index - 1)}>
+                                    <i className="bi bi-chevron-up" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" className="btn btn-sm jl-reorder-btn" title={t("Move down")} aria-label={labelled(t("Move down"), task.title)}
+                                    disabled={index === tasks.length - 1} onClick={() => moveTask(index, index + 1)}>
+                                    <i className="bi bi-chevron-down" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            </>)}
                             <div className="form-check">
-                                <input
+                                <input aria-label={labelled(t("Done"), task.title)}
                                     className="form-check-input"
                                     type="checkbox"
                                     checked={task.statusName === "DONE"}
+                                    disabled={!canWrite}
                                     onChange={() => handleSetStatus(task.id, task.statusName === "DONE" ? "TODO" : "DONE")}
                                 />
                             </div>
-                            <div className="flex-grow-1" onClick={() => { setSelectedTask(task); setShowTaskModal(true); }} style={{ cursor: "pointer" }}>
+                            <div className="flex-grow-1" onClick={canWrite ? () => { setSelectedTask(task); setShowTaskModal(true); } : undefined} style={{ cursor: canWrite ? "pointer" : undefined }}>
                                 <div className="d-flex align-items-center gap-2">
                                     <span className={`fw-bold ${task.statusName === "DONE" ? "text-decoration-line-through text-muted" : ""}`}>
                                         {task.title}
                                     </span>
-                                    {isOverdue && <span className="badge bg-danger">{t("Overdue").toUpperCase()}</span>}
+                                    {isOverdue && <span className="badge bg-danger text-uppercase">{t("Overdue")}</span>}
                                     <span
                                         className="badge scale-75"
-                                        style={{ backgroundColor: task.priorityColor || "#6c757d", color: "white" }}
+                                        style={{ backgroundColor: task.priorityColor || "#6c757d", color: textOn(task.priorityColor || "#6c757d") }}
                                     >
-                                        {task.priorityName || "N/A"}
+                                        {priorityLabel(t, task.priorityName) || "—"}
                                     </span>
                                 </div>
                                 <div className="small text-muted d-flex gap-3 mt-1">
                                     {task.deadline && (
-                                        <span><i className="bi bi-calendar3 me-1"></i>{new Date(task.deadline).toLocaleDateString()}</span>
+                                        <span><i className="bi bi-calendar3 me-1"></i>{parseISO(task.deadline).toLocaleDateString(localeTag())}</span>
                                     )}
                                     {task.owner && (
                                         <span><i className="bi bi-person me-1"></i>{task.owner}</span>
@@ -312,8 +335,8 @@ export default function PlannerPage({ shell }) {
                                 <i className="bi bi-journal-text me-1"></i>
                                 {t("Notes")}
                             </button>
-                            <div className="dropdown">
-                                <button className="btn btn-sm btn-link text-muted" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            {canWrite && <div className="dropdown">
+                                <button aria-label={t("Actions")} title={t("Actions")} className="btn btn-sm btn-link text-muted" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i className="bi bi-three-dots-vertical"></i>
                                 </button>
                                 <ul className="dropdown-menu dropdown-menu-end">
@@ -321,7 +344,7 @@ export default function PlannerPage({ shell }) {
                                     <li><hr className="dropdown-divider" /></li>
                                     <li><button className="dropdown-item text-danger" onClick={() => handleDeleteTask(task.id)}>{t("Delete Task")}</button></li>
                                 </ul>
-                            </div>
+                            </div>}
                         </div>
                     );
                 })}
@@ -332,16 +355,7 @@ export default function PlannerPage({ shell }) {
                 )}
             </div>
 
-            {shell?.currentProject && (
-                <TaskEditorModal
-                    show={showTaskModal}
-                    onHide={() => setShowTaskModal(false)}
-                    task={selectedTask}
-                    projectId={shell.currentProject.id}
-                    onSave={handleSaveTask}
-                    onNavigateToNote={(note) => shell.navigate('notes', { noteId: note.id })}
-                />
-            )}
+            {editor}
         </div>
     );
 }

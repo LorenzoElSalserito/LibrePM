@@ -61,12 +61,12 @@ export default function BacklinksPanel({ entityType, entityId, onNavigate }) {
                     </div>
                     <div className="d-flex gap-1">
                         {note.noteType && note.noteType !== "MEMO" && (
-                            <span className="badge bg-primary bg-opacity-10 text-primary" style={{ fontSize: "0.6rem" }}>
+                            <span className="badge bg-primary bg-opacity-10 text-primary" style={{ fontSize: "0.75rem" }}>
                                 {t(`noteType.${note.noteType}`)}
                             </span>
                         )}
                         {note.evidence && (
-                            <span className="badge bg-warning text-dark" style={{ fontSize: "0.6rem" }}>
+                            <span className="badge bg-warning text-dark" style={{ fontSize: "0.75rem" }}>
                                 <i className="bi bi-shield-check"></i>
                             </span>
                         )}

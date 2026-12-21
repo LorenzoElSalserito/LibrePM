@@ -29,6 +29,9 @@ public class CallRequirement {
     @Column(name = "sort_order")
     private Integer sortOrder = 0;
 
+    @Column(name = "mandatory")
+    private Boolean mandatory = true;
+
     public CallRequirement() {
         this.id = UUID.randomUUID().toString();
     }
@@ -87,5 +90,13 @@ public class CallRequirement {
 
     public void setSortOrder(Integer sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public Boolean getMandatory() {
+        return mandatory;
+    }
+
+    public void setMandatory(Boolean mandatory) {
+        this.mandatory = mandatory;
     }
 }

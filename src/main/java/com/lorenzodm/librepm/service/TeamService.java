@@ -79,20 +79,17 @@ public class TeamService {
     public User createGhostMember(String teamId, String username, String displayName) {
         Team team = getTeam(teamId);
         
-        // Verifica univocità username
         if (userRepository.existsByUsernameIgnoreCase(username)) {
             throw new ConflictException("Username già esistente");
         }
 
-        // Crea Ghost User
         User ghost = new User(username, displayName);
         ghost.setGhost(true);
-        ghost.setCreatedBy(team.getOwner()); // Owner del team è il creatore del ghost
-        ghost.setEmail(username + "@ghost.local"); // Email fittizia
+        ghost.setCreatedBy(team.getOwner()); // The team owner is the creator of the ghost
+        ghost.setEmail(username + "@ghost.local"); // Placeholder email
         
         ghost = userRepository.save(ghost);
 
-        // Aggiungi al team come MEMBER
         addMember(teamId, ghost.getId(), TeamMember.Role.TEAM_MEMBER);
 
         return ghost;

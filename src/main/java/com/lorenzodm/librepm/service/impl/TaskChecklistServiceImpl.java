@@ -3,7 +3,8 @@ package com.lorenzodm.librepm.service.impl;
 import com.lorenzodm.librepm.api.dto.request.CreateTaskChecklistItemRequest;
 import com.lorenzodm.librepm.api.dto.request.UpdateTaskChecklistItemRequest;
 import com.lorenzodm.librepm.api.dto.response.TaskChecklistItemResponse;
-import com.lorenzodm.librepm.api.exception.OwnershipViolationException;
+import com.lorenzodm.librepm.service.IdempotentOperationService;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.Task;
 import com.lorenzodm.librepm.core.entity.TaskChecklistItem;
@@ -22,15 +23,19 @@ public class TaskChecklistServiceImpl implements TaskChecklistService {
 
     private final TaskChecklistItemRepository checklistRepository;
     private final TaskRepository taskRepository;
+    private final IdempotentOperationService idempotency;
+    private final PermissionChecker permissionChecker;
 
-    public TaskChecklistServiceImpl(TaskChecklistItemRepository checklistRepository, TaskRepository taskRepository) {
+    public TaskChecklistServiceImpl(TaskChecklistItemRepository checklistRepository, TaskRepository taskRepository, IdempotentOperationService idempotency, PermissionChecker permissionChecker) {
         this.checklistRepository = checklistRepository;
         this.taskRepository = taskRepository;
+        this.idempotency = idempotency;
+        this.permissionChecker = permissionChecker;
     }
 
     @Override
     public List<TaskChecklistItemResponse> listItems(String userId, String projectId, String taskId) {
-        Task task = getTaskOwned(userId, projectId, taskId);
+        Task task = getTaskOwned(userId, projectId, taskId, "PROJECT_READ");
         return checklistRepository.findByTaskIdOrderBySortOrderAsc(task.getId()).stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
@@ -38,20 +43,30 @@ public class TaskChecklistServiceImpl implements TaskChecklistService {
 
     @Override
     public TaskChecklistItemResponse createItem(String userId, String projectId, String taskId, CreateTaskChecklistItemRequest request) {
-        Task task = getTaskOwned(userId, projectId, taskId);
+        return createItem(userId, projectId, taskId, request, null);
+    }
 
-        TaskChecklistItem item = new TaskChecklistItem();
-        item.setText(request.text());
-        item.setSortOrder(request.sortOrder() != null ? request.sortOrder() : 0);
-        item.setTask(task);
-
-        return toResponse(checklistRepository.save(item));
+    @Override
+    public TaskChecklistItemResponse createItem(String userId, String projectId, String taskId, CreateTaskChecklistItemRequest request, String idempotencyKey) {
+        Task task = getTaskOwned(userId, projectId, taskId, "TASK_WRITE");
+        return idempotency.execute(userId, "CHECKLIST_CREATE", projectId + "/" + taskId,
+                idempotencyKey, idempotency.hash(request), () -> {
+                    TaskChecklistItem item = new TaskChecklistItem();
+                    item.setText(request.text());
+                    item.setSortOrder(request.sortOrder() != null ? request.sortOrder() : 0);
+                    item.setTask(task);
+                    return toResponse(checklistRepository.saveAndFlush(item));
+                }, id -> {
+                    TaskChecklistItem item = checklistRepository.findById(id)
+                            .orElseThrow(() -> new ResourceNotFoundException("Checklist item non trovato: " + id));
+                    if (!item.getTask().getId().equals(taskId)) throw new ResourceNotFoundException("Item non appartiene al task specificato");
+                    return toResponse(item);
+                }, TaskChecklistItemResponse::id);
     }
 
     @Override
     public TaskChecklistItemResponse updateItem(String userId, String projectId, String taskId, String itemId, UpdateTaskChecklistItemRequest request) {
-        // Verifica ownership task
-        getTaskOwned(userId, projectId, taskId);
+        getTaskOwned(userId, projectId, taskId, "TASK_WRITE");
 
         TaskChecklistItem item = checklistRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Checklist item non trovato: " + itemId));
@@ -69,8 +84,7 @@ public class TaskChecklistServiceImpl implements TaskChecklistService {
 
     @Override
     public void deleteItem(String userId, String projectId, String taskId, String itemId) {
-        // Verifica ownership task
-        getTaskOwned(userId, projectId, taskId);
+        getTaskOwned(userId, projectId, taskId, "TASK_WRITE");
 
         TaskChecklistItem item = checklistRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Checklist item non trovato: " + itemId));
@@ -84,8 +98,7 @@ public class TaskChecklistServiceImpl implements TaskChecklistService {
 
     @Override
     public void reorderItems(String userId, String projectId, String taskId, List<String> orderedItemIds) {
-        // Verifica ownership task
-        getTaskOwned(userId, projectId, taskId);
+        getTaskOwned(userId, projectId, taskId, "TASK_WRITE");
 
         for (int i = 0; i < orderedItemIds.size(); i++) {
             String itemId = orderedItemIds.get(i);
@@ -101,17 +114,15 @@ public class TaskChecklistServiceImpl implements TaskChecklistService {
         }
     }
 
-    private Task getTaskOwned(String userId, String projectId, String taskId) {
+    private Task getTaskOwned(String userId, String projectId, String taskId, String permission) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task non trovato: " + taskId));
 
-        if (!task.getProject().getId().equals(projectId)) {
+        if (task.getProject() == null || !task.getProject().getId().equals(projectId)) {
             throw new ResourceNotFoundException("Task non appartiene al progetto specificato");
         }
 
-        if (!task.getProject().getOwner().getId().equals(userId)) {
-            throw new OwnershipViolationException("Non sei owner di questo progetto");
-        }
+        permissionChecker.requirePermission(userId, projectId, permission);
 
         return task;
     }

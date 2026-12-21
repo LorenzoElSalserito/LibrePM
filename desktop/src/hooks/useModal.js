@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { ModalContext } from '../context/ModalContext';
+import { ModalContext } from '../context/modal.js';
 import ConfirmModal from '../components/modal/ConfirmModal';
 
 export const useModal = () => {
@@ -8,7 +8,7 @@ export const useModal = () => {
   if (context === null) {
     throw new Error('useModal must be used within a ModalProvider.');
   }
-  
+
   const { showModal, hideModal, isModalOpen } = context;
 
   const confirm = (props) => {
@@ -32,6 +32,5 @@ export const useModal = () => {
     hideModal,
     isModalOpen,
     confirm,
-    // You can add other modal types here, e.g.: alert, prompt, etc.
   };
 };

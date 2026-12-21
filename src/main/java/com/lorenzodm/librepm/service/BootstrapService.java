@@ -6,16 +6,6 @@ import com.lorenzodm.librepm.api.dto.response.BootstrapResponse;
 import com.lorenzodm.librepm.core.entity.User;
 
 /**
- * Service per gestione bootstrap applicazione
- *
- * Responsabile di:
- * - Fornire dati iniziali all'avvio
- * - Gestire preferenze globali (autologin, lastUserId)
- * - Creare profili locali
- * - Selezionare profilo attivo
- * - Eliminare profili locali
- * - Auto-detect dati esistenti (v0.4.0)
- *
  * @author Lorenzo DM
  * @since 0.3.0
  * @version 0.5.3
@@ -23,70 +13,70 @@ import com.lorenzodm.librepm.core.entity.User;
 public interface BootstrapService {
 
     /**
-     * Ottiene tutti i dati necessari per il bootstrap dell'applicazione
+     * Returns the data the app needs at startup.
      *
-     * @return BootstrapResponse con users, preferences e system info
+     * @return users, preferences and system info
      */
     BootstrapResponse getBootstrapData();
 
     /**
-     * Crea un nuovo profilo locale (senza password)
+     * Creates a local profile (no password).
      *
-     * @param request dati del nuovo profilo
-     * @return User creato
+     * @param request new profile data
+     * @return the created user
      */
     User createLocalProfile(CreateLocalProfileRequest request);
 
     /**
-     * Seleziona un profilo come attivo e aggiorna lastLoginAt
+     * Selects a profile as active and updates lastLoginAt.
      *
-     * @param userId ID del profilo da selezionare
-     * @return User selezionato con lastLoginAt aggiornato
+     * @param userId profile ID
+     * @return the selected user with the updated lastLoginAt
      */
     User selectProfile(String userId);
 
     /**
-     * Effettua il login con password e seleziona il profilo
+     * Logs in with a password and selects the profile.
      *
-     * @param userId ID del profilo
-     * @param password Password in chiaro
-     * @return User autenticato e selezionato
+     * @param userId profile ID
+     * @param password plain-text password
+     * @return the authenticated user
      */
     User login(String userId, String password);
 
     /**
-     * Elimina (disattiva) un profilo locale
+     * Deactivates a local profile.
      *
-     * @param userId ID del profilo da eliminare
+     * @param userId profile ID
      */
     void deleteProfile(String userId);
 
     /**
-     * Aggiorna le preferenze globali dell'applicazione
+     * Updates the global app preferences.
      *
-     * @param request preferenze da aggiornare
-     * @return BootstrapResponse.AppPreferencesResponse aggiornato
+     * @param request preferences to update
+     * @return the updated preferences
      */
     BootstrapResponse.AppPreferencesResponse updatePreferences(UpdateAppPreferencesRequest request);
 
     /**
-     * Ottiene solo le preferenze globali
+     * Returns only the global preferences.
      *
-     * @return AppPreferencesResponse corrente
+     * @return the current preferences
      */
     BootstrapResponse.AppPreferencesResponse getPreferences();
 
     /**
-     * Verifica se un userId è valido per autologin
+     * Checks whether a userId is valid for autologin.
      *
-     * @param userId ID da verificare
-     * @return true se l'utente esiste ed è attivo
+     * @param userId ID to check
+     * @return true if the user exists and is active
      */
     boolean isValidForAutologin(String userId);
 
     /**
-     * Esegue auto-detect dei dati esistenti (es. dopo connessione a DB esterno)
-     * e prepara l'ambiente.
+     * Detects existing data (e.g. after connecting to an external DB)
+     * and prepares the environment.
      */
     void autoDetectData();
 }

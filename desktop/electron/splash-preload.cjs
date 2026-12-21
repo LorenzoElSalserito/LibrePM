@@ -6,6 +6,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("splashApi", {
     retry: () => ipcRenderer.send("splash:retry"),
+    openDatabaseSettings: () => ipcRenderer.send("splash:database-settings"),
 });
 
 contextBridge.exposeInMainWorld("librepm", {

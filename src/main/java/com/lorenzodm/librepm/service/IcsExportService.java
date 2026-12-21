@@ -19,6 +19,9 @@ public interface IcsExportService {
      */
     CalendarFeedToken regenerateToken(String userId);
 
+    /** Turns the feed off until the token is regenerated; the old links stop working. */
+    CalendarFeedToken revokeToken(String userId);
+
     /**
      * Updates feed configuration (included entity types, description).
      * PRD-14-FR-002: configurable entity inclusion.

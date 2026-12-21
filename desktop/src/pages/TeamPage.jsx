@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import PortalModal from '../components/PortalModal.jsx';
 import { useTranslation } from 'react-i18next';
 import { useModal } from '../hooks/useModal.js';
+import PermissionReport from '../components/team/PermissionReport.jsx';
+import { roleLabel } from '../utils/permissions.js';
+import { labelled } from "../utils/format.js";
 
 const TeamPage = ({ shell }) => {
     const { t } = useTranslation();
@@ -17,11 +20,11 @@ const TeamPage = ({ shell }) => {
     // Modal State
     const [isRealUser, setIsRealUser] = useState(false); // Checkbox state
 
-    // Form per Utente Locale (Ghost)
+    // Form for a local person without an account (ghost)
     const [localName, setLocalName] = useState('');
     const [localUsername, setLocalUsername] = useState('');
 
-    // Form per Utente Reale (Contact) o Ghost esistente
+    // Form for a person with an account (contact) or an existing ghost
     const [friends, setFriends] = useState([]);
     const [ghosts, setGhosts] = useState([]);
     const [selectedFriendId, setSelectedFriendId] = useState('');
@@ -50,40 +53,7 @@ const TeamPage = ({ shell }) => {
     const [editProjects, setEditProjects] = useState(new Set());
     const [savingEdit, setSavingEdit] = useState(false);
 
-    useEffect(() => {
-        shell?.setTitle?.(t("Team Management"));
-
-        // Set up the side information panel
-        shell?.setRightPanel?.(
-            <div className="d-flex flex-column gap-3">
-                <div className="fw-bold">{t("Member Management")}</div>
-
-                <div className="p-3 border rounded-3 bg-white">
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle">{t("LibrePM")}</span>
-                        <span className="fw-bold small">{t("Real User")}</span>
-                    </div>
-                    <p className="small text-muted mb-0">
-                        {t("A Contact contact...")}
-                    </p>
-                </div>
-
-                <div className="p-3 border rounded-3 bg-white">
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                        <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle">{t("Local")}</span>
-                        <span className="fw-bold small">{t("Virtual User")}</span>
-                    </div>
-                    <p className="small text-muted mb-0">
-                        {t("A placeholder created only...")}
-                    </p>
-                </div>
-            </div>
-        );
-
-        loadData();
-    }, [shell, t]);
-
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         try {
             setLoading(true);
 
@@ -125,7 +95,40 @@ const TeamPage = ({ shell }) => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [t]);
+
+    useEffect(() => {
+        shell?.setTitle?.(t("Team Management"));
+
+        // Set up the side information panel
+        shell?.setRightPanel?.(
+            <div className="d-flex flex-column gap-3">
+                <div className="fw-bold">{t("Member Management")}</div>
+
+                <div className="p-3 border rounded-3 bg-white">
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                        <span className="badge bg-primary-subtle text-primary border border-primary-subtle">{t("LibrePM")}</span>
+                        <span className="fw-bold small">{t("Real User")}</span>
+                    </div>
+                    <p className="small text-muted mb-0">
+                        {t("A Contact contact...")}
+                    </p>
+                </div>
+
+                <div className="p-3 border rounded-3 bg-white">
+                    <div className="d-flex align-items-center gap-2 mb-2">
+                        <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle">{t("Local")}</span>
+                        <span className="fw-bold small">{t("Virtual User")}</span>
+                    </div>
+                    <p className="small text-muted mb-0">
+                        {t("A placeholder created only...")}
+                    </p>
+                </div>
+            </div>
+        );
+
+        loadData();
+    }, [shell, t, loadData]);
 
     const handleAddMember = async () => {
         if (!targetProjectId) {
@@ -159,7 +162,7 @@ const TeamPage = ({ shell }) => {
             setSelectedFriendId('');
             loadData();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -204,7 +207,7 @@ const TeamPage = ({ shell }) => {
             setEditGhost(null);
             loadData();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         } finally {
             setSavingEdit(false);
         }
@@ -225,7 +228,7 @@ const TeamPage = ({ shell }) => {
             toast.success(t("Role updated"));
             loadData();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -235,12 +238,12 @@ const TeamPage = ({ shell }) => {
             toast.success(t("Role updated"));
             loadData();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
     const handleRemoveMember = async (member) => {
-        const confirmed = await modal.confirm({ title: `${t("Remove")} ${member.user.displayName || member.user.username} ${t("from project")} ${member.projectName}?` });
+        const confirmed = await modal.confirm({ title: t("Remove {{name}} from project {{project}}?", { name: member.user.displayName || member.user.username, project: member.projectName }) });
         if (!confirmed) return;
 
         try {
@@ -248,7 +251,7 @@ const TeamPage = ({ shell }) => {
             toast.success(t("Deleted successfully"));
             loadData();
         } catch (e) {
-            toast.error(t("Deletion error") + ": " + e.message);
+            toast.error(labelled(t("Deletion error"), e.message));
         }
     };
 
@@ -268,7 +271,7 @@ const TeamPage = ({ shell }) => {
             setExtName(''); setExtEmail(''); setExtOrg(''); setExtRoleId(''); setExtScope('PROJECT'); setExtScopeEntityId('');
             loadData();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -280,7 +283,7 @@ const TeamPage = ({ shell }) => {
             toast.success(t("Deleted successfully"));
             loadData();
         } catch (e) {
-            toast.error(t("Error") + ": " + e.message);
+            toast.error(labelled(t("Error"), e.message));
         }
     };
 
@@ -288,6 +291,8 @@ const TeamPage = ({ shell }) => {
     const filteredMembers = selectedProject
         ? members.filter(m => m.projectId === selectedProject)
         : members;
+    // The report shows the members of the project chosen above, or of the current one.
+    const reportProject = projects.find(p => p.id === (selectedProject || shell?.currentProject?.id));
 
     if (loading) return <div className="p-5 text-center"><div className="spinner-border text-primary"></div></div>;
 
@@ -296,9 +301,9 @@ const TeamPage = ({ shell }) => {
             {/* Toolbar */}
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <div className="d-flex gap-3 align-items-center">
-                    <select
+                    <select aria-label={t("Project")}
                         className="form-select"
-                        style={{ maxWidth: 250 }}
+                        style={{ maxWidth: "15.625rem" }}
                         value={selectedProject}
                         onChange={(e) => setSelectedProject(e.target.value)}
                     >
@@ -340,7 +345,7 @@ const TeamPage = ({ shell }) => {
                                 <tr key={`${m.projectId}-${m.user.id}-${idx}`}>
                                     <td className="ps-4 py-3 align-middle">
                                         <div className="d-flex align-items-center">
-                                            <div className="avatar-circle bg-secondary text-white me-3 d-flex align-items-center justify-content-center" style={{width: 32, height: 32, borderRadius: '50%'}}>
+                                            <div className="avatar-circle me-3 d-flex align-items-center justify-content-center" style={{width: "2rem", height: "2rem", borderRadius: '50%'}}>
                                                 {(m.user.displayName || m.user.username).substring(0, 2).toUpperCase()}
                                             </div>
                                             <div>
@@ -365,9 +370,9 @@ const TeamPage = ({ shell }) => {
                                         {m.role === 'OWNER' ? (
                                             <span className="badge bg-warning-subtle text-warning-emphasis">{t("Owner")}</span>
                                         ) : (
-                                            <select
+                                            <select aria-label={t("Role")}
                                                 className="form-select form-select-sm"
-                                                style={{ maxWidth: 130 }}
+                                                style={{ maxWidth: "8.125rem" }}
                                                 value={m.role}
                                                 onChange={(e) => handleRoleChange(m, e.target.value)}
                                             >
@@ -379,15 +384,15 @@ const TeamPage = ({ shell }) => {
                                     </td>
                                     <td>
                                         {m.role !== 'OWNER' ? (
-                                            <select
+                                            <select aria-label={t("System Role")}
                                                 className="form-select form-select-sm"
-                                                style={{ maxWidth: 170 }}
+                                                style={{ maxWidth: "10.625rem" }}
                                                 value={m.systemRoleId || ''}
                                                 onChange={(e) => handleSystemRoleChange(m, e.target.value)}
                                             >
                                                 <option value="">{t("None")}</option>
                                                 {systemRoles.map(r => (
-                                                    <option key={r.id} value={r.id}>{r.name}</option>
+                                                    <option key={r.id} value={r.id}>{roleLabel(t, r)}</option>
                                                 ))}
                                             </select>
                                         ) : (
@@ -423,6 +428,13 @@ const TeamPage = ({ shell }) => {
                     </table>
                 </div>
             </div>
+
+            <PermissionReport
+                roles={systemRoles}
+                members={members.filter(m => m.projectId === reportProject?.id)}
+                projectId={reportProject?.id}
+                projectName={reportProject?.name}
+            />
 
             {/* External Contributors Section */}
             <div className="d-flex justify-content-between align-items-center mt-5 mb-3">
@@ -482,53 +494,53 @@ const TeamPage = ({ shell }) => {
 
             {/* Add External Contributor Modal */}
             {showExtModal && (
-                <PortalModal onClick={() => setShowExtModal(false)}>
+                <PortalModal labelledBy="team-external-title" onClick={() => setShowExtModal(false)}>
                     <div className="modal-header">
-                        <h5 className="modal-title">{t("Add External Contributor")}</h5>
-                        <button type="button" className="btn-close" onClick={() => setShowExtModal(false)} />
+                        <h5 id="team-external-title" className="modal-title">{t("Add External Contributor")}</h5>
+                        <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowExtModal(false)} />
                     </div>
                     <div className="modal-body">
                         <div className="mb-3">
                             <label className="form-label fw-bold">{t("Display Name *")}</label>
-                            <input type="text" className="form-control" value={extName} onChange={e => setExtName(e.target.value)} />
+                            <input aria-label={t("Display Name *")} type="text" className="form-control" value={extName} onChange={e => setExtName(e.target.value)} />
                         </div>
                         <div className="mb-3">
                             <label className="form-label">{t("Email")}</label>
-                            <input type="email" className="form-control" value={extEmail} onChange={e => setExtEmail(e.target.value)} />
+                            <input aria-label={t("Email")} type="email" className="form-control" value={extEmail} onChange={e => setExtEmail(e.target.value)} />
                         </div>
                         <div className="mb-3">
                             <label className="form-label">{t("Organization")}</label>
-                            <input type="text" className="form-control" value={extOrg} onChange={e => setExtOrg(e.target.value)} />
+                            <input aria-label={t("Organization")} type="text" className="form-control" value={extOrg} onChange={e => setExtOrg(e.target.value)} />
                         </div>
                         <div className="mb-3">
                             <label className="form-label">{t("System Role")}</label>
-                            <select className="form-select" value={extRoleId} onChange={e => setExtRoleId(e.target.value)}>
+                            <select aria-label={t("System Role")} className="form-select" value={extRoleId} onChange={e => setExtRoleId(e.target.value)}>
                                 <option value="">{t("None")}</option>
                                 {systemRoles.map(r => (
-                                    <option key={r.id} value={r.id}>{r.name}</option>
+                                    <option key={r.id} value={r.id}>{roleLabel(t, r)}</option>
                                 ))}
                             </select>
                         </div>
                         <div className="row">
                             <div className="col-6 mb-3">
                                 <label className="form-label">{t("Scope")}</label>
-                                <select className="form-select" value={extScope} onChange={e => setExtScope(e.target.value)}>
+                                <select aria-label={t("Scope")} className="form-select" value={extScope} onChange={e => setExtScope(e.target.value)}>
                                     <option value="PROJECT">{t("Project")}</option>
                                     <option value="DELIVERABLE">{t("Deliverable")}</option>
-                                    <option value="REVIEW">{t("Review")}</option>
+                                    <option value="REVIEW">{t("scope.review")}</option>
                                 </select>
                             </div>
                             <div className="col-6 mb-3">
                                 <label className="form-label">{t("Linked Entity")}</label>
                                 {extScope === 'PROJECT' ? (
-                                    <select className="form-select" value={extScopeEntityId} onChange={e => setExtScopeEntityId(e.target.value)}>
+                                    <select aria-label={t("Linked Entity")} className="form-select" value={extScopeEntityId} onChange={e => setExtScopeEntityId(e.target.value)}>
                                         <option value="">{t("All")}</option>
                                         {projects.map(p => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
                                     </select>
                                 ) : (
-                                    <input type="text" className="form-control" placeholder="ID" value={extScopeEntityId} onChange={e => setExtScopeEntityId(e.target.value)} />
+                                    <input aria-label={t("Linked Entity")} type="text" className="form-control" placeholder="ID" value={extScopeEntityId} onChange={e => setExtScopeEntityId(e.target.value)} />
                                 )}
                             </div>
                         </div>
@@ -544,15 +556,15 @@ const TeamPage = ({ shell }) => {
 
             {/* Edit Ghost Modal */}
             {showEditModal && editGhost && (
-                <PortalModal onClick={() => setShowEditModal(false)}>
+                <PortalModal labelledBy="team-edit-title" onClick={() => setShowEditModal(false)}>
                     <div className="modal-header">
-                        <h5 className="modal-title">{t("Edit Member")}</h5>
-                        <button type="button" className="btn-close" onClick={() => setShowEditModal(false)} />
+                        <h5 id="team-edit-title" className="modal-title">{t("Edit Member")}</h5>
+                        <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowEditModal(false)} />
                     </div>
                     <div className="modal-body">
                         <div className="mb-3">
                             <label className="form-label fw-bold">{t("Display Name *")}</label>
-                            <input
+                            <input aria-label={t("Display Name *")}
                                 type="text"
                                 className="form-control"
                                 value={editName}
@@ -561,7 +573,7 @@ const TeamPage = ({ shell }) => {
                         </div>
                         <div className="mb-3">
                             <label className="form-label fw-bold">{t("Username Identifier *")}</label>
-                            <input
+                            <input aria-label={t("Username Identifier *")}
                                 type="text"
                                 className="form-control"
                                 value={editUsername}
@@ -601,16 +613,16 @@ const TeamPage = ({ shell }) => {
 
             {/* Add Member Modal - CORRETTO: senza doppio wrapping */}
             {showModal && (
-                <PortalModal onClick={() => setShowModal(false)}>
+                <PortalModal labelledBy="team-add-title" onClick={() => setShowModal(false)}>
                     <div className="modal-header">
-                        <h5 className="modal-title">{t("Add Member to Team")}</h5>
-                        <button type="button" className="btn-close" onClick={() => setShowModal(false)}></button>
+                        <h5 id="team-add-title" className="modal-title">{t("Add Member to Team")}</h5>
+                        <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowModal(false)}></button>
                     </div>
                     <div className="modal-body">
                         {/* Project Selection */}
                         <div className="mb-3">
                             <label className="form-label fw-bold">{t("Project *")}</label>
-                            <select
+                            <select aria-label={t("Project *")}
                                 className="form-select"
                                 value={targetProjectId}
                                 onChange={(e) => setTargetProjectId(e.target.value)}
@@ -650,7 +662,7 @@ const TeamPage = ({ shell }) => {
                         {isRealUser ? (
                             <div className="mb-3 fade-in">
                                 <label className="form-label">{t("Select Contact *")}</label>
-                                <select
+                                <select aria-label={t("Select Contact *")}
                                     className="form-select"
                                     value={selectedFriendId}
                                     onChange={(e) => setSelectedFriendId(e.target.value)}
@@ -691,7 +703,7 @@ const TeamPage = ({ shell }) => {
                             <div className="fade-in">
                                 <div className="mb-3">
                                     <label className="form-label">{t("Display Name *")}</label>
-                                    <input
+                                    <input aria-label={t("Display Name *")}
                                         type="text"
                                         className="form-control"
                                         placeholder={t("Ex. John Doe (External)")}
@@ -701,7 +713,7 @@ const TeamPage = ({ shell }) => {
                                 </div>
                                 <div className="mb-3">
                                     <label className="form-label">{t("Username Identifier *")}</label>
-                                    <input
+                                    <input aria-label={t("Username Identifier *")}
                                         type="text"
                                         className="form-control"
                                         placeholder={t("Ex. john.doe.ext")}

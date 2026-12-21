@@ -1,15 +1,14 @@
-# Chapter 19: Project Messages 💬
+# Chapter 19: Project messages
 
-**Notes** (Chapter 5) are documents you write and reread calmly. Sometimes, though, you just need a quick line: "I uploaded the draft", "Meeting tomorrow at 10?".
-That's what the **Messages** page is for: a shared conversation, one per project, visible to all its members.
+The **Messages** page provides a text conversation for each project, available to its members. **Notes** remain separate Markdown documents.
 
-> **📌 Messages and Notes are two different things.** A message is plain text in a project chat; a note is a Markdown document attached to a project or task, with a title and preview. Messages do not create notifications in the bell 🔔: notes do.
+> **Messages and Notes are two different things.** A message is plain text in a project chat; a note is a Markdown document attached to a project or task, with a title and preview. Messages do not create notifications in the bell: notes do.
 
 ---
 
-## 🧭 Opening Messages
+## Opening Messages
 
-Click **"Messages"** in the sidebar (second item, right below Dashboard).
+In the sidebar, open the **Collaboration** group and select **Messages**.
 
 At the top you'll find the title **"Messages"** with the line *"Conversations shared within the project."* and, on the right, a **project selector**.
 *   Choose the project whose conversation you want to see.
@@ -18,7 +17,7 @@ At the top you'll find the title **"Messages"** with the line *"Conversations sh
 
 ---
 
-## 📜 Reading the Conversation
+## Reading the Conversation
 
 The central card shows the project's messages, from the **oldest at the top to the newest at the bottom**. Each message shows:
 *   **Who wrote it**: **"You"** for your own messages; for other people's messages, the author's display name (or "Former member" if that user no longer exists).
@@ -37,34 +36,36 @@ The conversation is shown in pages of **50 messages** at a time:
 
 ---
 
-## ✍️ Writing a Message
+## Writing a Message
 
 At the bottom of the page there's the **"New message"** box:
 1. Type the text (up to **4000 characters**; the counter at the bottom left shows how many you've used, e.g. "120/4000").
-2. Click **"Send message"**. While sending, the button shows "Sending…".
-3. The message appears at the bottom of the conversation and the view returns to the newest messages.
+2. Click **"Send message"**. While sending, the composer is cleared, its text field and the project selector are disabled, and the button shows "Sending…".
+3. After the backend confirms the request, the message appears in the conversation and the view returns to the newest messages.
+4. If sending fails and you are still on the same project, the original draft is restored and an error appears. Resolve the problem and click **"Send message"** again.
 
 The button stays disabled while the text is empty. Messages are **plain text**: no Markdown, attachments or reactions, and once sent they **cannot be edited or deleted**.
 
 ---
 
-## 🔐 Who Can Read and Write
+## Who Can Read and Write
 
 Messages follow your role in the project (Chapter 6):
 
 | Role | Read | Write |
 |------|------|-------|
-| **OWNER** | ✅ | ✅ |
-| **ADMIN** | ✅ | ✅ |
-| **EDITOR** | ✅ | ✅ |
-| **VIEWER** | ✅ | ❌ |
-| Not a member | ❌ | ❌ |
+| **OWNER** | Yes | Yes |
+| **ADMIN** | Yes | Yes |
+| **EDITOR** | Yes | Yes |
+| **VIEWER** | Yes | No |
+| Not a member | No | No |
 
 If you try something your role doesn't allow, a red notice appears at the top of the page with a **"Retry"** button.
 
-> **💡 Tip:** Messages really shine when several people work on the **same shared database** (Chapter 21): each person, from their own computer, sees the same conversation.
+With the **same shared database** (Chapter 21), project members see the same conversation from their own computers.
 
 ---
 
-### 👉 Next Step
-Now that you know how to talk with your team, let's see how to measure the time you spend on tasks. Next chapter: **Time Tracking**.
+## Next chapter
+
+See Chapter 20: **Time tracking**.

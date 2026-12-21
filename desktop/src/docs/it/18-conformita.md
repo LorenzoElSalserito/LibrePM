@@ -1,21 +1,21 @@
-# Capitolo 18: Privacy e Conformità 🛡️
+# Capitolo 18: Privacy e gestione dei dati
 
-LibrePM conserva i dati sul tuo computer (o sul database condiviso configurato dall'amministratore) e offre alcuni strumenti per gestire le richieste sui dati personali.
-
----
-
-## 🔐 I Tuoi Dati (Impostazioni)
-
-Vai in **Impostazioni** e scorri fino alla card **"I Tuoi Dati"** in fondo alla pagina. Trovi due pulsanti:
-
-*   **"Esporta i Miei Dati"**: registra una richiesta di esportazione dei tuoi dati personali. Vedrai il messaggio *"Esportazione dati richiesta"*.
-*   **"Richiedi Cancellazione Dati"**: dopo una conferma (*"Sei sicuro di voler richiedere la cancellazione dei dati? Questa azione non può essere annullata."*) registra una richiesta di cancellazione. Vedrai il messaggio *"Richiesta di cancellazione inviata"*.
-
-> **📌 Importante:** Questi pulsanti **registrano una richiesta** (in stato "in attesa") che va poi gestita da chi amministra l'installazione: non generano un file e non cancellano nulla immediatamente. Per ottenere subito una copia dei tuoi dati usa invece l'esportazione del database descritta nei capitoli 5, 12 e 13.
+LibrePM conserva i dati nel database locale o nel database condiviso configurato dall’amministratore. Questo capitolo descrive i controlli disponibili sui dati personali e i relativi limiti.
 
 ---
 
-## 🗃️ Categorie di Dati e Conservazione
+## I tuoi dati (Impostazioni)
+
+Vai in **Impostazioni** e scorri fino alla card **"I tuoi dati"** in fondo alla pagina. Trovi due pulsanti:
+
+*   **"Esporta i miei dati"**: registra una richiesta di esportazione dei tuoi dati personali. Vedrai il messaggio *"Esportazione dati richiesta"*.
+*   **"Richiedi cancellazione dati"**: dopo una conferma (*"Sei sicuro di voler richiedere la cancellazione dei dati? Questa azione non può essere annullata."*) registra una richiesta di cancellazione. Vedrai il messaggio *"Richiesta di cancellazione inviata"*.
+
+> **Importante:** Questi pulsanti **registrano una richiesta** (in stato "in attesa") che va poi gestita da chi amministra l'installazione: non generano un file e non cancellano nulla immediatamente. Per ottenere subito una copia dei tuoi dati usa invece l'esportazione del database descritta nei capitoli 5, 12 e 13.
+
+---
+
+## Categorie di dati e conservazione
 
 Il database di LibrePM contiene già cinque categorie di dati predefinite, con un livello di sensibilità e un periodo di conservazione suggerito:
 
@@ -27,11 +27,11 @@ Il database di LibrePM contiene già cinque categorie di dati predefinite, con u
 | Evidenze | Sensibile | 10 anni |
 | Log di Audit | Normale | 2 anni |
 
-> **📌 Nota:** Categorie e politiche di conservazione sono configurazioni del backend: al momento non sono visibili né modificabili dall'interfaccia e LibrePM non cancella automaticamente i dati alla scadenza di questi periodi.
+> **Nota:** Categorie e politiche di conservazione sono configurazioni del backend: al momento non sono visibili né modificabili dall'interfaccia e LibrePM non cancella automaticamente i dati alla scadenza di questi periodi.
 
 ---
 
-## ♿ Accessibilità
+## Accessibilità
 
 Alcuni accorgimenti già presenti nell'interfaccia:
 *   **Movimento ridotto**: se nel sistema operativo hai attivato la riduzione del movimento (`prefers-reduced-motion`), LibrePM riduce al minimo animazioni e transizioni.
@@ -41,5 +41,6 @@ Alcuni accorgimenti già presenti nell'interfaccia:
 
 ---
 
-### 👉 Prossimo Passo
-Hai visto tutti i moduli di governance, dalla finanza alla conformità. Restano gli strumenti per lavorare insieme: prossimo capitolo, **Messaggi di Progetto**.
+## Capitolo successivo
+
+Vedi il Capitolo 19: **Messaggi di progetto**.

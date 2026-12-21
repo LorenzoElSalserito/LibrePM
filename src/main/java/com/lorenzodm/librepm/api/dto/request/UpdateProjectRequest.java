@@ -12,5 +12,11 @@ public record UpdateProjectRequest(
         Boolean timeTrackingEnabled,
         Boolean planningEnabled,
         Boolean financeEnabled,
-        Boolean grantsEnabled
+        Boolean grantsEnabled,
+        // For these three, null leaves the value unchanged and an empty string clears it.
+        String parentProjectId,
+        String status,
+        String lifecycleStage,
+        // Task types the project offers; null leaves them unchanged, an empty list offers every type
+        java.util.List<String> enabledTaskTypes
 ) {}

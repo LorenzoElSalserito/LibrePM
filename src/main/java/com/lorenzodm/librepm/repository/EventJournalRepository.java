@@ -16,9 +16,6 @@ public interface EventJournalRepository extends JpaRepository<EventJournalEntry,
     List<EventJournalEntry> findByEventTypeInAndTimestampBetweenOrderByTimestampDesc(
             List<String> eventTypes, Instant from, Instant to);
 
-    @Query("SELECT e FROM EventJournalEntry e ORDER BY e.timestamp DESC")
-    List<EventJournalEntry> findRecent(@Param("limit") int limit);
-
     @Modifying
     @Query("DELETE FROM EventJournalEntry e WHERE e.timestamp < :cutoff")
     int deleteOlderThan(@Param("cutoff") Instant cutoff);

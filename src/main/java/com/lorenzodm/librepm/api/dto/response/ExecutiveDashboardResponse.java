@@ -29,9 +29,6 @@ public record ExecutiveDashboardResponse(
         // PRD-11 Latest Baseline Variance
         VarianceResponse latestVariance,
 
-        // PRD-12 Workload summary (overbooked users count)
-        int overbookedUsersCount,
-
         // Synthetic metrics
         double completionPercentage,  // from tasks
         long overdueTaskCount

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { librepm } from '@api/librepm.js';
 import { Bar } from 'react-chartjs-2';
 import { useTranslation } from 'react-i18next';
@@ -7,30 +7,33 @@ const EstimatesWidget = ({ projectId }) => {
     const { t } = useTranslation();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
 
-    useEffect(() => {
-        loadData();
-    }, [projectId]);
-
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         try {
             setLoading(true);
+            setFailed(false);
             const response = await librepm.analyticsEstimates(projectId);
             setData(response);
-        } catch (err) {
-            console.error('Error loading estimates:', err);
+        } catch {
+            setFailed(true);
         } finally {
             setLoading(false);
         }
-    };
+    }, [projectId]);
+
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
 
     if (loading) return <div className="text-center p-3">{t("Loading estimates...")}</div>;
+    if (failed) return <div className="text-center p-3 text-muted" role="status">{t("The data could not be loaded.")}</div>;
     if (!data || !data.projectAnalytics || data.projectAnalytics.length === 0) return <div className="text-center p-3 text-muted">{t("No estimate data available.")}</div>;
 
     // Prepare data for the chart
     // If projectId is selected, show task detail (top outliers)
     // If global, show aggregate by project
-    
+
     let chartData;
     let options = {
         responsive: true,

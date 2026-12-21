@@ -9,9 +9,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Entity TaskChecklistItem - Rappresenta un singolo item di una checklist
- * all'interno di un Task.
- *
  * @author Lorenzo DM
  * @since 0.4.3
  */

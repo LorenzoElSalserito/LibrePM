@@ -1,0 +1,60 @@
+/* Notification center, follow button and mention picker. Tokens only (tokens.css); both themes come from the tokens. */
+
+.notifications-page { display: grid; gap: var(--space-3); padding: var(--space-3); max-inline-size: 64rem; }
+.notifications-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.notifications-filter { display: grid; gap: var(--space-1); font-size: var(--font-size-sm); color: var(--text-muted); min-inline-size: 12rem; }
+.notifications-unread { margin: 0 0 var(--space-1); }
+.notifications-count { margin: 0; font-size: var(--font-size-sm); color: var(--text-muted); }
+.notifications-empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-8) var(--space-4);
+  color: var(--text-muted); text-align: center; }
+.notifications-empty .bi { font-size: var(--font-size-2xl); }
+.notifications-empty p { margin: 0; }
+
+.notifications-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.notification-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3);
+  align-items: start; padding: var(--space-3); border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md); background: var(--card-bg); }
+.notification-row.is-unread { border-inline-start: var(--border-width-accent) solid var(--brand-primary); }
+.notification-row-icon { font-size: var(--font-size-lg); color: var(--primary-color); }
+.notification-row-body { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.notification-row-body p { margin: 0; }
+.notification-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.notification-row-reason { font-weight: 600; font-size: var(--font-size-sm); }
+.notification-row-text { overflow-wrap: anywhere; }
+.notification-row-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--font-size-xs); color: var(--text-muted); }
+.notification-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-1); }
+.notification-row-confirm { font-size: var(--font-size-sm); }
+.notifications-more { display: flex; justify-content: center; }
+
+@media (max-width: 640px) {
+  .notification-row { grid-template-columns: auto minmax(0, 1fr); }
+  .notification-row-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
+
+/* The bell's list: the same reasons, sentences and actions as the center, in a popover over the page. */
+.notification-popover { inline-size: min(20rem, calc(100vw - var(--space-8))); max-block-size: 25rem; overflow: hidden;
+  z-index: var(--z-drawer); box-shadow: var(--overlay-shadow); }
+.notification-popover-list { max-block-size: 22rem; overflow-y: auto; }
+.notification-popover-time { font-size: var(--font-size-xs); }
+.notification-popover-action { min-block-size: 24px; padding: 0 var(--space-2); font-size: var(--font-size-xs); }
+.notification-badge { font-size: var(--font-size-xs); }
+
+/* Follow an item: a toggle that says what it does and how many follow. */
+.watch-toggle { display: inline-flex; align-items: center; gap: var(--space-1); }
+.watch-toggle[aria-pressed="true"] { background: var(--primary-subtle); color: var(--text-color); }
+.watch-count { font-variant-numeric: tabular-nums; color: var(--text-muted); font-size: var(--font-size-xs); }
+
+/* Mention picker: a small popover with a filter and the people who read the project. */
+.mention-picker { position: relative; display: inline-block; }
+.mention-popover { position: absolute; inset-inline-start: 0; inset-block-start: calc(100% + var(--space-1)); z-index: var(--z-dropdown);
+  inline-size: 16rem; padding: var(--space-2); display: grid; gap: var(--space-2); border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md); background: var(--card-bg); box-shadow: var(--overlay-shadow); }
+.mention-options { list-style: none; margin: 0; padding: 0; max-block-size: 12rem; overflow-y: auto; display: grid; gap: var(--space-1); }
+.mention-option { display: grid; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
+.mention-option[aria-selected="true"], .mention-option:hover { background: var(--surface-muted); }
+.mention-option small { color: var(--text-muted); }
+
+/* A row reached from a notification or the search. */
+.doc-table tr.is-focused > * { background: var(--primary-subtle); }
+.notifications-count:focus { outline: none; }
+.notifications-count:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: var(--focus-offset); }

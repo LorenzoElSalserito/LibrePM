@@ -14,7 +14,8 @@ public class TaskStatusMapper {
                 status.getName(),
                 status.getDescription(),
                 status.getColor(),
-                status.getCreatedAt()
+                status.getCreatedAt(),
+                status.getCategory() != null ? status.getCategory().name() : null
         );
     }
 }

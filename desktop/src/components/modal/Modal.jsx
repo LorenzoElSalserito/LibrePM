@@ -1,21 +1,24 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import './modal.css';
 
 function Modal({ children, title, onClose }) {
   const modalRef = useRef(null);
+  const titleId = useId();
 
-  // Gestione chiusura con tasto 'Escape'
+  // Escape closes only this dialog: handled in the capture phase and stopped, so a PortalModal
+  // underneath (for example Project Detail) stays open.
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
+        event.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [onClose]);
 
-  // Gestione focus trap (semplificata)
+  // Keeps the focus inside the dialog
   useEffect(() => {
     const firstFocusableElement = modalRef.current?.querySelector(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -24,15 +27,16 @@ function Modal({ children, title, onClose }) {
   }, []);
 
   return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
+    <div className="modal-backdrop lp-confirm-layer" onMouseDown={onClose}>
       <div
         ref={modalRef}
         className="modal-container"
         onMouseDown={(e) => e.stopPropagation()} // Evita chiusura se si clicca dentro il modale
         role="dialog"
         aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
       >
-        {title && <h3 className="modal-title">{title}</h3>}
+        {title && <h3 id={titleId} className="modal-title">{title}</h3>}
         {children}
       </div>
     </div>

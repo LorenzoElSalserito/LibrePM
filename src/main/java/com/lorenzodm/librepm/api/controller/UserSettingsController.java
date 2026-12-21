@@ -11,12 +11,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Controller REST per gestione UserSettings
- * 
  * Endpoints:
- * - GET  /api/settings        - Ottieni settings utente
- * - PUT  /api/settings        - Aggiorna settings
- * - POST /api/settings/reset  - Reset ai valori default
+ * - GET  /api/settings        - Get user settings
+ * - PUT  /api/settings        - Update settings
+ * - POST /api/settings/reset  - Reset to default values
  *
  * @author Lorenzo DM
  * @since 0.2.0
@@ -36,7 +34,7 @@ public class UserSettingsController {
     }
 
     /**
-     * Ottieni settings utente (crea se non esistono)
+     * Returns the user settings, creating them if missing.
      */
     @GetMapping
     public ResponseEntity<UserSettingsResponse> getSettings(@CurrentUser String userId) {
@@ -44,9 +42,6 @@ public class UserSettingsController {
         return ResponseEntity.ok(settingsMapper.toResponse(settings));
     }
 
-    /**
-     * Aggiorna settings utente
-     */
     @PutMapping
     public ResponseEntity<UserSettingsResponse> updateSettings(
             @CurrentUser String userId,
