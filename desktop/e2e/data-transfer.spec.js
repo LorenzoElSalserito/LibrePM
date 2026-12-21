@@ -3,6 +3,7 @@ import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { backendState } from './fixtures/backend-state.js';
 
 /**
  * Export -> import round trips through the real Electron preload + main-process handlers
@@ -24,7 +25,7 @@ function findJar() {
 const jar = findJar();
 
 async function api(app, method, apiPath, body, userId) {
-    const { port } = await app.evaluate(() => global.__lpmBackend);
+    const { port } = await backendState(app);
     const response = await fetch(`http://127.0.0.1:${port}/api${apiPath}`, {
         method,
         headers: { 'Content-Type': 'application/json', ...(userId ? { 'X-User-Id': userId } : {}) },
@@ -201,7 +202,7 @@ test('Settings: .db and encrypted export, then restore with backend restart', as
         await stubOpen(app, dbFile);
         await page.getByTestId('settings-import-db').click();
         await page.locator('.modal-container .btn-primary').click();
-        await expect.poll(async () => (await app.evaluate(() => global.__lpmBackend)).starts, { timeout: 180000 }).toBe(2);
+        await expect.poll(async () => (await backendState(app)).starts, { timeout: 180000 }).toBe(2);
         expect(await projectNames(app, user.id)).toEqual(['Before export']);
         const backups = await readdir(path.join(dataDir, 'config', 'backup'));
         expect(backups.some(f => f.startsWith('librepm-before-import-') && f.endsWith('.db'))).toBe(true);
@@ -228,14 +229,14 @@ test('Settings: .db and encrypted export, then restore with backend restart', as
         await page.locator('#encryptPassphrase').fill('wrong passphrase');
         const wrong = await clickTransfer(page, 'settings-import-encrypted', { confirm: true, expectError: true });
         console.log(`wrong passphrase toast: ${wrong}`);
-        expect((await app.evaluate(() => global.__lpmBackend)).starts).toBe(2);
+        expect((await backendState(app)).starts).toBe(2);
         expect(await projectNames(app, user.id)).toEqual(['After encrypted export', 'Before export']);
 
         // Right passphrase: restored.
         await page.locator('#encryptPassphrase').fill('correct horse');
         await page.getByTestId('settings-import-encrypted').click();
         await page.locator('.modal-container .btn-primary').click();
-        await expect.poll(async () => (await app.evaluate(() => global.__lpmBackend)).starts, { timeout: 180000 }).toBe(3);
+        await expect.poll(async () => (await backendState(app)).starts, { timeout: 180000 }).toBe(3);
         expect(await projectNames(app, user.id)).toEqual(['Before export']);
         await page.waitForLoadState('load');
         await expect(page.locator('[data-page="settings"]')).toBeVisible({ timeout: 60000 });

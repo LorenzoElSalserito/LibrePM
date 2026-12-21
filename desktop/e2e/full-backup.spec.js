@@ -5,6 +5,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { crc32, inflateRawSync } from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
+import { backendState } from './fixtures/backend-state.js';
 
 /**
  * Settings › Backup: the full backup (database and attachments, every file fingerprinted) saved through the real
@@ -28,7 +29,7 @@ function findJar() {
 const jar = findJar();
 
 async function api(app, method, apiPath, body, userId) {
-    const { port } = await app.evaluate(() => global.__lpmBackend);
+    const { port } = await backendState(app);
     const response = await fetch(`http://127.0.0.1:${port}/api${apiPath}`, {
         method,
         headers: { 'Content-Type': 'application/json', ...(userId ? { 'X-User-Id': userId } : {}) },
@@ -156,7 +157,7 @@ test('Settings: a full backup is saved, a changed one refused, the real one rest
         await page.getByTestId('settings-restore-backup').click();
         await page.locator('.modal-container .btn-primary').click();
         await expect(page.locator('.Toastify__toast--error').filter({ hasText: 'non corrisponde alla sua impronta' })).toBeVisible({ timeout: 120000 });
-        expect((await app.evaluate(() => global.__lpmBackend)).starts).toBe(1);
+        expect((await backendState(app)).starts).toBe(1);
 
         // After the backup: one more project, the attachment rewritten.
         await api(app, 'POST', `/users/${user.id}/projects`, { name: 'Dopo il backup' }, user.id);
@@ -166,7 +167,7 @@ test('Settings: a full backup is saved, a changed one refused, the real one rest
         await page.getByTestId('settings-restore-backup').click();
         await expect(page.locator('.modal-container')).toContainText('allegati');
         await page.locator('.modal-container .btn-primary').click();
-        await expect.poll(async () => (await app.evaluate(() => global.__lpmBackend)).starts, { timeout: 180000 }).toBe(2);
+        await expect.poll(async () => (await backendState(app)).starts, { timeout: 180000 }).toBe(2);
         expect(await projectNames(app, user.id)).toEqual(['Prima del backup']);
         expect(await readFile(minutes, 'utf8')).toBe("Verbale dell'assemblea");
         const aside = (await readdir(path.join(dataDir, 'config', 'backup'))).find(f => f.startsWith('assets-before-import-'));
