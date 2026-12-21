@@ -204,6 +204,7 @@ def build(path):
         for name, data, method in entries:
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))  # reproducible bytes
             info.compress_type = method
+            info.create_system = 3  # Python on Windows would write 0
             info.external_attr = 0o644 << 16
             odt.writestr(info, data.encode("utf-8"))
     with open(path, "rb") as built:

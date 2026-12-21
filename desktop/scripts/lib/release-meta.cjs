@@ -45,7 +45,8 @@ function entries(body) {
     if (current.trim()) result.push(`${category ? `${category}: ` : ""}${current.replace(/\s+/g, " ").trim()}`);
     current = "";
   };
-  for (const raw of body.split("\n")) {
+  // A Windows checkout has CRLF line endings.
+  for (const raw of body.split(/\r?\n/)) {
     const heading = /^###\s+(.+)$/.exec(raw.trim());
     const bullet = /^\s*[-*+]\s+(.+)$/.exec(raw);
     if (heading) { flush(); category = heading[1].replace(/:$/, ""); }

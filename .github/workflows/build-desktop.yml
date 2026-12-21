@@ -76,6 +76,9 @@ jobs:
         env:
           LIBREPM_E2E_BACKEND_JAR: ${{ github.workspace }}/ci-artifacts/backend/backend.jar
         run: |
+          # Some tests plan a meeting for today at 15:00 and open it as an upcoming one: in the afternoon (UTC) the whole
+          # step runs twelve hours behind, in the morning of the same day.
+          if [ "$(date -u +%-H)" -ge 12 ]; then export TZ=Etc/GMT+12; fi
           TEST_DATA_PATH="$(mktemp -d)"
           # The desktop app hands the backend a key from the system keychain; the suite tests need one for this run.
           # Their stand-in AssociaGo on the local network listens on loopback, as the runner has no network to share.

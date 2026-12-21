@@ -392,16 +392,16 @@ function suggestedFolders({ platform = process.platform, home = os.homedir(), en
     const found = [];
     const add = (p) => { if (p && exists(p) && !found.includes(p)) found.push(p); };
     if (platform === "linux") {
-        for (const name of ["Dropbox", "OneDrive", "pCloudDrive", "MEGA", "Nextcloud", "Google Drive"]) add(path.join(home, name));
+        for (const name of ["Dropbox", "OneDrive", "pCloudDrive", "MEGA", "Nextcloud", "Google Drive"]) add(path.posix.join(home, name));
     } else if (platform === "darwin") {
-        const cloud = path.join(home, "Library", "CloudStorage");
+        const cloud = path.posix.join(home, "Library", "CloudStorage");
         for (const name of list(cloud)) {
-            const entry = path.join(cloud, name);
-            if (name.startsWith("GoogleDrive-")) add(exists(path.join(entry, "My Drive")) ? path.join(entry, "My Drive") : entry);
+            const entry = path.posix.join(cloud, name);
+            if (name.startsWith("GoogleDrive-")) add(exists(path.posix.join(entry, "My Drive")) ? path.posix.join(entry, "My Drive") : entry);
             else add(entry);
         }
-        add(path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs"));
-        add(path.join(home, "Dropbox"));
+        add(path.posix.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs"));
+        add(path.posix.join(home, "Dropbox"));
     } else if (platform === "win32") {
         const profile = env.USERPROFILE || home;
         add(env.OneDrive);

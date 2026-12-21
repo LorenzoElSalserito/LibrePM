@@ -230,7 +230,8 @@ function apiAddress(env, readFile, alive = () => true) {
     if (env.LIBREPM_API_URL) return env.LIBREPM_API_URL;
     if (!env.LIBREPM_DATA_PATH) return null;
     try {
-        const { port, pid } = JSON.parse(readFile(path.join(env.LIBREPM_DATA_PATH, "config", "backend.port"), "utf8"));
+        const { join } = path.posix.isAbsolute(env.LIBREPM_DATA_PATH) ? path.posix : path;
+        const { port, pid } = JSON.parse(readFile(join(env.LIBREPM_DATA_PATH, "config", "backend.port"), "utf8"));
         if (!Number.isInteger(port) || port < 1 || port > 65535 || !Number.isInteger(pid) || !alive(pid)) return null;
         return `http://127.0.0.1:${port}/api/local/v1`;
     } catch {

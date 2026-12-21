@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { createRemoteStorage, suggestedFolders, fingerprint, PRESETS } = require("../electron/remote-storage.cjs");
 
 // A throwaway self-signed certificate for localhost and 127.0.0.1, made only for these tests.
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(require("node:url").fileURLToPath(import.meta.url));
 const key = fs.readFileSync(path.join(here, "fixtures", "webdav-test.key"));
 const cert = fs.readFileSync(path.join(here, "fixtures", "webdav-test.crt"));
 const certFingerprint = fingerprint(Buffer.from(cert.toString().replace(/-----[^-]+-----|\s/g, ""), "base64"));
