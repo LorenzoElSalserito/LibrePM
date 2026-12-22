@@ -18,7 +18,7 @@ Pobieraj LibrePM wyłącznie z [oficjalnej strony wydań](https://github.com/Lor
 2. Gdy macOS poinformuje, że nie może zweryfikować dewelopera, zamknij komunikat i otwórz **Ustawienia systemowe › Prywatność i ochrona**.
 3. Obok komunikatu dotyczącego LibrePM wybierz **Otwórz mimo to** i potwierdź hasłem.
 
-Wystarczy to zrobić raz; po aktualizacji ostrzeżenie może pojawić się jeszcze jeden raz. W systemie macOS 15 i nowszych kliknięcie prawym przyciskiem (Control-kliknięcie) › Otwórz już nie działa: użyj **Otwórz mimo to**. Plik `.dmg` jest przeznaczony dla komputerów Mac z procesorem Apple. Jeśli macOS informuje, że aplikacja „jest uszkodzona i nie można jej otworzyć”, otwórz **Terminal**, wykonaj `xattr -cr /Applications/LibrePM.app` i ponownie otwórz aplikację.
+Wystarczy to zrobić raz; po aktualizacji ostrzeżenie może pojawić się jeszcze jeden raz. W systemie macOS 15 i nowszych kliknięcie prawym przyciskiem (Control-kliknięcie) › Otwórz już nie działa: użyj **Otwórz mimo to**. Plik `.dmg` jest przeznaczony dla komputerów Mac z układem Apple silicon (M1 lub nowszym); komputery Mac z procesorem Intel nie są obsługiwane. Jeśli macOS informuje, że aplikacja „jest uszkodzona i nie można jej otworzyć”, otwórz **Terminal**, wykonaj `xattr -cr /Applications/LibrePM.app` i ponownie otwórz aplikację.
 
 **Linux**
 - AppImage: nadaj plikowi prawo do wykonywania (`chmod +x librepm_v<version>.AppImage`) i otwórz go.

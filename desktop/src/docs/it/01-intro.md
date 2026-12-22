@@ -18,7 +18,7 @@ Scarica LibrePM solo dalla [pagina delle release ufficiali](https://github.com/L
 2. Quando macOS dice che non può verificare lo sviluppatore, chiudi il messaggio e apri **Impostazioni di Sistema › Privacy e sicurezza**.
 3. Accanto al messaggio su LibrePM seleziona **Apri comunque** e conferma con la tua password.
 
-Basta farlo una volta; dopo un aggiornamento l’avviso può comparire ancora una volta. Su macOS 15 e successivi il clic destro › Apri non basta più: usa **Apri comunque**. Il file `.dmg` è per i Mac con Apple silicon. Se macOS dice che l’app «è danneggiata e non può essere aperta», apri **Terminale**, esegui `xattr -cr /Applications/LibrePM.app` e riapri l’app.
+Basta farlo una volta; dopo un aggiornamento l’avviso può comparire ancora una volta. Su macOS 15 e successivi il clic destro › Apri non basta più: usa **Apri comunque**. Il file `.dmg` è per i Mac con Apple silicon (M1 o successivi); i Mac con processore Intel non sono supportati. Se macOS dice che l’app «è danneggiata e non può essere aperta», apri **Terminale**, esegui `xattr -cr /Applications/LibrePM.app` e riapri l’app.
 
 **Linux**
 - AppImage: rendi eseguibile il file (`chmod +x librepm_v<versione>.AppImage`) e aprilo.

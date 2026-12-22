@@ -43,7 +43,7 @@ test('session credentials stay out of JSON and public metadata; changing host re
     await manager.apply(input);
     assert.equal(JSON.stringify(manager.read()).includes(input.password), false);
     assert.equal(fs.readFileSync(file, 'utf8').includes(input.password), false);
-    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     assert.equal(manager.runtimeEnvironment().LIBREPM_DB_PASSWORD, input.password);
     await assert.rejects(manager.test({ ...input, host: 'other-host', password: '', keepPassword: true }), { code: 'DB_PASSWORD_REQUIRED' });
     assert.equal((await manager.test({ ...input, password: '', keepPassword: true })).ok, true);

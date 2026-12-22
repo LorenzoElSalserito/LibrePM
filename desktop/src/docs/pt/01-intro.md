@@ -18,7 +18,7 @@ Transfira o LibrePM apenas a partir da [página oficial de versões](https://git
 2. Quando o macOS indicar que não consegue verificar o programador, feche a mensagem e abra **Definições do Sistema › Privacidade e segurança**.
 3. Junto à mensagem sobre o LibrePM, selecione **Abrir mesmo assim** e confirme com a sua palavra-passe.
 
-Basta fazê-lo uma vez; após uma atualização, o aviso pode aparecer mais uma vez. No macOS 15 e posterior, clicar com o botão direito › Abrir já não funciona: utilize **Abrir mesmo assim**. O ficheiro `.dmg` destina-se a Macs com Apple silicon. Se o macOS indicar que a aplicação «está danificada e não pode ser aberta», abra o **Terminal**, execute `xattr -cr /Applications/LibrePM.app` e volte a abrir a aplicação.
+Basta fazê-lo uma vez; após uma atualização, o aviso pode aparecer mais uma vez. No macOS 15 e posterior, clicar com o botão direito › Abrir já não funciona: utilize **Abrir mesmo assim**. O ficheiro `.dmg` destina-se a Macs com Apple silicon (M1 ou posterior); os Macs com processador Intel não são suportados. Se o macOS indicar que a aplicação «está danificada e não pode ser aberta», abra o **Terminal**, execute `xattr -cr /Applications/LibrePM.app` e volte a abrir a aplicação.
 
 **Linux**
 - AppImage: torne o ficheiro executável (`chmod +x librepm_v<version>.AppImage`) e abra-o.

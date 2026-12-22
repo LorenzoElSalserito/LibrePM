@@ -18,7 +18,7 @@ Laden Sie LibrePM ausschließlich von der [offiziellen Release-Seite](https://gi
 2. Wenn macOS meldet, dass der Entwickler nicht überprüft werden kann, schließen Sie die Meldung und öffnen Sie **Systemeinstellungen › Datenschutz & Sicherheit**.
 3. Wählen Sie neben der Meldung zu LibrePM **Dennoch öffnen** und bestätigen Sie mit Ihrem Passwort.
 
-Ein einziges Mal genügt; nach einer Aktualisierung kann die Warnung noch einmal erscheinen. Ab macOS 15 funktioniert Rechtsklick › Öffnen nicht mehr: Verwenden Sie **Dennoch öffnen**. Die `.dmg`-Datei ist für Macs mit Apple Silicon bestimmt. Meldet macOS, die App „ist beschädigt und kann nicht geöffnet werden“, öffnen Sie das **Terminal**, führen Sie `xattr -cr /Applications/LibrePM.app` aus und öffnen Sie die App erneut.
+Ein einziges Mal genügt; nach einer Aktualisierung kann die Warnung noch einmal erscheinen. Ab macOS 15 funktioniert Rechtsklick › Öffnen nicht mehr: Verwenden Sie **Dennoch öffnen**. Die `.dmg`-Datei ist für Macs mit Apple Silicon (M1 oder neuer) bestimmt; Macs mit Intel-Prozessor werden nicht unterstützt. Meldet macOS, die App „ist beschädigt und kann nicht geöffnet werden“, öffnen Sie das **Terminal**, führen Sie `xattr -cr /Applications/LibrePM.app` aus und öffnen Sie die App erneut.
 
 **Linux**
 - AppImage: Machen Sie die Datei ausführbar (`chmod +x librepm_v<version>.AppImage`) und öffnen Sie sie.

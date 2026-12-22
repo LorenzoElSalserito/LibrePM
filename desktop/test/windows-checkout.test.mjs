@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import fs, { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import Module, { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -45,4 +46,19 @@ test("paths keep the style of the folder they start from, on Windows too", () =>
     const readFile = (file) => JSON.stringify({ port: files[file], pid: 7 });
     assert.equal(apiAddress({ LIBREPM_DATA_PATH: "/home/u/.librepm" }, readFile), "http://127.0.0.1:41234/api/local/v1");
     assert.equal(apiAddress({ LIBREPM_DATA_PATH: "C:\\Users\\u\\.librepm" }, readFile), "http://127.0.0.1:42999/api/local/v1");
+});
+
+// Windows gives a folder two names, such as RUNNER~1 and runneradmin: only the native lookup turns one into the other.
+test("a pre-upgrade copy is found when its folder also has a short name", (t) => {
+    const { restorableBackup } = require("../electron/startup-recovery.cjs");
+    const data = realpathSync(mkdtempSync(path.join(tmpdir(), "librepm-short-")));
+    t.after(() => rmSync(data, { recursive: true, force: true }));
+    mkdirSync(path.join(data, "backups"));
+    const backup = path.join(data, "backups", "pre-migration_v68_20261211_120000.db");
+    writeFileSync(backup, "SQLite format 3\0copy");
+    const outside = path.join(data, path.basename(backup));
+    writeFileSync(outside, "SQLite format 3\0copy");
+    t.mock.method(fs.realpathSync, "native", (file) => realpathSync(file).replace(data, `${data}-long-name`));
+    assert.equal(restorableBackup(data, { backup }), backup);
+    assert.equal(restorableBackup(data, { backup: outside }), null);
 });

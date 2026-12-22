@@ -51,10 +51,12 @@ function restorableBackup(dataPath, report) {
     if (!report?.backup || typeof report.backup !== "string") return null;
     const file = path.resolve(report.backup);
     try {
-        const backups = fs.realpathSync.native(path.join(dataPath, "backups"));
+        const backups = fs.realpathSync(path.join(dataPath, "backups"));
         const info = fs.lstatSync(file);
         if (!info.isFile() || info.isSymbolicLink()) return null;
-        if (fs.realpathSync.native(path.dirname(file)) !== backups || !COPY_NAME.test(path.basename(file))) return null;
+        // Compared by their native names: on Windows the same folder can also be written in its short form.
+        const sameFolder = fs.realpathSync.native(path.dirname(file)) === fs.realpathSync.native(backups);
+        if (!sameFolder || !COPY_NAME.test(path.basename(file))) return null;
         return isSqliteFile(file) ? path.join(backups, path.basename(file)) : null;
     } catch {
         return null;

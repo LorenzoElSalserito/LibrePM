@@ -145,7 +145,10 @@
       "icon": "src/assets/icon.icns",
       "target": [
         {
-          "target": "dmg"
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
         }
       ],
       "identity": null,

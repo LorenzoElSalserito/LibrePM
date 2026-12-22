@@ -18,7 +18,7 @@ Download LibrePM alleen van de [officiële releasepagina](https://github.com/Lor
 2. Als macOS meldt dat de ontwikkelaar niet kan worden geverifieerd, sluit je de melding en open je **Systeeminstellingen › Privacy en beveiliging**.
 3. Kies naast de melding over LibrePM **Toch openen** en bevestig met je wachtwoord.
 
-Eén keer is genoeg; na een update kan de waarschuwing nog één keer verschijnen. Vanaf macOS 15 werkt rechtsklik › Open niet meer: gebruik **Toch openen**. Het `.dmg`-bestand is bedoeld voor Macs met Apple silicon. Als macOS meldt dat de app "is beschadigd en kan niet worden geopend", open je **Terminal**, voer je `xattr -cr /Applications/LibrePM.app` uit en open je de app opnieuw.
+Eén keer is genoeg; na een update kan de waarschuwing nog één keer verschijnen. Vanaf macOS 15 werkt rechtsklik › Open niet meer: gebruik **Toch openen**. Het `.dmg`-bestand is bedoeld voor Macs met Apple silicon (M1 of nieuwer); Macs met een Intel-processor worden niet ondersteund. Als macOS meldt dat de app "is beschadigd en kan niet worden geopend", open je **Terminal**, voer je `xattr -cr /Applications/LibrePM.app` uit en open je de app opnieuw.
 
 **Linux**
 - AppImage: maak het bestand uitvoerbaar (`chmod +x librepm_v<version>.AppImage`) en open het.

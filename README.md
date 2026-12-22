@@ -37,7 +37,7 @@ Download LibrePM from the [releases page](https://github.com/LorenzoElSalserito/
 The Windows and macOS packages are not digitally signed yet, so the first time you open them the operating system shows a warning about an unknown publisher:
 
 - **Windows**: in **Windows protected your PC**, select **More info**, then **Run anyway**.
-- **macOS**: drag LibrePM into **Applications** and open it. When macOS says it cannot verify the developer, close the message, open **System Settings › Privacy & Security**, select **Open Anyway** next to the message about LibrePM and confirm with your password. The `.dmg` is for Apple silicon Macs. If macOS says the app is damaged, run `xattr -cr /Applications/LibrePM.app` in Terminal and open it again.
+- **macOS**: drag LibrePM into **Applications** and open it. When macOS says it cannot verify the developer, close the message, open **System Settings › Privacy & Security**, select **Open Anyway** next to the message about LibrePM and confirm with your password. The `.dmg` is for Macs with Apple silicon (M1 or later); Intel Macs are not supported. If macOS says the app is damaged, run `xattr -cr /Applications/LibrePM.app` in Terminal and open it again.
 - **Linux**: make the AppImage executable (`chmod +x librepm_v<version>.AppImage`), or install the package with `sudo apt install ./librepm_v<version>.deb`, `sudo dnf install ./librepm_v<version>.rpm` or `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm`.
 
 You only need to do this once. To update, install the new version over the existing one: your data and settings are kept.

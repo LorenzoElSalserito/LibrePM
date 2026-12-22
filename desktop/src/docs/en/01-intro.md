@@ -18,7 +18,7 @@ Download LibrePM only from the [official releases page](https://github.com/Loren
 2. When macOS says it cannot verify the developer, close the message and open **System Settings › Privacy & Security**.
 3. Next to the message about LibrePM, select **Open Anyway** and confirm with your password.
 
-Once is enough; after an update the warning may appear one more time. On macOS 15 and later, right-click › Open no longer works: use **Open Anyway**. The `.dmg` file is for Macs with Apple silicon. If macOS says the app "is damaged and can't be opened", open **Terminal**, run `xattr -cr /Applications/LibrePM.app` and open the app again.
+Once is enough; after an update the warning may appear one more time. On macOS 15 and later, right-click › Open no longer works: use **Open Anyway**. The `.dmg` file is for Macs with Apple silicon (M1 or later); Intel Macs are not supported. If macOS says the app "is damaged and can't be opened", open **Terminal**, run `xattr -cr /Applications/LibrePM.app` and open the app again.
 
 **Linux**
 - AppImage: make the file executable (`chmod +x librepm_v<version>.AppImage`) and open it.

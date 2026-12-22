@@ -111,6 +111,8 @@ jobs:
   build-desktop:
     needs: [build-backend, verify-browser]
     strategy:
+      # Each system reports its own result: a failure on one does not cancel the others.
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
