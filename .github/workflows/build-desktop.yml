@@ -179,6 +179,21 @@ jobs:
           USE_SYSTEM_FPM: ${{ runner.os == 'Linux' && 'true' || '' }}
         run: npm run build:${{ matrix.target }} -- --publish never
 
+      # The finished installer or disk image, installed and started with only its own Java runtime.
+      - name: Install and start the package
+        if: runner.os != 'Linux'
+        working-directory: ./desktop
+        timeout-minutes: 15
+        run: node scripts/installed-smoke.cjs
+
+      - name: Upload package start evidence
+        if: always() && runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-start-${{ matrix.target }}
+          path: desktop/test-results/installed-smoke
+          if-no-files-found: ignore
+
       - name: Upload Desktop Artifacts
         uses: actions/upload-artifact@v4
         with:

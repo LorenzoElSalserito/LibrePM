@@ -141,6 +141,7 @@
       }
     ],
     "mac": {
+      "executableName": "LibrePM",
       "category": "public.app-category.productivity",
       "icon": "src/assets/icon.icns",
       "target": [

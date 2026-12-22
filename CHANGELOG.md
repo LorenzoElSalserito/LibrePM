@@ -18,6 +18,7 @@ the new version and into the Debian changelog.
 - Changed: A link to a task from AssociaGo finds its project with a single request, however many projects there are.
 - Changed: The interface keeps its usual size in windows up to 1440 pixels wide and, in wider windows, grows in proportion up to a quarter larger on very large screens, with text, buttons, spacing, panels and chart labels growing together. Narrow windows rearrange the interface and keep the text at a readable size. Some of the smallest labels, for example in the task editor, the project charter, notes, templates, the inbox and analytics, are slightly larger.
 - Changed: In a window 768 pixels wide or narrower the right panel starts closed instead of covering half of the page, closes when the window becomes that narrow and opens again when it widens, unless you closed it yourself.
+- Changed: The guide and the README say that the macOS package is for Macs with Apple silicon (M1 or later) and that Intel Macs are not supported.
 - Fixed: When several people create projects or tasks at the same moment on a shared MariaDB database, each one gets its own register number instead of an error.
 - Fixed: A code repository that has no commits yet shows an empty history, tree and branch list instead of an error.
 - Fixed: A GitHub or GitLab server that answers too slowly no longer holds a code repository refresh for minutes; the refresh stops after 30 seconds and says the server could not be reached. A Git command that takes too long is reported as such instead of as a missing repository.
@@ -34,6 +35,8 @@ the new version and into the Debian changelog.
 - Fixed: Counts agree with their number in every language, for example the tasks and late tasks of a project, the contents of a template and the estimated hours and days.
 - Fixed: The close button of notices is named in the language in use and shows where the keyboard focus is; the error shown when a page fails, the review scope of external collaborators and a missing status message are translated.
 - Fixed: Restoring a full backup never mixes the old attachments with those of the backup when a file is still open: the old attachments stay set aside and the backup can be restored again.
+- Fixed: On macOS the app is named LibrePM in the Applications folder, as the guide says, instead of librepm.
+- Fixed: Text in Resources, Analytics, Team and Contacts has its full contrast from the moment the page opens.
 
 ## [0.2.26] - 2026-12-20
 
