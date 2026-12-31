@@ -68,6 +68,10 @@ for (const theme of ['light', 'dark']) {
     test(`skip link and every destination by keyboard, with the focus visible (${theme})`, async ({ page, request }) => {
         test.setTimeout(240000);
         await signIn(page, request, theme);
+        // The greeting leaves after three seconds, sliding off the screen with its close button still in the tab order.
+        // The pointer on it holds it, so it is checked and closed below and the walk never meets it on its way out.
+        const greeting = page.locator('.Toastify__toast', { hasText: 'Ti diamo il bentornato' });
+        await greeting.hover();
 
         // The first Tab of the page reaches the skip link, shown on focus; Enter moves the focus to the content.
         await page.locator('body').focus();
@@ -76,6 +80,11 @@ for (const theme of ['light', 'dark']) {
         expect((await focusShown(page)).ok).toBe(true);
         await page.keyboard.press('Enter');
         await expect(page.locator('#main-content')).toBeFocused();
+
+        await tabTo(page, () => !!document.activeElement?.closest('.Toastify__toast'));
+        expect((await focusShown(page)).ok).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect(greeting).toHaveCount(0);
 
         const rail = page.getByRole('navigation', { name: 'Navigazione principale' });
         const pages = await rail.locator('[data-page]').evaluateAll((links) => links.map((a) => a.dataset.page));
