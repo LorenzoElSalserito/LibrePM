@@ -61,6 +61,8 @@ async function openFromRail(page, rail, id) {
     const shown = await focusShown(page);
     await page.keyboard.press('Enter');
     await expect(target).toHaveAttribute('aria-current', 'page');
+    // A page may take the focus when it opens (Inbox puts the cursor in its field): the walk goes on once it has loaded.
+    await expect(page.locator('#main-content .spinner-border')).toHaveCount(0);
     return shown;
 }
 

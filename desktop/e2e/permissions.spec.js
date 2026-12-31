@@ -168,6 +168,7 @@ for (const theme of ['light', 'dark']) {
         await page.locator('[data-page="settings"]').click();
         await expect(page.getByRole('switch', { name: 'Finanza' })).toBeVisible();
         await scan('.jl-modules');
+        await expect(page.locator('.jl-profile-option').first()).toBeVisible();
         await scan('.jl-profile-option');
 
         const other = await page.context().newPage();

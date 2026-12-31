@@ -104,6 +104,8 @@ test('before sign-in one button opens the languages under their own names, by mo
     expect(names.filter((item) => item.checked === 'true').map((item) => item.lang)).toEqual(['it']);
     await expect(items.filter({ hasText: 'Italiano' })).toBeFocused();
 
+    // Colours are measured once the menu has finished fading in.
+    await expect(menu).toHaveCSS('opacity', '1');
     const axe = await new AxeBuilder({ page }).include('.jl-lang-menu').withTags(TAGS).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target} ${n.html} ${n.failureSummary}`).join(' ')}`)).toEqual([]);
 

@@ -134,6 +134,8 @@ test('a confirmation follows the dark theme and keeps the keyboard inside', asyn
     await page.locator('.dropdown-item:visible', { hasText: 'Elimina' }).click();
     const dialog = page.locator('.modal-container');
     await expect(dialog).toHaveCSS('background-color', 'rgb(25, 44, 62)');
+    // Colours are measured once the layer has finished fading in.
+    await expect(page.locator('.lp-confirm-layer')).toHaveCSS('opacity', '1');
     expect((await new AxeBuilder({ page }).include('.modal-container').analyze()).violations.map((item) => item.id)).toEqual([]);
     for (let press = 0; press < 4; press += 1) {
         await page.keyboard.press(press < 2 ? 'Tab' : 'Shift+Tab');
