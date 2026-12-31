@@ -12,11 +12,11 @@ export default function TopHeader({ title, crumbs = [], reference, globalActions
             <div className="jl-header-title">
                 {crumbs.length > 0 && (
                     <nav aria-label={t("Breadcrumb")} className="jl-breadcrumb">
-                        <ol>{crumbs.map((crumb, index) => <li key={`${index}-${crumb}`}>{crumb}</li>)}</ol>
+                        <ol>{crumbs.map((crumb, index) => <li key={`${index}-${crumb}`} title={crumb}>{crumb}</li>)}</ol>
                     </nav>
                 )}
                 <div className="jl-title-row">
-                    <h1>{title}</h1>
+                    <h1 title={typeof title === "string" ? title : undefined}>{title}</h1>
                     {reference && (
                         <span className="jl-ref-chip" data-testid="page-reference">
                             <span className="visually-hidden">{labelOnly(t("Project register code"))} </span>{reference}

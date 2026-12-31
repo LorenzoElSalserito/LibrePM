@@ -7,6 +7,7 @@ import {
     MODULE_LABELS, PROJECT_ROLES, PROJECT_ROLE_LABELS, SUBJECT_LABELS,
     grantedKeys, permissionsCsv, reportRows, roleLabel, subjectOf,
 } from "../../utils/permissions.js";
+import { orEmpty } from "../../utils/load-failed.js";
 
 function Cell({ value }) {
     const { t } = useTranslation();
@@ -35,7 +36,7 @@ export default function PermissionReport({ roles, members, projectId, projectNam
         if (!projectId) return;
         librepm.projectMembersPermissions(projectId)
             .then((list) => setEffective(Object.fromEntries(list.map((entry) => [entry.userId, entry.permissions]))))
-            .catch(() => setEffective({}));
+            .catch(orEmpty());
     }, [projectId]);
 
     // A member of a project no longer shown falls back to the viewer role.

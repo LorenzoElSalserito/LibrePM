@@ -42,7 +42,7 @@ Panel **Trafność szacunków** porównuje szacowany nakład pracy zadań z rzec
 *   Przy opcji **Wszystkie projekty** wykres pokazuje średnie odchylenie (%) dla każdego projektu (do 5 projektów).
 *   Przy **konkretnym projekcie** wykres pokazuje 5 najbardziej niedoszacowanych zadań, porównując szacowane i rzeczywiste minuty.
 
-Uwzględniane są tylko zadania z szacowanym nakładem pracy w projektach, których jesteś **właścicielem**. Jeśli brak danych, zobaczysz komunikat „Brak danych o szacunkach.”
+Uwzględniane są tylko zadania z szacowanym nakładem pracy i zarejestrowanymi godzinami, w projektach, które możesz zobaczyć. Jeśli brak danych, zobaczysz komunikat „Brak danych o szacunkach.”
 
 ---
 
@@ -52,7 +52,7 @@ Panel **Odchylenie nakładu pracy** wyświetla dla każdego zadania projektu z s
 *    czerwony: powyżej +20%.
 *    żółty: od 0 do +20%.
 *    zielony: co najmniej 10% poniżej szacunku.
-*   szary: zgodnie z szacunkiem.
+*   szary: zgodnie z szacunkiem, albo **Brak godzin**, gdy na zadaniu nie zarejestrowano jeszcze czasu.
 
 Jeśli projekt nie ma zadań z szacunkiem, zobaczysz komunikat „Brak zadań z szacunkiem”. Ten panel wymaga wybrania projektu.
 

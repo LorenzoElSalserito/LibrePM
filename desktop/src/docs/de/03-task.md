@@ -211,17 +211,17 @@ Jede Karte bietet diese Aktionen und Details:
 *   **Aktualisieren**: Lädt Aufgaben und laufende Timer neu vom Server.
 
 ### 5. Spalten, Zeilen und Iteration
-Über dem Board findest du die Board-Optionen:
-*   **Spalten**: gruppiert die Karten nach **Status** (Standard), **Zuständige Person**, **Priorität**, **Iteration** oder **Typ**. Wenn du eine Karte in eine andere Spalte ziehst, ändert sich dieses Feld der Aufgabe: Bei Spalten nach zuständiger Person geht die Karte zum Beispiel an die Person der Zielspalte. Auch **Version** steht zur Wahl: Jede Spalte ist eine Version des Projekts, dazu **Keine Version**; archivierte Versionen werden nicht mehr angeboten. Im Kanban zeigt die Spalte einer archivierten Version weiterhin ihre Aufgaben, nimmt aber keine neuen an.
+Über dem Board finden Sie die Board-Optionen:
+*   **Spalten**: gruppiert die Karten nach **Status** (Standard), **Zuständige Person**, **Priorität**, **Iteration** oder **Typ**. Wenn Sie eine Karte in eine andere Spalte ziehen, ändert sich dieses Feld der Aufgabe: Bei Spalten nach zuständiger Person geht die Karte zum Beispiel an die Person der Zielspalte. Auch **Version** steht zur Wahl: Jede Spalte ist eine Version des Projekts, dazu **Keine Version**; archivierte Versionen werden nicht mehr angeboten. Im Kanban zeigt die Spalte einer archivierten Version weiterhin ihre Aufgaben, nimmt aber keine neuen an.
 *   **Zeilen**: teilt das Board in Zeilen nach zuständiger Person, Priorität oder Typ. Wird eine Karte in einer anderen Zeile abgelegt, ändert sich auch dieses Feld.
 *   **Iteration**: zeigt alle Aufgaben, nur die der aktiven Iteration, nur das Backlog oder eine einzelne Iteration.
 
-Das Board liest die Aufgaben des Projekts und legt keine Kopien an: Was du hier verschiebst, ist dieselbe Aufgabe wie im Planner und im Gantt. Statt zu ziehen kannst du das Menü **⋮ → Verschieben nach** verwenden.
+Das Board liest die Aufgaben des Projekts und legt keine Kopien an: Was Sie hier verschieben, ist dieselbe Aufgabe wie im Planner und im Gantt. Statt zu ziehen können Sie das Menü **⋮ → Verschieben nach** verwenden.
 
 Ist für den Typ der Aufgabe ein Arbeitsablauf festgelegt (Kapitel 13), bietet das Board nur die erlaubten Status an; ein Ziehen in einen nicht erlaubten Status wird mit einem Hinweis abgelehnt.
 
 ### 6. WIP-Limits
-Bei Spalten nach Status öffnet die Schaltfläche **WIP-Limits** die Felder für die höchste Zahl von Aufgaben, die du gleichzeitig in jedem Status haben willst (leer = kein Limit), dann **Limits speichern**.
+Bei Spalten nach Status öffnet die Schaltfläche **WIP-Limits** die Felder für die höchste Zahl von Aufgaben, die Sie gleichzeitig in jedem Status haben wollen (leer = kein Limit), dann **Limits speichern**.
 *   Die Kopfzeile zeigt Anzahl und Limit, zum Beispiel `3 / 2`.
 *   Eine Spalte am Limit hat einen gelben Rand; über dem Limit einen roten Rand und den Text **Über dem WIP-Limit**.
 *   Das Limit ist ein Hinweis: Keine Verschiebung wird blockiert.
@@ -245,7 +245,7 @@ Auch der Aufgabeneditor hat die Felder **Iteration** und **Version**, im Planung
 *   **Iteration starten** macht sie aktiv. Ein Projekt hat jeweils nur eine aktive Iteration.
 *   **Iteration abschließen** fragt nach einer Bestätigung, schickt unerledigte Aufgaben ins Backlog zurück und bewahrt eine Zusammenfassung: zugesagte, erledigte, ins Backlog zurückgegangene Aufgaben und erledigte Stunden. Die Zusammenfassung enthält nur Summen, nie Angaben pro Person.
 *   Abgeschlossene Iterationen bleiben unter **Abgeschlossene Iterationen** mit ihrer Zusammenfassung; sie nehmen keine neuen Aufgaben auf.
-*   Im Feld **Retrospektive** notierst du, was gut lief und was sich ändern soll, dann **Retrospektive speichern**.
+*   Im Feld **Retrospektive** notieren Sie, was gut lief und was sich ändern soll, dann **Retrospektive speichern**.
 
 Wer das Projekt nur lesen darf, sieht Backlog, Iterationen und Limits ohne die Befehle zum Ändern.
 

@@ -23,7 +23,7 @@ Basta con hacerlo una vez; tras una actualización el aviso puede aparecer una v
 **Linux**
 - AppImage: haz ejecutable el archivo (`chmod +x librepm_v<version>.AppImage`) y ábrelo.
 - Debian y Ubuntu: `sudo apt install ./librepm_v<version>.deb`.
-- Fedora: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (el paquete no está firmado, así que sin esa opción zypper se detiene para preguntar).
+- Fedora hasta la 44: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (el paquete no está firmado, así que sin esa opción zypper se detiene para preguntar). Desde Fedora 45 el sistema rechaza un paquete sin firmar: instala LibrePM desde el [repositorio firmado](https://lorenzoelsalserito.github.io/AppRelease/), que también trae las actualizaciones.
 
 **Actualización.** Instala la nueva versión sobre la existente: tus datos y ajustes se conservan.
 
@@ -148,7 +148,7 @@ El área principal muestra la página seleccionada, como las tarjetas de proyect
 ### 4. El panel derecho (lado derecho)
 **Apoya LibrePM** permanece en la parte superior del panel derecho y abre la ventana interna de apoyo. La información de contexto se desplaza por debajo del botón sin taparlo. Cuando el panel está oculto, el comando sigue disponible en la parte inferior de la barra lateral izquierda.
 
-En el lado derecho de la pantalla hay un **panel de información** que se adapta a la página en la que estás. Puede mostrar detalles del elemento seleccionado, estadísticas y consejos. Cuando la página no lo usa, muestra la versión de LibrePM, el **Proyecto activo** y el usuario con el que has iniciado sesión.
+En el lado derecho de la pantalla hay un **panel de información** que se adapta a la página en la que estás. Puede mostrar detalles del elemento seleccionado, estadísticas y consejos. Abajo indica si la base de datos, el servicio y la red están disponibles. En una ventana estrecha empieza cerrado y se abre sobre la página.
 
 Puedes mostrarlo u ocultarlo en cualquier momento con el botón **«Panel»** de la barra superior, o cerrarlo con **Esc**.
 

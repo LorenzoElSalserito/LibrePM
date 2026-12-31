@@ -49,6 +49,8 @@ Por baixo da tabela da equipa, a secção **Funções e permissões** mostra o q
 
 Quem tem a função **Leitor** vê as tarefas, mas não os comandos que as alteram: no Planner e no Kanban faltam o botão de nova tarefa, o arrastar e o menu de ações, e um aviso lembra que o acesso é só de leitura.
 
+Se a sua função não inclui uma área do projeto (por exemplo, Finanças ou Subvenções), a página informa-o. Se a sua função não lhe permite abrir um projeto, o respetivo cartão na página **Projetos** informa-o.
+
 ---
 
 ## Adicionar membros à equipa

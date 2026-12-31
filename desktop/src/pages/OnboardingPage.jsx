@@ -213,7 +213,8 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
 
         const confirmed = await modal.confirm({
             title: t('Confirm deletion'),
-            message: `${t("Are you sure you want to delete profile")} "${userName}"? ${t("This action cannot be undone.")}`
+            message: `${t("Are you sure you want to delete profile")} "${userName}"? ${t("This action cannot be undone.")}`,
+            danger: true, confirmLabel: t("Delete"),
         });
 
         if (!confirmed) {
@@ -828,7 +829,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                     <div className="onboarding-logo mb-3">
                         <img src={Logo} alt="" />
                     </div>
-                    <h2 className="onboarding-title">LibrePM</h2>
+                    <h1 className="onboarding-title">LibrePM</h1>
                     <p className="text-muted">{t("Project Management Suite")}</p>
                 </div>
 
@@ -876,12 +877,12 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
 
                 .onboarding-page {
                     --ob-ease: cubic-bezier(.22, 1, .36, 1);
-                    --ob-radius: 1.25rem;
+                    --ob-radius: var(--radius-lg);
                     min-height: 100vh;
                     display: flex;
                     align-items: flex-start;
                     justify-content: center;
-                    background: var(--jl-sidebar-bg);
+                    background: var(--rail-bg);
                     padding: 1.5rem 1rem;
                     position: relative;
                     z-index: 1;
@@ -933,12 +934,13 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                     padding: 0.625rem;
                     object-fit: contain;
                     background: var(--logo-tile);
-                    border-radius: 1.125rem;
+                    border-radius: var(--radius-lg);
                     box-shadow: 0 8px 24px rgba(16, 45, 72, .18);
                     animation: ob-pop .7s var(--ob-ease) .18s backwards;
                 }
 
                 .onboarding-title {
+                    font-size: 1.875rem;
                     font-weight: 700;
                     letter-spacing: -.025em;
                     color: var(--jl-text-primary);
@@ -1014,7 +1016,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                     padding: 1rem;
                     background: var(--jl-bg-card);
                     border: 1px solid var(--jl-border-color);
-                    border-radius: 0.875rem;
+                    border-radius: var(--radius-md);
                     cursor: pointer;
                     position: relative;
                     transition: border-color .25s ease, background-color .25s ease, box-shadow .25s ease, transform .25s var(--ob-ease);
@@ -1035,7 +1037,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
 
                 .profile-card.last-used {
                     border-color: rgba(26, 98, 162, .45);
-                    background: linear-gradient(135deg, rgba(26, 98, 162, .05), rgba(26, 145, 154, .05));
+                    background: var(--primary-subtle);
                 }
 
                 .profile-card.selected {
@@ -1050,7 +1052,7 @@ export default function OnboardingPage({ onProfileSelected, bootstrapData }) {
                     width: 3rem;
                     height: 3rem;
                     border-radius: 50%;
-                    background: linear-gradient(135deg, var(--jl-primary), var(--jl-accent));
+                    background: var(--brand-primary);
                     display: flex;
                     align-items: center;
                     justify-content: center;

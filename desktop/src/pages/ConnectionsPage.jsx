@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import PortalModal from '../components/PortalModal';
 import { useModal } from '../hooks/useModal.js';
 import { labelOnly, labelled } from "../utils/format.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 export default function ConnectionsPage({ shell }) {
     const { t } = useTranslation();
@@ -42,7 +43,7 @@ export default function ConnectionsPage({ shell }) {
                 librepm.ghostsList(),
                 librepm.connectionsPendingIncoming(),
                 librepm.connectionsPendingOutgoing(),
-                librepm.projectsList().catch(() => [])
+                librepm.projectsList().catch(orEmpty([]))
             ]);
 
             setFriends(friendsList);
@@ -194,8 +195,8 @@ export default function ConnectionsPage({ shell }) {
         }
     };
 
-    const removeFriend = async (friendId) => {
-        const confirmed = await modal.confirm({ title: t("Are you sure you want to delete") });
+    const removeFriend = async ({ id: friendId, displayName, username }) => {
+        const confirmed = await modal.confirm({ title: `${t("Remove")} ${displayName || username}?`, danger: true, confirmLabel: t("Remove") });
         if (!confirmed) return;
         try {
             await librepm.connectionsRemove(friendId);
@@ -229,8 +230,8 @@ export default function ConnectionsPage({ shell }) {
         }
     };
 
-    const deleteGhost = async (ghostId) => {
-        const confirmed = await modal.confirm({ title: t("Are you sure you want to delete") });
+    const deleteGhost = async ({ id: ghostId, displayName, username }) => {
+        const confirmed = await modal.confirm({ title: `${t("Remove")} ${displayName || username}?`, danger: true, confirmLabel: t("Remove") });
         if (!confirmed) return;
         try {
             await librepm.ghostsDelete(ghostId);
@@ -251,9 +252,7 @@ export default function ConnectionsPage({ shell }) {
                     {/* Richieste in Arrivo */}
                     {pendingIncoming.length > 0 && (
                         <div className="card mb-4 border-primary">
-                            <div className="card-header bg-primary-subtle text-primary fw-bold">
-                                {t("Incoming Requests")} ({pendingIncoming.length})
-                            </div>
+                            <div className="card-header bg-primary-subtle text-primary fw-bold"><h2>{t("Incoming Requests")} ({pendingIncoming.length})</h2></div>
                             <ul className="list-group list-group-flush">
                                 {pendingIncoming.map(req => (
                                     <li key={req.id} className="list-group-item d-flex justify-content-between align-items-center">
@@ -262,7 +261,7 @@ export default function ConnectionsPage({ shell }) {
                                             <small className="text-muted">@{req.user.username}</small>
                                         </div>
                                         <div className="btn-group">
-                                            <button className="btn btn-sm btn-success" onClick={() => acceptRequest(req.id)}>{t("Accept")}</button>
+                                            <button className="btn btn-sm btn-outline-primary" onClick={() => acceptRequest(req.id)}>{t("Accept")}</button>
                                             <button className="btn btn-sm btn-outline-danger" onClick={() => rejectRequest(req.id)}>{t("Reject")}</button>
                                         </div>
                                     </li>
@@ -273,9 +272,7 @@ export default function ConnectionsPage({ shell }) {
 
                     {/* Connections */}
                     <div className="card shadow-sm">
-                        <div className="card-header bg-white fw-bold">
-                            {t("Your Contacts")} ({friends.length})
-                        </div>
+                        <div className="card-header bg-white fw-bold"><h2>{t("Your Contacts")} ({friends.length})</h2></div>
                         {friends.length === 0 ? (
                             <div className="p-4 text-center text-muted">
                                 {t("No connections yet...")}
@@ -293,7 +290,7 @@ export default function ConnectionsPage({ shell }) {
                                                 <small className="text-muted">@{friend.username}</small>
                                             </div>
                                         </div>
-                                        <button className="btn btn-sm btn-outline-danger" onClick={() => removeFriend(friend.id)} title={t("Remove")}>
+                                        <button className="btn btn-sm btn-outline-danger" onClick={() => removeFriend(friend)} title={t("Remove")}>
                                             <i className="bi bi-person-x"></i>
                                         </button>
                                     </li>
@@ -305,7 +302,7 @@ export default function ConnectionsPage({ shell }) {
                     {/* Virtual Members (Ghost Users) */}
                     <div className="card shadow-sm mt-4">
                         <div className="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-                            <span>{t("Virtual Members")} ({ghosts.length})</span>
+                            <h2>{t("Virtual Members")} ({ghosts.length})</h2>
                         </div>
                         {ghosts.length === 0 ? (
                             <div className="p-4 text-center text-muted">
@@ -329,7 +326,7 @@ export default function ConnectionsPage({ shell }) {
                                             <button className="btn btn-sm btn-outline-primary" onClick={() => openEditGhost(ghost)} title={t("Edit")}>
                                                 <i className="bi bi-pencil"></i>
                                             </button>
-                                            <button className="btn btn-sm btn-outline-danger" onClick={() => deleteGhost(ghost.id)} title={t("Remove")}>
+                                            <button className="btn btn-sm btn-outline-danger" onClick={() => deleteGhost(ghost)} title={t("Remove")}>
                                                 <i className="bi bi-trash"></i>
                                             </button>
                                         </div>
@@ -340,20 +337,20 @@ export default function ConnectionsPage({ shell }) {
                         {/* Inline create ghost form */}
                         <div className="card-footer bg-white">
                             <div className="row g-2 align-items-end">
-                                <div className="col">
-                                    <input aria-label={t("Display Name")}
+                                <div className="col-12 col-sm">
+                                    <label className="form-label mb-1" htmlFor="contact-new-name">{t("Display Name")}</label>
+                                    <input id="contact-new-name"
                                         type="text"
                                         className="form-control form-control-sm"
-                                        placeholder={t("Display Name")}
                                         value={ghostName}
                                         onChange={(e) => setGhostName(e.target.value)}
                                     />
                                 </div>
-                                <div className="col">
-                                    <input aria-label={t("Username")}
+                                <div className="col-12 col-sm">
+                                    <label className="form-label mb-1" htmlFor="contact-new-username">{t("Username")}</label>
+                                    <input id="contact-new-username"
                                         type="text"
                                         className="form-control form-control-sm"
-                                        placeholder={t("Username")}
                                         value={ghostUsername}
                                         onChange={(e) => setGhostUsername(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && handleCreateGhost()}
@@ -377,9 +374,7 @@ export default function ConnectionsPage({ shell }) {
                 {/* Right column: search and add */}
                 <div className="col-md-5">
                     <div className="card shadow-sm">
-                        <div className="card-header bg-white fw-bold">
-                            {t("Search Contacts")}
-                        </div>
+                        <div className="card-header bg-white fw-bold"><h2>{t("Search Contacts")}</h2></div>
                         <div className="card-body">
                             <div className="input-group mb-3">
                                 <input aria-label={t("Username or email...")} 
@@ -412,7 +407,7 @@ export default function ConnectionsPage({ shell }) {
 
                             {pendingOutgoing.length > 0 && (
                                 <div className="mt-4">
-                                    <h6 className="small text-muted text-uppercase fw-bold mb-2">{t("Sent Requests")}</h6>
+                                    <h3 className="h6 small text-muted text-uppercase fw-bold mb-2">{t("Sent Requests")}</h3>
                                     <ul className="list-group list-group-flush small">
                                         {pendingOutgoing.map(req => (
                                             <li key={req.id} className="list-group-item d-flex justify-content-between align-items-center px-0">
@@ -432,7 +427,7 @@ export default function ConnectionsPage({ shell }) {
             {showEditModal && editGhost && (
                 <PortalModal labelledBy="connections-edit-title" onClick={() => setShowEditModal(false)}>
                     <div className="modal-header">
-                        <h5 id="connections-edit-title" className="modal-title">{t("Edit Member")}</h5>
+                        <h2 id="connections-edit-title" className="h5 modal-title">{t("Edit Member")}</h2>
                         <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowEditModal(false)} />
                     </div>
                     <div className="modal-body">
@@ -469,7 +464,7 @@ export default function ConnectionsPage({ shell }) {
             {showAssignModal && (
                 <PortalModal labelledBy="connections-assign-title" onClick={() => setShowAssignModal(false)}>
                     <div className="modal-header">
-                        <h5 id="connections-assign-title" className="modal-title">{t("Assign to Projects")}</h5>
+                        <h2 id="connections-assign-title" className="h5 modal-title">{t("Assign to Projects")}</h2>
                         <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowAssignModal(false)} />
                     </div>
                     <div className="modal-body">

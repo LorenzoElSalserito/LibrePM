@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { librepm } from "@api/librepm.js";
 import { useTranslation } from "react-i18next";
+import { orEmpty } from "../utils/load-failed.js";
 
 /**
  * BacklinksPanel - Shows notes linked to a given entity (PRD-02-FR-005).
@@ -20,7 +21,7 @@ export default function BacklinksPanel({ entityType, entityId, onNavigate }) {
         setLoading(true);
         librepm.notesBacklinks(entityType, entityId)
             .then(data => setNotes(data || []))
-            .catch(err => console.error("Backlinks error:", err))
+            .catch(orEmpty())
             .finally(() => setLoading(false));
     }, [entityType, entityId]);
 
@@ -61,12 +62,12 @@ export default function BacklinksPanel({ entityType, entityId, onNavigate }) {
                     </div>
                     <div className="d-flex gap-1">
                         {note.noteType && note.noteType !== "MEMO" && (
-                            <span className="badge bg-primary bg-opacity-10 text-primary" style={{ fontSize: "0.75rem" }}>
+                            <span className="badge bg-primary bg-opacity-10 text-primary" style={{ fontSize: "var(--font-size-xs)" }}>
                                 {t(`noteType.${note.noteType}`)}
                             </span>
                         )}
                         {note.evidence && (
-                            <span className="badge bg-warning text-dark" style={{ fontSize: "0.75rem" }}>
+                            <span className="badge bg-warning text-dark" style={{ fontSize: "var(--font-size-xs)" }}>
                                 <i className="bi bi-shield-check"></i>
                             </span>
                         )}

@@ -3,6 +3,7 @@ import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import { labelled } from "../utils/format.js";
+import { loadFailed } from "../utils/load-failed.js";
 
 const EVENT_TYPES = [
     'NEW_NOTE',
@@ -49,6 +50,7 @@ export default function NotificationPreferencesPanel() {
             setPrefs(map);
         } catch (e) {
             console.error('Error loading notification preferences:', e);
+            loadFailed();
         } finally {
             setLoading(false);
         }
@@ -105,8 +107,7 @@ export default function NotificationPreferencesPanel() {
 
     return (
         <div>
-            <div className="d-flex justify-content-between align-items-center mb-3">
-                <h6 className="mb-0"><i className="bi bi-bell me-2"></i>{t("Notification Preferences")}</h6>
+            <div className="d-flex justify-content-end mb-3">
                 <div className="btn-group btn-group-sm">
                     <button className="btn btn-outline-secondary" onClick={() => applyPreset('all')}>{t("All")}</button>
                     <button className="btn btn-outline-secondary" onClick={() => applyPreset('essential')}>{t("Essential")}</button>

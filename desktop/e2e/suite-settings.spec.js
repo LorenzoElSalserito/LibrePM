@@ -98,8 +98,16 @@ test('AssociaGo pairs with the code LibrePM shows and reads only what that profi
     await page.reload();
     await expect(card).toContainText('Abbinato a AssociaGo');
     await axe(page, 'light');
+    const question = page.getByRole('dialog', { name: "Annullare l'abbinamento con AssociaGo?" });
     await card.getByRole('button', { name: "Annulla l'abbinamento" }).click();
+    await question.getByRole('button', { name: 'Annulla', exact: true }).click();
+    await expect(card).toContainText('Abbinato a AssociaGo');
+    expect((await request.get(`${suite}/refs/project/${project.id}`, { headers })).status()).toBe(200);
+    await card.getByRole('button', { name: "Annulla l'abbinamento" }).click();
+    await expect(question).toContainText('Ciascuna tiene i propri dati');
+    await question.getByRole('button', { name: "Annulla l'abbinamento" }).click();
     await expect(card.getByRole('status')).toContainText("L'abbinamento è terminato");
+    await expect(card.getByRole('heading', { name: 'Suite con AssociaGo' })).toBeFocused();
     expect((await request.get(`${suite}/refs/project/${project.id}`, { headers })).status()).toBe(401);
 });
 
@@ -135,6 +143,7 @@ test('LibrePM pairs with the code AssociaGo shows and delivers its events on req
         expect(delivered.event.type).toBe('project.created');
 
         await card.getByRole('button', { name: "Annulla l'abbinamento" }).click();
+        await page.getByRole('dialog').getByRole('button', { name: "Annulla l'abbinamento" }).click();
         await expect(card.getByRole('heading', { name: 'Abbina da AssociaGo' })).toBeVisible();
     } finally {
         await peer.close();

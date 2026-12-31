@@ -42,7 +42,7 @@ Le panneau **Précision des estimations** compare l’effort estimé des tâches
 *   Avec **Tous les projets**, le graphique présente l’écart moyen (%) par projet (jusqu’à 5 projets).
 *   Avec un **projet précis**, le graphique présente les 5 tâches les plus sous-estimées, en comparant les minutes estimées et réelles.
 
-Seules les tâches avec un effort estimé sont comptées, dans les projets dont vous êtes **propriétaire**. En l’absence de données, vous lisez « Aucune donnée d’estimation disponible. »
+Seules les tâches avec un effort estimé et des heures enregistrées sont comptées, dans les projets que vous pouvez voir. En l’absence de données, vous lisez « Aucune donnée d’estimation disponible. »
 
 ---
 
@@ -52,7 +52,7 @@ Le panneau **Écart d’effort** liste, pour chaque tâche estimée du projet, l
 *    rouge : au-delà de +20 %.
 *    jaune : de 0 à +20 %.
 *    vert : au moins 10 % en dessous de l’estimation.
-*   gris : conforme à l’objectif.
+*   gris : conforme à l’objectif, ou **Aucune heure** si aucun temps n’est encore enregistré sur la tâche.
 
 Si le projet n’a aucune tâche estimée, vous lisez « Aucune tâche estimée pour l’instant ». Ce panneau nécessite qu’un projet soit sélectionné.
 

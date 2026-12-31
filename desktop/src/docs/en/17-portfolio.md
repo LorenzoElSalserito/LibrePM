@@ -4,7 +4,7 @@ The **Portfolio** page groups projects into **programmes** and provides access t
 
 Unlike Finance, Grants and Change Control, this page **does not depend on the active project**: it works across all your projects.
 
-> **Warning:** On this page the delete buttons act **immediately, without asking for confirmation**.
+> **Note:** Before deleting a programme or a milestone, or taking a project out of a programme, LibrePM asks you to confirm.
 
 ---
 
@@ -40,10 +40,9 @@ Below the header you'll find three cards:
 The **Projects** card lists the projects that belong to the programme.
 
 *   To add one, use the **"Add project..."** dropdown in the card header and pick the project: it is added immediately. The dropdown lists only projects not yet included and disappears once you've added them all.
+*   To take a project out, use the **X** in its card and confirm: the project stays, it only leaves the programme.
 *   The same project can belong to several programmes.
 *   If the programme is empty you'll see *"No projects in this programme"*.
-
-> **Note:** For now, a project cannot be removed from a programme through the interface.
 
 ---
 

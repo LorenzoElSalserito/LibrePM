@@ -7,6 +7,7 @@ import { useModal } from '../hooks/useModal.js';
 import PermissionReport from '../components/team/PermissionReport.jsx';
 import { roleLabel } from '../utils/permissions.js';
 import { labelled } from "../utils/format.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 const TeamPage = ({ shell }) => {
     const { t } = useTranslation();
@@ -62,8 +63,8 @@ const TeamPage = ({ shell }) => {
                 librepm.projectsList({ archived: false }),
                 librepm.connectionsList(),
                 librepm.ghostsList(),
-                librepm.rolesList().catch(() => []),
-                librepm.externalContributorsList().catch(() => [])
+                librepm.rolesList().catch(orEmpty([])),
+                librepm.externalContributorsList().catch(orEmpty([]))
             ]);
 
             setProjects(projectsList);
@@ -86,6 +87,7 @@ const TeamPage = ({ shell }) => {
                     });
                 } catch (e) {
                     console.warn(`Error loading members for project ${p.name}`, e);
+                    orEmpty()(e);
                 }
             }
             setMembers(allMembers);
@@ -243,7 +245,7 @@ const TeamPage = ({ shell }) => {
     };
 
     const handleRemoveMember = async (member) => {
-        const confirmed = await modal.confirm({ title: t("Remove {{name}} from project {{project}}?", { name: member.user.displayName || member.user.username, project: member.projectName }) });
+        const confirmed = await modal.confirm({ title: t("Remove {{name}} from project {{project}}?", { name: member.user.displayName || member.user.username, project: member.projectName }), danger: true, confirmLabel: t("Remove") });
         if (!confirmed) return;
 
         try {
@@ -276,7 +278,7 @@ const TeamPage = ({ shell }) => {
     };
 
     const handleRevokeExternal = async (contributor) => {
-        const confirmed = await modal.confirm({ title: `${t("Revoke access for")} ${contributor.displayName}?` });
+        const confirmed = await modal.confirm({ title: `${t("Revoke access for")} ${contributor.displayName}?`, danger: true, confirmLabel: t("Revoke") });
         if (!confirmed) return;
         try {
             await librepm.externalContributorsRevoke(contributor.id);
@@ -438,7 +440,7 @@ const TeamPage = ({ shell }) => {
 
             {/* External Contributors Section */}
             <div className="d-flex justify-content-between align-items-center mt-5 mb-3">
-                <h5 className="mb-0"><i className="bi bi-person-badge me-2"></i>{t("External Contributors")}</h5>
+                <h2 className="h5 mb-0"><i className="bi bi-person-badge me-2"></i>{t("External Contributors")}</h2>
                 <button className="btn btn-outline-primary btn-sm" onClick={() => setShowExtModal(true)}>
                     <i className="bi bi-plus-lg me-1"></i>{t("Add External")}
                 </button>
@@ -496,7 +498,7 @@ const TeamPage = ({ shell }) => {
             {showExtModal && (
                 <PortalModal labelledBy="team-external-title" onClick={() => setShowExtModal(false)}>
                     <div className="modal-header">
-                        <h5 id="team-external-title" className="modal-title">{t("Add External Contributor")}</h5>
+                        <h2 id="team-external-title" className="h5 modal-title">{t("Add External Contributor")}</h2>
                         <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowExtModal(false)} />
                     </div>
                     <div className="modal-body">
@@ -558,7 +560,7 @@ const TeamPage = ({ shell }) => {
             {showEditModal && editGhost && (
                 <PortalModal labelledBy="team-edit-title" onClick={() => setShowEditModal(false)}>
                     <div className="modal-header">
-                        <h5 id="team-edit-title" className="modal-title">{t("Edit Member")}</h5>
+                        <h2 id="team-edit-title" className="h5 modal-title">{t("Edit Member")}</h2>
                         <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowEditModal(false)} />
                     </div>
                     <div className="modal-body">
@@ -615,7 +617,7 @@ const TeamPage = ({ shell }) => {
             {showModal && (
                 <PortalModal labelledBy="team-add-title" onClick={() => setShowModal(false)}>
                     <div className="modal-header">
-                        <h5 id="team-add-title" className="modal-title">{t("Add Member to Team")}</h5>
+                        <h2 id="team-add-title" className="h5 modal-title">{t("Add Member to Team")}</h2>
                         <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowModal(false)}></button>
                     </div>
                     <div className="modal-body">

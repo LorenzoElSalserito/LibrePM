@@ -61,8 +61,11 @@ public class AuthenticatedIdentityConfig implements WebMvcConfigurer {
                     if (userId != null) actors.add(userId);
                     if (actors.isEmpty()) return true;
                 }
-                ChecksOwnPermissions own = handler instanceof HandlerMethod method
-                        ? method.getBeanType().getAnnotation(ChecksOwnPermissions.class) : null;
+                ChecksOwnPermissions own = null;
+                if (handler instanceof HandlerMethod method) {
+                    own = method.getMethodAnnotation(ChecksOwnPermissions.class);
+                    if (own == null) own = method.getBeanType().getAnnotation(ChecksOwnPermissions.class);
+                }
                 if (own != null && own.reads()) return true;
                 boolean ownChecks = own != null;
                 // Whoever cannot read the project reaches none of its routes. A change also needs PROJECT_WRITE,

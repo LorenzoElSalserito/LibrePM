@@ -26,6 +26,8 @@ import com.lorenzodm.librepm.core.entity.ProjectMember;
 import com.lorenzodm.librepm.core.entity.Role;
 import com.lorenzodm.librepm.core.entity.Team;
 import com.lorenzodm.librepm.core.entity.User;
+import com.lorenzodm.librepm.repository.ProgrammeMembershipRepository;
+import com.lorenzodm.librepm.repository.ProgrammeMilestoneRepository;
 import com.lorenzodm.librepm.repository.ProjectMemberRepository;
 import com.lorenzodm.librepm.repository.ProjectRepository;
 import com.lorenzodm.librepm.repository.ProjectVersionRepository;
@@ -63,6 +65,8 @@ public class ProjectServiceImpl implements ProjectService {
     private final ProjectWipLimitRepository wipLimitRepository;
     private final ProjectVersionRepository versionRepository;
     private final TimeEntryRepository timeEntryRepository;
+    private final ProgrammeMembershipRepository programmeMemberships;
+    private final ProgrammeMilestoneRepository programmeMilestones;
     private final FinanceCostService finance;
     private final GrantStakeholderCleanup grants;
     private final MeetingCleanup meetings;
@@ -78,6 +82,7 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectServiceImpl(ProjectRepository projectRepository, UserRepository userRepository, ProjectMemberRepository projectMemberRepository, TeamRepository teamRepository, TaskRepository taskRepository, RoleRepository roleRepository,
                               SprintRepository sprintRepository, ProjectWipLimitRepository wipLimitRepository,
                               ProjectVersionRepository versionRepository, TimeEntryRepository timeEntryRepository,
+                              ProgrammeMembershipRepository programmeMemberships, ProgrammeMilestoneRepository programmeMilestones,
                               FinanceCostService finance, GrantStakeholderCleanup grants, MeetingCleanup meetings,
                               ChangeControlCleanup changeControl, KnowledgeCleanup knowledge,
                               WatcherService watchers, NotificationService notifications, CodeRepositoryService code,
@@ -94,6 +99,8 @@ public class ProjectServiceImpl implements ProjectService {
         this.changeControl = changeControl;
         this.versionRepository = versionRepository;
         this.timeEntryRepository = timeEntryRepository;
+        this.programmeMemberships = programmeMemberships;
+        this.programmeMilestones = programmeMilestones;
         this.finance = finance;
         this.roleRepository = roleRepository;
         this.sprintRepository = sprintRepository;
@@ -272,6 +279,8 @@ public class ProjectServiceImpl implements ProjectService {
         // Time entries (SQLite runs without foreign keys), meetings, change control, wiki and documents, grants and stakeholders, and finance
         // (MariaDB keys without cascade) go too; obligations point at budget lines, so grants go first.
         timeEntryRepository.deleteByProjectId(projectId);
+        programmeMemberships.deleteByProjectId(projectId);
+        programmeMilestones.findByLinkedProjectId(projectId).forEach(milestone -> milestone.setLinkedProjectId(null));
         meetings.deleteProjectRecords(projectId);
         changeControl.deleteProjectRecords(projectId);
         knowledge.deleteProjectRecords(projectId);

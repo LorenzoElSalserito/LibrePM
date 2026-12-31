@@ -1,0 +1,34 @@
+{
+  "en": {
+    "summary": "Manage projects, finances and grants",
+    "description": "LibrePM brings together tasks, planning, resources, budgets and grant calls. Your data stays on your computer in a local database; teams can share a MariaDB server."
+  },
+  "it": {
+    "summary": "Gestisci progetti, finanze e bandi",
+    "description": "LibrePM riunisce attività, pianificazione, risorse, budget e bandi. I dati restano sul tuo computer, in un database locale; i gruppi di lavoro possono condividere un server MariaDB."
+  },
+  "de": {
+    "summary": "Projekte, Finanzen und Förderungen verwalten",
+    "description": "LibrePM vereint Aufgaben, Planung, Ressourcen, Budgets und Förderaufrufe. Die Daten bleiben in einer lokalen Datenbank auf dem Computer; Teams können einen MariaDB-Server gemeinsam nutzen."
+  },
+  "es": {
+    "summary": "Gestiona proyectos, finanzas y subvenciones",
+    "description": "LibrePM reúne tareas, planificación, recursos, presupuestos y convocatorias. Los datos permanecen en tu ordenador, en una base de datos local; los equipos pueden compartir un servidor MariaDB."
+  },
+  "fr": {
+    "summary": "Gérez projets, finances et subventions",
+    "description": "LibrePM réunit tâches, planification, ressources, budgets et appels à projets. Les données restent sur votre ordinateur, dans une base locale ; les équipes peuvent partager un serveur MariaDB."
+  },
+  "nl": {
+    "summary": "Beheer projecten, financiën en subsidies",
+    "description": "LibrePM brengt taken, planning, middelen, budgetten en subsidieoproepen samen. De gegevens blijven op je computer in een lokale database; teams kunnen een MariaDB-server delen."
+  },
+  "pl": {
+    "summary": "Zarządzaj projektami, finansami i dotacjami",
+    "description": "LibrePM łączy zadania, planowanie, zasoby, budżety i nabory wniosków. Dane pozostają na komputerze w lokalnej bazie danych; zespoły mogą korzystać ze wspólnego serwera MariaDB."
+  },
+  "pt": {
+    "summary": "Gira projetos, finanças e subvenções",
+    "description": "O LibrePM reúne tarefas, planeamento, recursos, orçamentos e avisos de financiamento. Os dados ficam no seu computador, numa base de dados local; as equipas podem partilhar um servidor MariaDB."
+  }
+}

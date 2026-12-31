@@ -8,9 +8,10 @@ import java.lang.annotation.Target;
 /**
  * Marks a controller whose every change checks the permission of its own area (TASK_WRITE, BUDGET_WRITE...). Its
  * changes then need PROJECT_READ instead of PROJECT_WRITE from the generic project check, so a catalog role such as
- * Finance Manager or Planner can do what its permissions say without also holding PROJECT_WRITE.
+ * Finance Manager or Planner can do what its permissions say without also holding PROJECT_WRITE. On a method it
+ * stands for that route only.
  */
-@Target(ElementType.TYPE)
+@Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface ChecksOwnPermissions {
     /**

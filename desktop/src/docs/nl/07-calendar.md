@@ -115,18 +115,18 @@ Wie het project alleen mag lezen, ziet roadmap en versies zonder de knoppen om z
 De knop **Vergaderingen**, naast **Roadmap**, verzamelt de werkvergaderingen van het huidige project: links de vergaderingen die **Gepland** of **Voorbij** zijn, rechts de gekozen vergadering. Vergaderingen staan ook in de agenda op hun tijdstip, met een doorlopende rand; een geannuleerde vergadering blijft zichtbaar, doorgestreept. Klik erop en het rechterpaneel toont wanneer en waar ze plaatsvindt, met de knop **Vergadering openen**.
 
 ### Een vergadering of reeks aanmaken
-**Nieuwe vergadering** vraagt om **Titel**, **Datum**, **Begin**, **Einde** en **Plaats of link**. Bij **Herhalen** kiest u **Elke week**, **Om de twee weken** of **Elke maand**; bij **Eindigt** geeft u aan na hoeveel vergaderingen (2 tot 104) of op welke dag, binnen twee jaar. Elke vergadering van de reeks staat op zichzelf, met een eigen agendalijst en eigen notities. Een maandelijkse reeks die op de 31e begint, komt terug op de 31e in maanden die er een hebben.
+**Nieuwe vergadering** vraagt om **Titel**, **Datum**, **Begin**, **Einde** en **Plaats of link**. Bij **Herhalen** kies je **Elke week**, **Om de twee weken** of **Elke maand**; bij **Eindigt** geef je aan na hoeveel vergaderingen (2 tot 104) of op welke dag, binnen twee jaar. Elke vergadering van de reeks staat op zichzelf, met een eigen agendalijst en eigen notities. Een maandelijkse reeks die op de 31e begint, komt terug op de 31e in maanden die er een hebben.
 
-In de **Details** van een vergadering uit een reeks kiest u of wijzigingen en verwijderen gelden voor **Alleen deze vergadering** of voor **Deze en de volgende van de reeks**: titel, plaats, doel en een verschuiving in tijd bereiken ook de latere vergaderingen; status en notities blijven altijd bij die ene vergadering.
+In de **Details** van een vergadering uit een reeks kies je of wijzigingen en verwijderen gelden voor **Alleen deze vergadering** of voor **Deze en de volgende van de reeks**: titel, plaats, doel en een verschuiving in tijd bereiken ook de latere vergaderingen; status en notities blijven altijd bij die ene vergadering.
 
 ### Agendalijst, deelnemers en notities
-*   De **Agendalijst** bestaat uit secties (bijvoorbeeld ‘Updates’) met hun punten op volgorde; de pijlen verplaatsen secties en punten. **Bewerken** opent de velden van een punt: **Geplande minuten**, **Gepresenteerd door**, **Sectie**, **Gerelateerde taak**, **Voorbereidingsnotities** en **Wat er gezegd is**. Rechtsboven ziet u hoeveel minuten de agendalijst plant tegenover de duur van de vergadering, met een waarschuwing als dat te veel is.
+*   De **Agendalijst** bestaat uit secties (bijvoorbeeld ‘Updates’) met hun punten op volgorde; de pijlen verplaatsen secties en punten. **Bewerken** opent de velden van een punt: **Geplande minuten**, **Gepresenteerd door**, **Sectie**, **Gerelateerde taak**, **Voorbereidingsnotities** en **Wat er gezegd is**. Rechtsboven zie je hoeveel minuten de agendalijst plant tegenover de duur van de vergadering, met een waarschuwing als dat te veel is.
 *   **Deelnemers** toont personen van het project (elk één keer) en gasten, met hun aanwezigheid: **Uitgenodigd**, **Aanwezig**, **Afwezig** of **Afgemeld**. Niemand krijgt een uitnodiging of bericht.
-*   **Algemene notities** bevat wat buiten de agendapunten gezegd is; opslaan doet u met **Notities opslaan**.
+*   **Algemene notities** bevat wat buiten de agendapunten gezegd is; opslaan doe je met **Notities opslaan**.
 
 ### Besluiten en acties
 *   **Besluit vastleggen** zet het besluit in het besluitenlogboek van **Wijzigingsbeheer** (hoofdstuk 16), gekoppeld aan de vergadering en desgewenst aan een agendapunt. **Wijzigingsverzoek openen** opent een wijzigingsverzoek als concept met dezelfde titel, het besluit als beschrijving en de onderbouwing.
-*   Elke **actie** is een taak van het project: **Taak aanmaken** maakt haar aan met een verantwoordelijke en een vervaldatum, en u volgt haar in de Planner zoals elke andere. Een actie uit de vergadering halen verwijdert de taak niet.
+*   Elke **actie** is een taak van het project: **Taak aanmaken** maakt haar aan met een verantwoordelijke en een vervaldatum, en je volgt haar in de Planner zoals elke andere. Een actie uit de vergadering halen verwijdert de taak niet.
 
 Een vergadering verwijderen verwijdert haar agendalijst en notities; besluiten blijven in het logboek en taken in het project.
 

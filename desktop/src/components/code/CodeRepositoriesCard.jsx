@@ -94,9 +94,9 @@ export default function CodeRepositoriesCard({ project, canWrite }) {
     return (
         <section className="card mb-4 code-repos" aria-labelledby="code-repos-title" data-testid="code-repositories">
             <div className="card-header code-repos-head">
-                <h5 id="code-repos-title" className="mb-0"><i className="bi bi-git me-2" aria-hidden="true"></i>{t("code.title")}</h5>
+                <h2 id="code-repos-title"><i className="bi bi-git me-2" aria-hidden="true"></i>{t("code.title")}</h2>
                 {project && canWrite && !adding && (
-                    <button type="button" className="btn btn-sm btn-primary" onClick={() => { setAdding(true); setEditing(null); }}>
+                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => { setAdding(true); setEditing(null); }}>
                         <i className="bi bi-plus-lg me-1" aria-hidden="true"></i>{t("code.add")}
                     </button>
                 )}

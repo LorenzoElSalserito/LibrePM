@@ -12,6 +12,7 @@ import MeetingAgenda from "./MeetingAgenda.jsx";
 import MeetingParticipants from "./MeetingParticipants.jsx";
 import MeetingDecisions from "./MeetingDecisions.jsx";
 import MeetingActions from "./MeetingActions.jsx";
+import { orEmpty } from "../../utils/load-failed.js";
 
 const STATUSES = ["PLANNED", "HELD", "CANCELLED"];
 const FREQUENCIES = { "WEEKLY:1": "Every week", "WEEKLY:2": "Every two weeks", "MONTHLY:1": "Every month" };
@@ -56,7 +57,7 @@ export default function MeetingDetail({ projectId, meetingId, can, onChanged, on
         (async () => {
             try {
                 const [m, readers, taskList] = await Promise.all([librepm.meetingGet(projectId, meetingId),
-                    librepm.meetingPeople(projectId).catch(() => []), librepm.tasksList(projectId).catch(() => [])]);
+                    librepm.meetingPeople(projectId).catch(orEmpty([])), librepm.tasksList(projectId).catch(orEmpty([]))]);
                 show(m);
                 setPeople(readers || []);
                 setTasks((taskList || []).filter((task) => !task.archived));
@@ -106,7 +107,7 @@ export default function MeetingDetail({ projectId, meetingId, can, onChanged, on
     const remove = async () => {
         const following = series && scope === "FOLLOWING";
         const ok = await modal.confirm({
-            title: following ? t("Delete this and the following meetings?") : t("Delete this meeting?"),
+            title: following ? t("Delete this and the following meetings?") : t("Delete this meeting?"), name: meeting.title,
             message: t("Its agenda and notes are deleted. Decisions stay in the decision log and tasks stay in the project."),
             danger: true, confirmLabel: t("Delete"),
         });

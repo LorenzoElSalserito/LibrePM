@@ -4,18 +4,11 @@ import { toast } from "react-toastify";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
 import "./AttachmentsPanel.css";
-import { localeTag, labelled } from "../utils/format.js";
+import { fileSize, localeTag, labelled } from "../utils/format.js";
 import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
 
 /** Must match librepm.assets.max-file-size on the backend. */
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
-
-function formatSize(bytes) {
-    if (bytes == null) return "";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function fileIcon(mimeType = "") {
     if (mimeType.startsWith("image/")) return "bi-file-earmark-image";
@@ -187,7 +180,7 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
                         <i className={`bi bi-arrow-clockwise ${loading ? "lp-attachments__spin" : ""}`} aria-hidden="true"></i>
                     </button>
                     {canWrite && (
-                        <button type="button" className="btn btn-sm btn-primary" onClick={open} disabled={!enabled || uploading}>
+                        <button type="button" className={`btn btn-sm ${taskId ? "btn-outline-primary" : "btn-primary"}`} onClick={open} disabled={!enabled || uploading}>
                             <i className="bi bi-upload me-1" aria-hidden="true"></i>
                             {uploading ? t("Uploading...") : t("Upload file")}
                         </button>
@@ -218,7 +211,7 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
                                         <div className="lp-attachments__meta">
                                             <span className="lp-attachments__name" title={asset.fileName}>{asset.fileName}</span>
                                             <small className="lp-attachments__details">
-                                                {formatSize(asset.sizeBytes)}
+                                                {fileSize(asset.sizeBytes)}
                                                 {asset.ownerName ? ` · ${t("Uploaded by {{name}}", { name: asset.ownerName })}` : ""}
                                                 {asset.createdAt ? ` · ${formatDate(asset.createdAt)}` : ""}
                                             </small>
@@ -263,7 +256,7 @@ export default function AttachmentsPanel({ projectId = null, taskId = null, titl
                     {failedUploads.map(entry => (
                         <div key={entry.id} className="border rounded p-2 mb-2">
                             <div className="d-flex align-items-center justify-content-between gap-2">
-                                <span>{entry.file.name} · {formatSize(entry.file.size)}</span>
+                                <span>{entry.file.name} · {fileSize(entry.file.size)}</span>
                                 <div className="d-flex gap-2">
                                     <button type="button" className="btn btn-sm btn-outline-primary" disabled={uploading}
                                             aria-label={`${t("Retry")} ${entry.file.name}`} onClick={() => uploadEntries([entry])}>

@@ -7,6 +7,7 @@ import { useProjectPermissions } from "../../hooks/useProjectPermissions.js";
 import { dayLabel, labelled } from "../../utils/format.js";
 import { money } from "../../utils/finance.js";
 import { localDay } from "../../utils/time-tracking.js";
+import { orEmpty } from "../../utils/load-failed.js";
 
 const emptyRate = () => ({ userId: "", hourlyRate: "", effectiveFrom: localDay(), effectiveTo: "" });
 const personName = (user) => user?.displayName || user?.username || "";
@@ -59,7 +60,7 @@ export default function RatesTab({ projectId, userId }) {
 
     const load = useCallback(async () => {
         try {
-            const [list, members] = await Promise.all([librepm.financeRatesList(projectId), librepm.projectMembersList(projectId).catch(() => [])]);
+            const [list, members] = await Promise.all([librepm.financeRatesList(projectId), librepm.projectMembersList(projectId).catch(orEmpty([]))]);
             setRates(list || []);
             setPeople((members || []).map((m) => m.user).filter(Boolean));
         } catch (e) {
@@ -102,7 +103,7 @@ export default function RatesTab({ projectId, userId }) {
     };
 
     const remove = async (rate) => {
-        const ok = await modal.confirm({ title: t("Delete this rate?"),
+        const ok = await modal.confirm({ title: t("Delete this rate?"), name: `${who(rate)}, ${money(rate.hourlyRate, rate.currency)}`,
             message: t("Time recorded in its period is no longer priced with it."), danger: true, confirmLabel: t("Delete") });
         if (!ok) return;
         try {

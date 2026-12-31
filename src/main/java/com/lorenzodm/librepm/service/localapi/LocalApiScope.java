@@ -12,7 +12,15 @@ public enum LocalApiScope {
     PROJECTS_READ("projects:read"),
     WORKITEMS_READ("workitems:read"),
     WORKITEMS_WRITE("workitems:write"),
-    REPORTS_READ("reports:read");
+    REPORTS_READ("reports:read"),
+    MEETINGS_READ("meetings:read"),
+    MEETINGS_WRITE("meetings:write"),
+    WIKI_READ("wiki:read"),
+    WIKI_WRITE("wiki:write"),
+    DOCUMENTS_READ("documents:read"),
+    ITERATIONS_READ("iterations:read"),
+    TIME_READ("time:read"),
+    GRANTS_READ("grants:read");
 
     private final String id;
 

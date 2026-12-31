@@ -10,7 +10,7 @@ Click **"Gallery"** in the sidebar (the page title is **"Template Gallery"**). A
 
 ### Filters
 Above the grid you'll find two dropdowns and a counter:
-*   **"All Categories"**: filter by category (e.g., PLANNING, PROJECT MANAGEMENT, NONPROFIT, GRANTS...).
+*   **"All Categories"**: filter by category (e.g., Planning, Project management, Nonprofit, Grants...).
 *   **"All Complexity"**: filter by complexity — **Simple**, **Moderate** or **Advanced**.
 *   The number of templates matching the filters (e.g., "11 templates").
 

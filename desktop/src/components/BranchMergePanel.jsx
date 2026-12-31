@@ -4,6 +4,7 @@ import { librepm } from '../api/librepm.js';
 import { useModal } from '../hooks/useModal.js';
 import { dayLabel, localeTag } from '../utils/format.js';
 import { money } from '../utils/finance.js';
+import { orEmpty } from "../utils/load-failed.js";
 
 const FIELD_LABELS = {
     title: 'Title', description: 'Description', plannedStart: 'merge.fieldPlannedStart', plannedFinish: 'merge.fieldPlannedFinish',
@@ -66,7 +67,8 @@ export default function BranchMergePanel({ projectId, branch, onUpdated, onRefre
     const rows = new Map((comparison?.rows || []).map(row => [row.modificationId, row]));
     const changes = modifications.map(modification => {
         const row = rows.get(modification.id);
-        return { modification, row, conflict: !merged && row?.state !== 'READY' };
+        const name = row?.label || tasks.find(task => task.id === modification.entityId)?.title || modification.entityId;
+        return { modification, row, name, conflict: !merged && row?.state !== 'READY' };
     });
     const requestOpen = !branch.changeRequestStatus || branch.changeRequestStatus === 'DRAFT';
     const blockers = comparison?.mergeBlockers || [];
@@ -102,7 +104,7 @@ export default function BranchMergePanel({ projectId, branch, onUpdated, onRefre
     useEffect(() => { load(); }, [load]);
 
     useEffect(() => {
-        librepm.baselinesList(projectId).then(list => { if (alive.current) setBaselines(list || []); }).catch(() => {});
+        librepm.baselinesList(projectId).then(list => { if (alive.current) setBaselines(list || []); }).catch(orEmpty());
     }, [projectId]);
 
     // Budget lines a proposal can change: in a draft or in force, and not computed from quantity and unit cost.
@@ -114,7 +116,7 @@ export default function BranchMergePanel({ projectId, branch, onUpdated, onRefre
                 .filter(line => line.quantity == null || line.unitCost == null)
                 .map(line => ({ ...line, budgetName: budget.name, budgetVersion: budget.version, currency: line.currency || budget.currency }))));
             if (alive.current) setBudgetLines(lines.flat());
-        })().catch(() => {});
+        })().catch(orEmpty());
     }, [projectId, readsBudget, canEdit]);
 
     async function perform(kind, action) {
@@ -177,10 +179,10 @@ export default function BranchMergePanel({ projectId, branch, onUpdated, onRefre
             () => { setLineId(''); setAmount(''); });
     }
 
-    async function removeProposal(modification) {
+    async function removeProposal(modification, name) {
         if (!canEdit) return;
         await perform('remove', async () => {
-            const confirmed = await modal.confirm({ title: t('merge.removeTitle'), message: t('merge.removeMessage') });
+            const confirmed = await modal.confirm({ title: t('merge.removeTitle'), name, message: t('merge.removeMessage'), danger: true, confirmLabel: t('merge.removeProposal') });
             if (!confirmed || !alive.current) return;
             await librepm.branchModificationDelete(projectId, branch.id, modification.id);
             if (!alive.current) return;
@@ -199,7 +201,7 @@ export default function BranchMergePanel({ projectId, branch, onUpdated, onRefre
                 setError(t('merge.resolveConflicts'));
                 return;
             }
-            const confirmed = await modal.confirm({ title: t('merge.confirmTitle'), message: t('merge.confirmMessage', { name: branch.name, count: current.modifications.length }) });
+            const confirmed = await modal.confirm({ title: t('merge.confirmTitle'), message: t('merge.confirmMessage', { name: branch.name, count: current.modifications.length }), confirmLabel: t('merge.apply') });
             if (!confirmed || !alive.current) return;
             const applied = await librepm.branchMerge(projectId, branch.id);
             if (!alive.current) return;
@@ -259,10 +261,10 @@ export default function BranchMergePanel({ projectId, branch, onUpdated, onRefre
             {error && <div className="alert alert-danger" role="alert"><p className="fw-semibold mb-1">{t('merge.operationError')}</p><p className="mb-1">{error}</p><small>{t('merge.resolveConflicts')}</small></div>}
             {loading && <p role="status">{t('merge.loading')}</p>}
             {!loading && !modifications.length && <p role="status">{t('merge.noProposals')}</p>}
-            {changes.map(({ modification, row, conflict }) => <article className="border rounded p-3 mb-3" key={modification.id} data-testid={`branch-change-${modification.id}`}>
+            {changes.map(({ modification, row, conflict, name }) => <article className="border rounded p-3 mb-3" key={modification.id} data-testid={`branch-change-${modification.id}`}>
                 <div className="d-flex justify-content-between align-items-start gap-3 mb-2">
                     <div>
-                        <h4 className="h6 mb-0">{row?.label || tasks.find(task => task.id === modification.entityId)?.title || modification.entityId}</h4>
+                        <h4 className="h6 mb-0">{name}</h4>
                         {modification.entityType === 'BUDGET_LINE' && row?.budgetName && <small className="text-body-secondary">{t('merge.lineOf', { name: row.budgetName, version: row.budgetVersion })}</small>}
                     </div>
                     {conflict && <span className="badge bg-warning text-dark">{t('merge.conflict')}</span>}
@@ -278,7 +280,7 @@ export default function BranchMergePanel({ projectId, branch, onUpdated, onRefre
                         <td style={cell}>{show(field.field, field.current, row.currency)}</td>
                     </tr>)}</tbody>
                 </table></div> : row?.state === 'UNSUPPORTED' && <details><summary>{t('merge.unsupported')}</summary><pre style={{ whiteSpace: 'pre-wrap', maxHeight: "15rem", overflow: 'auto' }}>{modification.oldValueJson}{'\n'}{modification.newValueJson}</pre></details>}
-                {canEdit && requestOpen && <button type="button" className="btn btn-outline-danger btn-sm" disabled={!!busy || loading} onClick={() => removeProposal(modification)}>{t('merge.removeProposal')}</button>}
+                {canEdit && requestOpen && <button type="button" className="btn btn-outline-danger btn-sm" disabled={!!busy || loading} onClick={() => removeProposal(modification, name)}>{t('merge.removeProposal')}</button>}
             </article>)}
 
             {canEdit && !requestOpen && <p className="small text-body-secondary">{t('merge.proposalsLocked')}</p>}

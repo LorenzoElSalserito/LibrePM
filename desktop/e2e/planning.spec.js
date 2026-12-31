@@ -240,7 +240,7 @@ test('the calendar feed carries milestones, can be turned off and back on with a
     expect((await request.get(second)).status()).toBe(200);
 
     await page.getByTestId('calendar-feed').getByRole('button', { name: 'Rigenera token' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Conferma', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Rigenera token', exact: true }).click();
     await expect(renewed).not.toHaveValue(second);
     expect((await request.get(second)).status()).toBe(404);
 });

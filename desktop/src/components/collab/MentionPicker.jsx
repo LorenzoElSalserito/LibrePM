@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
+import { orEmpty } from "../../utils/load-failed.js";
 
 /**
  * «Mention»: picks a person who reads the project and hands back their @username, for the editor to insert.
@@ -20,7 +21,7 @@ export default function MentionPicker({ projectId, onPick }) {
     useEffect(() => {
         if (!open || !projectId) return undefined;
         let alive = true;
-        librepm.mentionable(projectId).then((list) => { if (alive) setPeople(list || []); }).catch(() => setPeople([]));
+        librepm.mentionable(projectId).then((list) => { if (alive) setPeople(list || []); }).catch((error) => setPeople(orEmpty([])(error)));
         input.current?.focus();
         const outside = (e) => {
             if (root.current && !root.current.contains(e.target)) { setOpen(false); setFilter(""); setActive(0); }

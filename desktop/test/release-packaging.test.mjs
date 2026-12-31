@@ -33,7 +33,7 @@ test("identità e versioni restano coerenti", () => {
 
 test("i pacchetti Linux sostituiscono il vecchio nome librepm-desktop", () => {
   const pkg = meta.readJson(meta.paths.packageJson);
-  assert.deepEqual(pkg.build.rpm.fpm, ["--replaces", "librepm-desktop < 0.1.6"]);
+  assert.deepEqual(pkg.build.rpm.fpm.slice(0, 2), ["--replaces", "librepm-desktop < 0.1.6"]);
   const control = finalize.control([
     "Package: LibrePM", `Version: ${meta.currentVersion()}`, "Architecture: amd64",
     "Maintainer: Lorenzo DM <commercial.lorenzodm@gmail.com>", "Description: test", ""

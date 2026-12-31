@@ -37,21 +37,21 @@
 .notification-popover-list { max-block-size: 22rem; overflow-y: auto; }
 .notification-popover-time { font-size: var(--font-size-xs); }
 .notification-popover-action { min-block-size: 24px; padding: 0 var(--space-2); font-size: var(--font-size-xs); }
-.notification-badge { font-size: var(--font-size-xs); }
+.notification-badge { inset-block-start: calc(-1 * var(--space-1)); inset-inline-end: calc(-1 * var(--space-1)); font-size: var(--font-size-xs); }
 
 /* Follow an item: a toggle that says what it does and how many follow. */
 .watch-toggle { display: inline-flex; align-items: center; gap: var(--space-1); }
 .watch-toggle[aria-pressed="true"] { background: var(--primary-subtle); color: var(--text-color); }
 .watch-count { font-variant-numeric: tabular-nums; color: var(--text-muted); font-size: var(--font-size-xs); }
 
-/* Mention picker: a small popover with a filter and the people who read the project. */
-.mention-picker { position: relative; display: inline-block; }
-.mention-popover { position: absolute; inset-inline-start: 0; inset-block-start: calc(100% + var(--space-1)); z-index: var(--z-dropdown);
-  inline-size: 16rem; padding: var(--space-2); display: grid; gap: var(--space-2); border: var(--border-width) solid var(--border-color);
-  border-radius: var(--radius-md); background: var(--card-bg); box-shadow: var(--overlay-shadow); }
+/* Mention picker: a filter and the people who read the project. It opens in a line of its own under the commands of
+   the row that holds it, so it covers neither them nor the editor's toolbar. */
+.mention-picker { display: contents; }
+.mention-popover { flex: 1 0 100%; order: 1; padding: var(--space-2); display: grid; gap: var(--space-2); min-inline-size: 0;
+  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-muted); }
 .mention-options { list-style: none; margin: 0; padding: 0; max-block-size: 12rem; overflow-y: auto; display: grid; gap: var(--space-1); }
 .mention-option { display: grid; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
-.mention-option[aria-selected="true"], .mention-option:hover { background: var(--surface-muted); }
+.mention-option[aria-selected="true"], .mention-option:hover { background: var(--primary-subtle); }
 .mention-option small { color: var(--text-muted); }
 
 /* A row reached from a notification or the search. */

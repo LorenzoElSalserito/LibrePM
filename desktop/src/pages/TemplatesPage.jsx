@@ -2,10 +2,12 @@ import React, { useState, useEffect, useCallback } from "react";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import PortalModal from "../components/PortalModal.jsx";
+import StatusChip from "../components/StatusChip.jsx";
 import { useTranslation } from 'react-i18next';
 import { useWorkflow } from "../hooks/useWorkflow.js";
 import { statusLabel } from "../utils/status-labels.js";
 import { labelOnly, labelled } from "../utils/format.js";
+import { templateText } from "../utils/templateTexts.js";
 
 /**
  * TemplatesPage - Gallery of Project Templates
@@ -50,8 +52,9 @@ export default function TemplatesPage({ shell }) {
                     className="btn btn-sm btn-outline-secondary"
                     onClick={loadTemplates}
                     title={t("Refresh")}
+                    aria-label={t("Refresh")}
                 >
-                    <i className="bi bi-arrow-clockwise"></i>
+                    <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 </button>
             </div>
         );
@@ -65,7 +68,7 @@ export default function TemplatesPage({ shell }) {
     const handleSelectTemplate = (template) => {
         setSelectedTemplate(template);
         setProjectName(`${t("New Project")} - ${template.name}`);
-        setProjectDescription(template.description || "");
+        setProjectDescription(templateText(t, template, "description"));
         setInitialStatus("");
         setShowPreviewModal(true);
     };
@@ -116,14 +119,9 @@ export default function TemplatesPage({ shell }) {
         return true;
     });
 
-    const complexityColor = (level) => {
-        switch (level) {
-            case 'SIMPLE': return 'success';
-            case 'MODERATE': return 'warning';
-            case 'ADVANCED': return 'danger';
-            default: return 'secondary';
-        }
-    };
+    const complexityLabel = (level) => ({ SIMPLE: t("Simple"), MODERATE: t("Moderate"), ADVANCED: t("Advanced") }[level] || level);
+    // A category made by a user has no translation: it is shown as it was written.
+    const categoryLabel = (cat) => t(`templates.category.${cat}`, { defaultValue: cat.replace(/_/g, ' ') });
 
     const categoryIcon = (cat) => {
         const icons = {
@@ -142,12 +140,7 @@ export default function TemplatesPage({ shell }) {
 
     return (
         <div className="container-fluid p-4">
-            <div className="row mb-4">
-                <div className="col">
-                    <h4>{t("Project Templates")}</h4>
-                    <p className="text-muted">{t("Start your project with a pre-configured structure.")}</p>
-                </div>
-            </div>
+            <p className="text-muted mb-4">{t("Start your project with a pre-configured structure.")}</p>
 
             {/* Filters */}
             <div className="row mb-4">
@@ -155,7 +148,7 @@ export default function TemplatesPage({ shell }) {
                     <select aria-label={t("Category")} className="form-select form-select-sm" value={filterCategory} onChange={e => setFilterCategory(e.target.value)}>
                         <option value="ALL">{t("All Categories")}</option>
                         {categories.map(cat => (
-                            <option key={cat} value={cat}>{cat.replace(/_/g, ' ')}</option>
+                            <option key={cat} value={cat}>{categoryLabel(cat)}</option>
                         ))}
                     </select>
                 </div>
@@ -184,32 +177,28 @@ export default function TemplatesPage({ shell }) {
                         <div key={tpl.id} className="col-md-6 col-lg-4 col-xl-3">
                             <div className="card h-100 shadow-sm template-card cursor-pointer" onClick={() => handleSelectTemplate(tpl)}>
                                 <div className="card-body d-flex flex-column">
-                                    <div className="d-flex justify-content-between align-items-start mb-3">
+                                    <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
                                         <div className="rounded p-2 bg-primary bg-opacity-10 text-primary">
                                             <i className={`bi ${categoryIcon(tpl.category)} fs-4`}></i>
                                         </div>
-                                        <div className="d-flex gap-1">
+                                        <div className="d-flex flex-wrap justify-content-end gap-1">
                                             {tpl.complexityLevel && (
-                                                <span className={`badge bg-${complexityColor(tpl.complexityLevel)}-subtle text-${complexityColor(tpl.complexityLevel)}`} style={{ fontSize: '0.75rem' }}>
-                                                    {tpl.complexityLevel}
-                                                </span>
+                                                <StatusChip>{complexityLabel(tpl.complexityLevel)}</StatusChip>
                                             )}
-                                            {tpl.templateScope === 'SYSTEM' && <span className="badge bg-secondary" style={{ fontSize: '0.75rem' }}>{t("System")}</span>}
+                                            {tpl.templateScope === 'SYSTEM' && <span className="badge bg-secondary" style={{ fontSize: 'var(--font-size-xs)' }}>{t("System")}</span>}
                                         </div>
                                     </div>
-                                    <h6 className="card-title mb-1">{tpl.name}</h6>
-                                    <p className="card-text text-muted small flex-grow-1" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                                        {tpl.description}
-                                    </p>
+                                    <h2 className="card-title h6 mb-1">{tpl.name}</h2>
+                                    <p className="card-text text-muted small flex-grow-1">{templateText(t, tpl, "description")}</p>
                                     {capModules.length > 0 && (
                                         <div className="d-flex flex-wrap gap-1 mt-2">
                                             {capModules.map(mod => (
-                                                <span key={mod} className="badge bg-primary-subtle text-primary" style={{ fontSize: '0.75rem' }}>{mod}</span>
+                                                <span key={mod} className="jl-count">{t(`module.${mod}`, { defaultValue: mod })}</span>
                                             ))}
                                         </div>
                                     )}
                                     {tpl.version && (
-                                        <div className="text-muted mt-2" style={{ fontSize: '0.75rem' }}>v{tpl.version}</div>
+                                        <div className="text-muted mt-2" style={{ fontSize: 'var(--font-size-xs)' }}>v{tpl.version}</div>
                                     )}
                                 </div>
                                 <div className="card-footer bg-transparent border-top-0 pb-3 pt-0">
@@ -241,19 +230,19 @@ export default function TemplatesPage({ shell }) {
                         <div className="row">
                             <div className="col-md-6 border-end">
                                 <h6 className="mb-3">{t("Template Details")}</h6>
-                                <p className="text-muted small">{selectedTemplate.description}</p>
+                                <p className="text-muted small">{templateText(t, selectedTemplate, "description")}</p>
 
                                 {selectedTemplate.useCases && (
                                     <div className="mb-3">
                                         <strong className="small">{labelOnly(t("Use Cases"))}</strong>
-                                        <p className="text-muted small mb-0">{selectedTemplate.useCases}</p>
+                                        <p className="text-muted small mb-0">{templateText(t, selectedTemplate, "useCases")}</p>
                                     </div>
                                 )}
 
                                 {selectedTemplate.prerequisites && (
                                     <div className="mb-3">
                                         <strong className="small">{labelOnly(t("Prerequisites"))}</strong>
-                                        <p className="text-muted small mb-0">{selectedTemplate.prerequisites}</p>
+                                        <p className="text-muted small mb-0">{templateText(t, selectedTemplate, "prerequisites")}</p>
                                     </div>
                                 )}
 
@@ -267,7 +256,7 @@ export default function TemplatesPage({ shell }) {
                                                 return (
                                                     <>
                                                         {s.phases && <li>{t("{{count}} phases", { count: s.phases.length })}</li>}
-                                                        {s.tasks && <li>{t("{{count}} tasks", { count: s.tasks.length })}</li>}
+                                                        {s.tasks && <li>{t("{{count}} tasks", { count: Object.values(s.tasks).flat().length })}</li>}
                                                         {s.statuses && <li>{t("{{count}} statuses", { count: s.statuses.length })}</li>}
                                                         {s.deliverables && <li>{t("{{count}} deliverables", { count: s.deliverables.length })}</li>}
                                                         {s.dependencies && <li>{t("{{count}} dependencies", { count: s.dependencies.length })}</li>}
@@ -283,14 +272,12 @@ export default function TemplatesPage({ shell }) {
 
                                 <div className="d-flex gap-2 flex-wrap">
                                     {selectedTemplate.complexityLevel && (
-                                        <span className={`badge bg-${complexityColor(selectedTemplate.complexityLevel)}-subtle text-${complexityColor(selectedTemplate.complexityLevel)}`}>
-                                            {selectedTemplate.complexityLevel}
-                                        </span>
+                                        <StatusChip>{complexityLabel(selectedTemplate.complexityLevel)}</StatusChip>
                                     )}
                                     <span className="badge bg-secondary-subtle text-secondary">v{selectedTemplate.version}</span>
                                 </div>
                             </div>
-                            <div className="col-md-6 ps-4">
+                            <div className="col-md-6">
                                 <h6 className="mb-3">{t("Project Configuration")}</h6>
                                 <div className="mb-3">
                                     <label className="form-label" htmlFor="template-project-name">{t("Project Name")} <span className="text-danger">*</span></label>

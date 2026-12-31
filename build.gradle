@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.lorenzodm'
-version = '0.2.27'
+version = '0.2.28'
 java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(21)

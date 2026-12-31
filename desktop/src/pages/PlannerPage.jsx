@@ -9,7 +9,9 @@ import ReadOnlyNote from "../components/ReadOnlyNote.jsx";
 import { useTranslation } from 'react-i18next';
 import { useWorkflow } from "../hooks/useWorkflow.js";
 import { useModal } from "../hooks/useModal";
-import { textOn } from "../utils/contrast.js";
+import StatusChip from "../components/StatusChip.jsx";
+import ToneChip from "../components/ToneChip.jsx";
+import ActionMenu from "../components/ActionMenu.jsx";
 import { localeTag, labelled } from "../utils/format.js";
 import { priorityLabel } from "../utils/status-labels.js";
 
@@ -77,14 +79,14 @@ export default function PlannerPage({ shell }) {
                         if (e.target.value === "__SELECT__") {
                             shell?.navigate?.("menu");
                         } else {
-                            const project = shell?.projects?.find(p => p.id === e.target.value);
+                            const project = shell?.readableProjects?.find(p => p.id === e.target.value);
                             shell?.setCurrentProject?.(project);
                         }
                     }}
                     style={{ width: "12.5rem" }}
                 >
                     <option value="__SELECT__">{t("Select project...")}</option>
-                    {shell?.projects?.map((p) => (
+                    {shell?.readableProjects?.map((p) => (
                         <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                 </select>
@@ -92,11 +94,10 @@ export default function PlannerPage({ shell }) {
                 {mode === "list" && (
                     <input aria-label={t("Search...")}
                         type="text"
-                        className="form-control form-control-sm"
+                        className="form-control form-control-sm planner-search-field"
                         placeholder={t("Search...")}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        style={{ width: "9.375rem" }}
                     />
                 )}
 
@@ -160,11 +161,12 @@ export default function PlannerPage({ shell }) {
     }, [navTaskId, tasks]);
 
     // Handlers
-    const handleDeleteTask = async (taskId) => {
+    const handleDeleteTask = async ({ id: taskId, title }) => {
         if (!shell?.currentProject) return;
         const confirmed = await modal.confirm({
-            title: t("Delete Task"),
-            message: t("Are you sure you want to delete this task? This action is irreversible.")
+            title: t("Delete Task"), name: title,
+            message: t("Are you sure you want to delete this task? This action is irreversible."),
+            danger: true, confirmLabel: t("Delete"),
         });
         if (!confirmed) return;
         try {
@@ -299,20 +301,15 @@ export default function PlannerPage({ shell }) {
                                     onChange={() => handleSetStatus(task.id, task.statusName === "DONE" ? "TODO" : "DONE")}
                                 />
                             </div>
-                            <div className="flex-grow-1" onClick={canWrite ? () => { setSelectedTask(task); setShowTaskModal(true); } : undefined} style={{ cursor: canWrite ? "pointer" : undefined }}>
-                                <div className="d-flex align-items-center gap-2">
+                            <div className="planner-task" onClick={canWrite ? () => { setSelectedTask(task); setShowTaskModal(true); } : undefined} style={{ cursor: canWrite ? "pointer" : undefined }}>
+                                <div className="planner-task-title">
                                     <span className={`fw-bold ${task.statusName === "DONE" ? "text-decoration-line-through text-muted" : ""}`}>
                                         {task.title}
                                     </span>
-                                    {isOverdue && <span className="badge bg-danger text-uppercase">{t("Overdue")}</span>}
-                                    <span
-                                        className="badge scale-75"
-                                        style={{ backgroundColor: task.priorityColor || "#6c757d", color: textOn(task.priorityColor || "#6c757d") }}
-                                    >
-                                        {priorityLabel(t, task.priorityName) || "—"}
-                                    </span>
+                                    {isOverdue && <StatusChip tone="danger">{t("Overdue")}</StatusChip>}
+                                    {task.priorityName && <ToneChip color={task.priorityColor}>{priorityLabel(t, task.priorityName)}</ToneChip>}
                                 </div>
-                                <div className="small text-muted d-flex gap-3 mt-1">
+                                <div className="small text-muted d-flex flex-wrap column-gap-3 mt-1">
                                     {task.deadline && (
                                         <span><i className="bi bi-calendar3 me-1"></i>{parseISO(task.deadline).toLocaleDateString(localeTag())}</span>
                                     )}
@@ -328,23 +325,19 @@ export default function PlannerPage({ shell }) {
                                 </div>
                             </div>
                             <button
-                                className="btn btn-outline-secondary btn-sm"
+                                className="btn btn-outline-secondary btn-sm planner-notes"
                                 onClick={(e) => { e.stopPropagation(); handleOpenNotes(task); }}
                                 title={t("Open Notes")}
                             >
-                                <i className="bi bi-journal-text me-1"></i>
-                                {t("Notes")}
+                                <i className="bi bi-journal-text" aria-hidden="true"></i>
+                                <span>{t("Notes")}</span>
                             </button>
-                            {canWrite && <div className="dropdown">
-                                <button aria-label={t("Actions")} title={t("Actions")} className="btn btn-sm btn-link text-muted" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                    <i className="bi bi-three-dots-vertical"></i>
-                                </button>
-                                <ul className="dropdown-menu dropdown-menu-end">
-                                    <li><button className="dropdown-item" onClick={() => handleSetStatus(task.id, task.statusName === "DONE" ? "TODO" : "DONE")}>{task.statusName === "DONE" ? t("Reopen") : t("Mark as complete")}</button></li>
-                                    <li><hr className="dropdown-divider" /></li>
-                                    <li><button className="dropdown-item text-danger" onClick={() => handleDeleteTask(task.id)}>{t("Delete Task")}</button></li>
-                                </ul>
-                            </div>}
+                            {canWrite && <ActionMenu trigger={{ className: "btn btn-sm btn-link text-muted", "aria-label": t("Actions"), title: t("Actions"),
+                                children: <i className="bi bi-three-dots-vertical" aria-hidden="true"></i> }}>
+                                <li><button className="dropdown-item" onClick={() => handleSetStatus(task.id, task.statusName === "DONE" ? "TODO" : "DONE")}>{task.statusName === "DONE" ? t("Reopen") : t("Mark as complete")}</button></li>
+                                <li><hr className="dropdown-divider" /></li>
+                                <li><button className="dropdown-item text-danger" onClick={() => handleDeleteTask(task)}>{t("Delete Task")}</button></li>
+                            </ActionMenu>}
                         </div>
                     );
                 })}

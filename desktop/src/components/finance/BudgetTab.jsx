@@ -185,7 +185,7 @@ export default function BudgetTab({ projectId, userId }) {
                     </div>
                 )}
                 <div className="fin-actions">
-                    {canWrite && draft && <button type="button" className="btn btn-sm btn-success" onClick={approve}>
+                    {canWrite && draft && <button type="button" className="btn btn-sm btn-primary" onClick={approve}>
                         <i className="bi bi-check2-circle me-1" aria-hidden="true"></i>{t("Approve")}</button>}
                     {canWrite && approved && !successor && <button type="button" className="btn btn-sm btn-primary" onClick={revise}>
                         <i className="bi bi-journal-plus me-1" aria-hidden="true"></i>{t("New revision")}</button>}
@@ -298,7 +298,7 @@ export default function BudgetTab({ projectId, userId }) {
                         </table>
                     </div>
                     <p id="finance-actual-hint" className="form-text">
-                        {t("Actual amounts come from the recorded costs")} {editPlan && t("With quantity and unit cost, the planned amount is their product.")}
+                        {t("Actual amounts come from the recorded costs")}{editPlan && `. ${t("With quantity and unit cost, the planned amount is their product.")}`}
                     </p>
                     {editPlan && <button type="button" className="btn btn-sm btn-outline-primary" onClick={addLine}>
                         <i className="bi bi-plus-lg me-1" aria-hidden="true"></i>{t("Add Line")}</button>}

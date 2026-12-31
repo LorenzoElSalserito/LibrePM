@@ -3,8 +3,9 @@ import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
 import { useTranslation } from "react-i18next";
 import { priorityLabel, statusLabel } from "../utils/status-labels.js";
-import { textOn } from "../utils/contrast.js";
+import ToneChip from "../components/ToneChip.jsx";
 import { localeTag } from "../utils/format.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 /**
  * InboxPage — Personal inbox for quick task capture (PRD-01-FR-004).
@@ -41,7 +42,7 @@ export default function InboxPage() {
         try {
             const data = await librepm.projectsList();
             setProjects(data || []);
-        } catch { /* ignore */ }
+        } catch (e) { orEmpty()(e); }
     }, []);
 
     useEffect(() => {
@@ -79,26 +80,14 @@ export default function InboxPage() {
     const getStatusDisplay = (statusName, statusColor) => {
         if (!statusName) return null;
         return (
-            <span className="badge" style={{
-                backgroundColor: statusColor || "#6c757d",
-                color: textOn(statusColor || "#6c757d"),
-                fontSize: "0.75rem"
-            }}>
-                {statusLabel(t, statusName)}
-            </span>
+            <ToneChip color={statusColor}>{statusLabel(t, statusName)}</ToneChip>
         );
     };
 
     const getPriorityDisplay = (priorityName, priorityColor) => {
         if (!priorityName) return null;
         return (
-            <span className="badge" style={{
-                backgroundColor: priorityColor || "#6c757d",
-                color: textOn(priorityColor || "#6c757d"),
-                fontSize: "0.75rem"
-            }}>
-                {priorityLabel(t, priorityName)}
-            </span>
+            <ToneChip color={priorityColor}>{priorityLabel(t, priorityName)}</ToneChip>
         );
     };
 
@@ -106,16 +95,8 @@ export default function InboxPage() {
         <div className="container-fluid p-4">
             {/* Header */}
             <div className="d-flex justify-content-between align-items-center mb-4">
-                <div>
-                    <h4 className="mb-1">
-                        <i className="bi bi-inbox me-2"></i>
-                        {t("Inbox")}
-                    </h4>
-                    <small className="text-muted">
-                        {t("Inbox description")}
-                    </small>
-                </div>
-                <span className="badge bg-primary fs-6">{tasks.length}</span>
+                <p className="text-muted mb-0">{t("Inbox description")}</p>
+                <span className="jl-count">{tasks.length}</span>
             </div>
 
             {/* Quick Create */}
@@ -154,7 +135,7 @@ export default function InboxPage() {
                         <div key={task.id} className="list-group-item list-group-item-action">
                             <div className="d-flex justify-content-between align-items-start">
                                 <div className="flex-grow-1">
-                                    <h6 className="mb-1">{task.title}</h6>
+                                    <h2 className="h6 mb-1">{task.title}</h2>
                                     {task.description && (
                                         <small className="text-muted d-block mb-1">{task.description}</small>
                                     )}
@@ -186,7 +167,7 @@ export default function InboxPage() {
                                                 ))}
                                             </select>
                                             <button aria-label={t("Move to project")} title={t("Move to project")}
-                                                className="btn btn-sm btn-success"
+                                                className="btn btn-sm btn-outline-primary"
                                                 onClick={() => handleMoveToProject(task.id)}
                                                 disabled={!selectedProjectId}
                                             >

@@ -4,7 +4,7 @@ Strona **Portfel** grupuje projekty w **programy** i zapewnia dostęp do ich wsp
 
 W przeciwieństwie do stron Finanse, Granty i Kontrola zmian ta strona **nie zależy od aktywnego projektu**: działa na wszystkich Twoich projektach.
 
-> **Uwaga:** na tej stronie przyciski usuwania działają **natychmiast, bez prośby o potwierdzenie**.
+> **Uwaga:** przed usunięciem programu lub kamienia milowego albo projektu z programu LibrePM prosi o potwierdzenie.
 
 ---
 
@@ -40,10 +40,9 @@ Pod nagłówkiem znajdziesz trzy karty:
 Karta **Projekty** wyświetla projekty należące do programu.
 
 *   Aby dodać projekt, użyj listy rozwijanej **„Dodaj projekt...”** w nagłówku karty i wybierz projekt: zostaje dodany natychmiast. Lista zawiera tylko projekty, które nie zostały jeszcze dodane, i znika, gdy dodasz wszystkie.
+*   Aby usunąć projekt z programu, kliknij **X** na jego karcie i potwierdź: projekt pozostaje, znika tylko z programu.
 *   Ten sam projekt może należeć do kilku programów.
 *   Jeśli program jest pusty, zobaczysz komunikat *„Brak projektów w tym programie”*.
-
-> **Uwaga:** na razie nie można usunąć projektu z programu za pomocą interfejsu.
 
 ---
 

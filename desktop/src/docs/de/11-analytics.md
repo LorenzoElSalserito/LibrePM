@@ -42,7 +42,7 @@ Der Bereich **Schätzgenauigkeit** vergleicht den geschätzten Aufwand der Aufga
 *   Bei **Alle Projekte** zeigt das Diagramm die durchschnittliche Abweichung (%) je Projekt (bis zu 5 Projekte).
 *   Bei einem **bestimmten Projekt** zeigt das Diagramm die 5 am stärksten unterschätzten Aufgaben und vergleicht geschätzte und tatsächliche Minuten.
 
-Gezählt werden nur Aufgaben mit geschätztem Aufwand in Projekten, deren **Eigentümer** Sie sind. Gibt es keine Daten, lesen Sie „Keine Schätzungsdaten verfügbar.“
+Gezählt werden nur Aufgaben mit geschätztem Aufwand und erfassten Stunden in den Projekten, die Sie sehen können. Gibt es keine Daten, lesen Sie „Keine Schätzungsdaten verfügbar.“
 
 ---
 
@@ -52,7 +52,7 @@ Der Bereich **Aufwandsabweichung** listet für jede geschätzte Aufgabe des Proj
 *    rot: über +20%.
 *    gelb: von 0 bis +20%.
 *    grün: mindestens 10% unter der Schätzung.
-*   grau: im Ziel.
+*   grau: im Ziel, oder **Keine Stunden**, wenn für die Aufgabe noch keine Zeit erfasst ist.
 
 Hat das Projekt keine geschätzten Aufgaben, lesen Sie „Noch keine geschätzten Aufgaben“. Für diesen Bereich muss ein Projekt ausgewählt sein.
 

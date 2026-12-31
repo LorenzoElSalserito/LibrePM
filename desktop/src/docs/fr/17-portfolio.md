@@ -4,7 +4,7 @@ La page **Portefeuille** regroupe les projets en **programmes** et donne accès 
 
 Contrairement aux pages Finances, Subventions et Maîtrise des modifications, cette page **ne dépend pas du projet actif** : elle travaille sur l’ensemble de vos projets.
 
-> **Avertissement :** sur cette page, les boutons de suppression agissent **immédiatement, sans demander de confirmation**.
+> **Remarque :** avant de supprimer un programme ou un jalon, ou de retirer un projet d’un programme, LibrePM demande une confirmation.
 
 ---
 
@@ -40,10 +40,9 @@ Sous l’en-tête se trouvent trois cartes :
 La carte **Projets** liste les projets qui appartiennent au programme.
 
 *   Pour en ajouter un, utilisez la liste déroulante **« Ajouter un projet... »** dans l’en-tête de la carte et choisissez le projet : il est ajouté immédiatement. La liste ne propose que les projets pas encore inclus et disparaît une fois qu’ils ont tous été ajoutés.
+*   Pour retirer un projet, cliquez sur le **X** de sa carte et confirmez : le projet est conservé, il quitte seulement le programme.
 *   Un même projet peut appartenir à plusieurs programmes.
 *   Si le programme est vide, vous voyez *« Aucun projet dans ce programme »*.
-
-> **Remarque :** pour l’instant, un projet ne peut pas être retiré d’un programme depuis l’interface.
 
 ---
 

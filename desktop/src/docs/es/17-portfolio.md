@@ -4,7 +4,7 @@ La página **Cartera** agrupa los proyectos en **programas** y da acceso a sus h
 
 A diferencia de Finanzas, Convocatorias y Control de cambios, esta página **no depende del proyecto activo**: trabaja con todos tus proyectos.
 
-> **Atención:** en esta página, los botones de eliminar actúan **de inmediato, sin pedir confirmación**.
+> **Nota:** antes de eliminar un programa o un hito, o de quitar un proyecto de un programa, LibrePM pide confirmación.
 
 ---
 
@@ -40,10 +40,9 @@ Debajo de la cabecera encontrarás tres tarjetas:
 La tarjeta **Proyectos** muestra los proyectos que pertenecen al programa.
 
 *   Para añadir uno, usa el desplegable **«Añadir proyecto...»** de la cabecera de la tarjeta y elige el proyecto: se añade de inmediato. El desplegable solo muestra los proyectos que aún no están incluidos y desaparece cuando los has añadido todos.
+*   Para quitar un proyecto, usa la **X** de su tarjeta y confirma: el proyecto se conserva, solo sale del programa.
 *   Un mismo proyecto puede pertenecer a varios programas.
 *   Si el programa está vacío, verás *«No hay proyectos en este programa»*.
-
-> **Nota:** por ahora, no se puede quitar un proyecto de un programa desde la interfaz.
 
 ---
 

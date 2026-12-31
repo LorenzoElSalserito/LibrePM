@@ -101,8 +101,8 @@ Boven aan de pagina Notities wisselen vier knoppen van weergave als er een proje
 De pagina's vormen een boom: **Nieuwe pagina** maakt een pagina bovenaan, **Nieuwe subpagina** een pagina onder de geopende. De tekst is Markdown, met voorbeeld.
 *   `[[Titel]]` koppelt een andere pagina van het project; bestaat de pagina niet, dan zegt het voorbeeld dat.
 *   `{{tasks}}` voegt de takentabel van het project in. Filters: `status`, `type`, `priority`, `tag`, `assignee` (een naam of `me`), `due=overdue`, `limit`. Voorbeeld: `{{tasks status="Bezig" assignee=me}}`. De tabel werkt zichzelf bij en voert geen code uit.
-*   Elke keer opslaan is een nieuwe **versie**. Onder **Geschiedenis** vergelijkt u twee versies regel voor regel en **zet** u een eerdere versie **terug**, die de nieuwste wordt: er gaat niets verloren.
-*   Slaat iemand de pagina op terwijl u schrijft, dan wordt uw opslag geweigerd en blijft uw tekst staan: kopieer wat u nodig hebt en laad de pagina opnieuw.
+*   Elke keer opslaan is een nieuwe **versie**. Onder **Geschiedenis** vergelijk je twee versies regel voor regel en **zet** je een eerdere versie **terug**, die de nieuwste wordt: er gaat niets verloren.
+*   Slaat iemand de pagina op terwijl je schrijft, dan wordt je opslag geweigerd en blijft je tekst staan: kopieer wat je nodig hebt en laad de pagina opnieuw.
 
 ### Documentenregister
 Het register bevat de werkdocumenten van het project: type (plan, rapport, contract, oplevering, beleid, notulen, overig), status (concept, in beoordeling, goedgekeurd, vervangen), versie, verantwoordelijke, vervaldatum en bijgevoegd bestand.
@@ -146,22 +146,22 @@ Gebruik **Voorbeeld** om te controleren hoe de notitie wordt weergegeven.
 
 ## Indicatoren op het dashboard
 
-Het **Dashboard** is de samenvatting van al uw werk. Bij de eerste keer start LibrePM hier; daarna opent het de laatst gebruikte pagina. De cijfers berekent LibrePM overal met dezelfde regels, zodat dashboard, Analytics-rapporten en meldingen altijd overeenkomen.
+Het **Dashboard** is de samenvatting van al je werk. Bij de eerste keer start LibrePM hier; daarna opent het de laatst gebruikte pagina. De cijfers berekent LibrePM overal met dezelfde regels, zodat dashboard, Analytics-rapporten en meldingen altijd overeenkomen.
 
 *   **Project in beeld**: het menu bovenaan kiest het project van de indicatortegels en van de panelen budget, financieringsdekking, verplichtingen, afwijking in inspanning en notities.
-*   **Indicatortegels**: voltooiing, achterstallige taken, te late mijlpalen en hun vertraging in dagen, hoge risico's, gebruikt budget, financieringsdekking, geboekte uren, verplichtingen die verlopen en achterstallig zijn, achterstallige rapportages. Elke tegel toont de waarde en een status (**Op schema**, **Aandacht nodig**, **Kritiek**) in woorden en met een pictogram, nooit alleen met kleur. Budget- en subsidiecijfers verschijnen alleen als uw rol ze mag lezen en de modules aan staan; een tegel zonder gegevens zegt waarom.
-*   **Projectgezondheid**: elk actief project dat u mag lezen, op naam, met de slechtste status van achterstallige taken, te late mijlpalen en hoge risico's. Er is geen ranglijst. Kies een naam om het project in beeld te brengen.
+*   **Indicatortegels**: voltooiing, achterstallige taken, te late mijlpalen en hun vertraging in dagen, hoge risico's, gebruikt budget, financieringsdekking, geboekte uren, verplichtingen die verlopen en achterstallig zijn, achterstallige rapportages. Elke tegel toont de waarde en een status (**Op schema**, **Aandacht nodig**, **Kritiek**) in woorden en met een pictogram, nooit alleen met kleur. Budget- en subsidiecijfers verschijnen alleen als je rol ze mag lezen en de modules aan staan; een tegel zonder gegevens zegt waarom.
+*   **Projectgezondheid**: elk actief project dat je mag lezen, op naam, met de slechtste status van achterstallige taken, te late mijlpalen en hoge risico's. Er is geen ranglijst. Kies een naam om het project in beeld te brengen.
 *   **Achterstallige taken** en **Te late mijlpalen**: de tien oudste van elke lijst, met het totaal.
 *   **Budget**, **Financieringsdekking**, **Subsidieverplichtingen**: de cijfers van het project in beeld, met de reden als ze niet getoond kunnen worden.
 *   **Openstaande goedkeuringen**, **Projectnotities**, **Focustijd**, **Schattingen** en **Afwijking in inspanning**, zoals voorheen.
 *   **Projectbestanden** en **Voltooide / gearchiveerde projecten** blijven onder de panelen.
 
 ### Dashboard aanpassen
-**Dashboard aanpassen** bovenaan opent het bewerkingspaneel: **Widget toevoegen** biedt tegels en panelen, **Standaardindeling herstellen** gaat terug naar de oorspronkelijke keuze en **Klaar** sluit het paneel. Elke widget toont dan **Naar voren**, **Naar achteren** en **Verwijderen**. Alles werkt met het toetsenbord, elke wijziging wordt aangekondigd en meteen in uw profiel bewaard, alleen voor u. Met een gedeelde database is de indeling gelijk op elke computer die hem gebruikt.
+**Dashboard aanpassen** bovenaan opent het bewerkingspaneel: **Widget toevoegen** biedt tegels en panelen, **Standaardindeling herstellen** gaat terug naar de oorspronkelijke keuze en **Klaar** sluit het paneel. Elke widget toont dan **Naar voren**, **Naar achteren** en **Verwijderen**. Alles werkt met het toetsenbord, elke wijziging wordt aangekondigd en meteen in je profiel bewaard, alleen voor jou. Met een gedeelde database is de indeling gelijk op elke computer die hem gebruikt.
 
-De knop **Vernieuwen** bovenaan laadt alle gegevens opnieuw. Als u nog geen project hebt, nodigt een venster **"Nog geen projecten"** u uit er een te maken met **"Naar projecten"**.
+De knop **Vernieuwen** bovenaan laadt alle gegevens opnieuw. Als je nog geen project hebt, nodigt een venster **"Nog geen projecten"** je uit er een te maken met **"Naar projecten"**.
 
-> **Verwante pagina:** voor een uitgebreider dashboard met OKR's, baselines, risico's, opleveringen en het projecthandvest gaat u naar de pagina **Charter** (Hoofdstuk 8).
+> **Verwante pagina:** voor een uitgebreider dashboard met OKR's, baselines, risico's, opleveringen en het projecthandvest ga je naar de pagina **Charter** (Hoofdstuk 8).
 
 ---
 

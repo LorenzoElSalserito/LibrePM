@@ -3,10 +3,12 @@ import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import ProjectDetailModal from "../components/ProjectDetailModal.jsx";
 import PortalModal from "../components/PortalModal.jsx";
+import ActionMenu from "../components/ActionMenu.jsx";
 import { useTranslation } from 'react-i18next';
 import { useModal } from "../hooks/useModal.js";
 import { LIFECYCLE_STAGES, PROJECT_STATUSES, projectTree } from "../utils/project-states.js";
 import { labelled } from "../utils/format.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 /**
  * Projects page: active or archived projects with subprojects after their parent, health, status and
@@ -68,13 +70,15 @@ export default function MenuPage({ shell }) {
         try {
             setLoading(true);
 
-            // All projects, so subprojects can name a parent that the current filter hides.
-            const all = await librepm.projectsList();
+            // All projects, so subprojects can name a parent that the current filter hides, and also those the person
+            // belongs to with a role that does not open them: their card says so.
+            const all = await librepm.projectsList({ unreadable: true });
             setAllProjects(all);
             const list = all.filter(p => Boolean(p.archived) === showArchived);
 
             // Add the task statistics of each project
             const enriched = await Promise.all(list.map(async (p) => {
+                if (p.readable === false) return p;
                 try {
                     const tasks = await librepm.tasksList(p.id);
                     const total = tasks.length;
@@ -90,6 +94,7 @@ export default function MenuPage({ shell }) {
 
                     return { ...p, stats: { total, done, overdue }, health };
                 } catch (e) {
+                    orEmpty()(e);
                     return { ...p, stats: { total: 0, done: 0, overdue: 0 }, health: "OK" };
                 }
             }));
@@ -108,7 +113,7 @@ export default function MenuPage({ shell }) {
     }, [loadData]);
 
     const projectNames = useMemo(() => new Map(allProjects.map(p => [p.id, p.name])), [allProjects]);
-    const parentOptions = useMemo(() => allProjects.filter(p => !p.archived), [allProjects]);
+    const parentOptions = useMemo(() => allProjects.filter(p => p.readable !== false && !p.archived), [allProjects]);
     const tree = useMemo(() => projectTree(projects), [projects]);
 
     const openNewProject = (parentId = "") => {
@@ -203,6 +208,19 @@ export default function MenuPage({ shell }) {
                         const status = PROJECT_STATUSES[project.status];
                         const stage = LIFECYCLE_STAGES[project.lifecycleStage];
                         const parentName = projectNames.get(project.parentProjectId);
+                        if (project.readable === false) return (
+                            <div key={project.id} className="col-md-6 col-lg-4" data-testid="project-card" data-project-id={project.id}>
+                                <div className="card h-100 shadow-sm project-card">
+                                    <div className="card-body">
+                                        <h5 className="card-title text-truncate" title={project.name}>{project.name}</h5>
+                                        <p className="card-text text-muted small mb-0">
+                                            <i className="bi bi-lock me-1" aria-hidden="true"></i>
+                                            {t("Your role in this project does not let you open it. Ask whoever manages it.")}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        );
                         return (
                         <div key={project.id} className="col-md-6 col-lg-4" data-testid="project-card" data-project-id={project.id}>
                             <div className={`card h-100 shadow-sm project-card ${depth > 0 ? 'project-card-subproject' : ''} ${project.health === 'CRITICAL' ? 'border-danger' : project.health === 'WARNING' ? 'border-warning' : ''} ${project.archived ? 'bg-light' : ''}`}>
@@ -218,43 +236,38 @@ export default function MenuPage({ shell }) {
                                             {project.archived && <i className="bi bi-archive-fill me-2" aria-hidden="true"></i>}
                                             {project.name}
                                         </h5>
-                                        <div className="dropdown">
-                                            <button className="btn btn-link btn-sm p-0 text-muted" data-bs-toggle="dropdown" aria-expanded="false"
-                                                aria-label={t("Actions for {{name}}", { name: project.name })}>
-                                                <i className="bi bi-three-dots-vertical" aria-hidden="true"></i>
-                                            </button>
-                                            <ul className="dropdown-menu dropdown-menu-end">
-                                                {!project.archived && (
-                                                    <li>
-                                                        <button className="dropdown-item" onClick={() => openNewProject(project.id)}>
-                                                            <i className="bi bi-diagram-2 me-2" aria-hidden="true"></i>
-                                                            {t("New subproject")}
-                                                        </button>
-                                                    </li>
-                                                )}
+                                        <ActionMenu trigger={{ className: "btn btn-link btn-sm p-0 text-muted", "aria-label": t("Actions for {{name}}", { name: project.name }),
+                                            children: <i className="bi bi-three-dots-vertical" aria-hidden="true"></i> }}>
+                                            {!project.archived && (
                                                 <li>
-                                                    <button className="dropdown-item" onClick={() => handleArchiveProject(project)}>
-                                                        <i className={`bi ${project.archived ? 'bi-arrow-counterclockwise' : 'bi-archive'} me-2`} aria-hidden="true"></i>
-                                                        {project.archived ? t('Reopen') : t('Archive')}
+                                                    <button className="dropdown-item" onClick={() => openNewProject(project.id)}>
+                                                        <i className="bi bi-diagram-2 me-2" aria-hidden="true"></i>
+                                                        {t("New subproject")}
                                                     </button>
                                                 </li>
-                                                <li><hr className="dropdown-divider" /></li>
-                                                <li>
-                                                    <button className="dropdown-item text-danger" onClick={async () => {
-                                                        const confirmed = await modal.confirm({
-                                                            title: t("Delete project?"),
-                                                            message: t("The project and its tasks are deleted. Its subprojects stay and move to the top level."),
-                                                            confirmLabel: t("Delete project"),
-                                                            danger: true,
-                                                        });
-                                                        if (confirmed) handleDeleteProject(project.id);
-                                                    }}>
-                                                        <i className="bi bi-trash me-2" aria-hidden="true"></i>
-                                                        {t("Delete")}
-                                                    </button>
-                                                </li>
-                                            </ul>
-                                        </div>
+                                            )}
+                                            <li>
+                                                <button className="dropdown-item" onClick={() => handleArchiveProject(project)}>
+                                                    <i className={`bi ${project.archived ? 'bi-arrow-counterclockwise' : 'bi-archive'} me-2`} aria-hidden="true"></i>
+                                                    {project.archived ? t('Reopen') : t('Archive')}
+                                                </button>
+                                            </li>
+                                            <li><hr className="dropdown-divider" /></li>
+                                            <li>
+                                                <button className="dropdown-item text-danger" onClick={async () => {
+                                                    const confirmed = await modal.confirm({
+                                                        title: t("Delete project?"), name: project.name,
+                                                        message: t("The project and its tasks are deleted. Its subprojects stay and move to the top level."),
+                                                        confirmLabel: t("Delete project"),
+                                                        danger: true,
+                                                    });
+                                                    if (confirmed) handleDeleteProject(project.id);
+                                                }}>
+                                                    <i className="bi bi-trash me-2" aria-hidden="true"></i>
+                                                    {t("Delete")}
+                                                </button>
+                                            </li>
+                                        </ActionMenu>
                                     </div>
 
                                     {(status || stage) && (

@@ -10,8 +10,11 @@
  */
 
 const fs = require("node:fs");
-const readline = require("node:readline");
+const { StringDecoder } = require("node:string_decoder");
 const { createMcpServer, apiAddress, processAlive } = require("./mcp-tools.cjs");
+
+/** How long the answers still due have once stdin closes. */
+const CLOSING_MS = 5_000;
 
 const server = createMcpServer({
     baseUrl: () => apiAddress(process.env, fs.readFileSync, processAlive),
@@ -19,21 +22,57 @@ const server = createMcpServer({
     fetch: globalThis.fetch,
 });
 
-const lines = readline.createInterface({ input: process.stdin, terminal: false });
+const send = (answer) => process.stdout.write(JSON.stringify(answer) + "\n");
+/** The requests not answered yet, and those among them the assistant cancelled. */
+const waiting = new Set();
+const cancelled = new Set();
+/** The id of the request being served: one at a time. */
+let running;
 let queue = Promise.resolve();
 
-lines.on("line", (line) => {
+async function serve(message) {
+    const id = message?.id;
+    if (!cancelled.has(id)) {
+        running = id;
+        const answer = await server.handle(message);
+        if (answer && !cancelled.has(id)) send(answer);
+    }
+    running = undefined;
+    waiting.delete(id);
+    cancelled.delete(id);
+}
+
+function read(line) {
     if (!line.trim()) return;
-    queue = queue.then(async () => {
-        let message;
-        try {
-            message = JSON.parse(line);
-        } catch {
-            process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }) + "\n");
+    let task;
+    try {
+        const message = JSON.parse(line);
+        // Read at once, not in turn: the request it names may still be waiting.
+        if (message?.method === "notifications/cancelled") {
+            const id = message.params?.requestId;
+            if (!waiting.has(id)) return;
+            cancelled.add(id);
+            if (running === id) server.stop();
             return;
         }
-        const answer = await server.handle(message);
-        if (answer) process.stdout.write(JSON.stringify(answer) + "\n");
-    }).catch((error) => process.stderr.write(`[LibrePM MCP] ${error?.message || error}\n`));
+        if (message?.id !== undefined) waiting.add(message.id);
+        task = () => serve(message);
+    } catch {
+        task = () => send(server.unreadable());
+    }
+    queue = queue.then(task).catch((error) => process.stderr.write(`[LibrePM MCP] ${error?.message || error}\n`));
+}
+
+// A message ends with "\n" alone. `readline` also ends it at U+2028 and U+2029, which a JSON text may contain.
+const decoder = new StringDecoder("utf8");
+let rest = "";
+process.stdin.on("data", (chunk) => {
+    const lines = (rest + decoder.write(chunk)).split("\n");
+    rest = lines.pop();
+    lines.forEach(read);
 });
-lines.on("close", () => { queue.then(() => process.exit(0)); });
+process.stdin.on("end", () => {
+    read(rest);
+    setTimeout(() => process.exit(0), CLOSING_MS);
+    queue.then(() => process.exit(0));
+});

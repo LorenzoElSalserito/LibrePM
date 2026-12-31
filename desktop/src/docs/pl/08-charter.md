@@ -82,7 +82,7 @@ Każdy OKR może mieć kilka kluczowych rezultatów:
 
 ### Usuwanie
 *   Kliknij **ikonę kosza** obok OKR, aby go usunąć (z potwierdzeniem).
-*   Kliknij ikonę **ⓧ** obok kluczowego rezultatu, aby go usunąć (bez potwierdzenia).
+*   Kliknij ikonę **ⓧ** obok kluczowego rezultatu, aby go usunąć po potwierdzeniu.
 
 ---
 

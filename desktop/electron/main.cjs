@@ -17,9 +17,10 @@ const { createDatabaseConnection } = require("./database-connection.cjs");
 const recovery = require("./startup-recovery.cjs");
 const { installFileLogging } = require("./log-file.cjs");
 const { initialWindowSize } = require("./window-size.cjs");
+const { saveBeforeClose } = require("./close-guard.cjs");
 const { SCHEME, parseDeepLink, findDeepLink } = require("./deep-link.cjs");
 const { locatePeer, launchPeer, readRegistry } = require("./suite-peer.cjs");
-const { mcpLaunch } = require("./mcp-launch.cjs");
+const { assistantLaunch, ownAppImage, refreshMcpServer } = require("./mcp-launch.cjs");
 const { writeDiscovery, removeDiscovery, readDiscovery } = require("./suite-discovery.cjs");
 const { registerRemoteStorage } = require("./remote-storage.cjs");
 const { installationSecretKey } = require("./secret-key.cjs");
@@ -98,7 +99,7 @@ ipcMain.handle("suite:peer-installed", (event) => fromMainFrame(event) && findPe
 ipcMain.handle("mcp:launch", (event) => {
     if (!fromMainFrame(event)) return null;
     try {
-        return mcpLaunch({ userData: app.getPath("userData"), dataPath: getLibrePMHome(), execPath: process.execPath, appImage: process.env.APPIMAGE, source: __dirname, fs });
+        return assistantLaunch({ userData: app.getPath("userData"), dataPath: getLibrePMHome(), execPath: process.execPath, appImage: ownAppImage(process), source: __dirname, fs });
     } catch (error) {
         console.warn("[MCP] Could not prepare the server files:", error?.message);
         return null;
@@ -958,16 +959,16 @@ function createWindow({ databaseSetup = false } = {}) {
         loadRenderer(mainWindow, databaseSetup);
     }
 
-    mainWindow.once('ready-to-show', () => {
-        // Close splash screen and show main window
-        if (splashWindow) {
-            splashWindow.close();
-        }
-        mainWindow.show();
-        hardFocus(mainWindow, 'ready-to-show', true);
-    });
+    // `ready-to-show` waits for the first frame, which may never come (locked screen,
+    // minimal graphical sessions): a loaded page is enough to leave the splash.
+    const reveal = (reason) => {
+        if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
+        hardFocus(mainWindow, reason, true);
+    };
+    mainWindow.once('ready-to-show', () => reveal('ready-to-show'));
 
     mainWindow.on('restore', () => hardFocus(mainWindow, 'restore'));
+    saveBeforeClose(mainWindow);
 
     mainWindow.on("closed", () => {
         mainWindow = null;
@@ -1001,7 +1002,7 @@ function createWindow({ databaseSetup = false } = {}) {
         console.log("[Main] did-finish-load URL =", mainWindow.webContents.getURL());
         if (!didFinishLoadCalled) {
             didFinishLoadCalled = true;
-            hardFocus(mainWindow, 'did-finish-load', true);
+            reveal('did-finish-load');
         }
     });
 }
@@ -1139,6 +1140,12 @@ app.whenReady().then(async () => {
     console.log("[Main] Data path:", getLibrePMHome());
 
     Menu.setApplicationMenu(null);
+
+    try {
+        refreshMcpServer({ userData: app.getPath("userData"), source: __dirname, fs });
+    } catch (error) {
+        console.warn("[MCP] Could not update the server files:", error?.message);
+    }
 
     // 1. Show Splash Screen immediately
     createSplashWindow();

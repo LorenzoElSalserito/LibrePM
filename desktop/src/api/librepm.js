@@ -1,5 +1,6 @@
 import i18n from "../i18n.js";
 import { localDay } from "../utils/time-tracking.js";
+import { trackWrite } from "../utils/window-closing.js";
 
 /**
  * HTTP client for the Java backend, shared by Electron and browser builds.
@@ -115,7 +116,12 @@ function hasCurrentUser() {
  * @returns {Promise<any>} The JSON response or null.
  * @throws {ApiError} If the request fails.
  */
-async function apiRequest(endpoint, options = {}) {
+function apiRequest(endpoint, options = {}) {
+    const request = sendRequest(endpoint, options);
+    return options.method && options.method !== 'GET' ? trackWrite(request) : request;
+}
+
+async function sendRequest(endpoint, options) {
     const baseUrl = await getApiUrl();
     const url = `${baseUrl}${endpoint}`;
 
@@ -518,6 +524,8 @@ export const librepm = {
         language: loadLocalPreference(STORAGE_KEY_LANGUAGE, 'it'),
     }),
 
+    hasLocalLanguage: () => loadLocalPreference(STORAGE_KEY_LANGUAGE) !== null,
+
     /**
      * Saves local preferences.
      * @param {Object} prefs - { autologinEnabled?, lastUserId?, language? }
@@ -723,7 +731,7 @@ export const librepm = {
     // ========================================
 
     /**
-     * Gets all projects for the current user.
+     * The current user's projects that their role lets them open; `unreadable: true` adds the others they belong to.
      */
     projectsList: (options = {}) => {
         const basePath = getUserBasePath();
@@ -733,7 +741,8 @@ export const librepm = {
         if (options.search) params.append('search', options.search);
 
         const queryString = params.toString();
-        return apiRequest(`${basePath}/projects${queryString ? '?' + queryString : ''}`);
+        return apiRequest(`${basePath}/projects${queryString ? '?' + queryString : ''}`)
+            .then((projects) => (options.unreadable ? projects : projects.filter((project) => project.readable !== false)));
     },
 
     /**

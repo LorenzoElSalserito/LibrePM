@@ -10,7 +10,7 @@ Clicca **"Galleria"** nella barra laterale (il titolo della pagina è **"Galleri
 
 ### Filtri
 Sopra la griglia trovi due menu e un contatore:
-*   **"Tutte le categorie"**: filtra per categoria (es. PLANNING, PROJECT MANAGEMENT, NONPROFIT, GRANTS...).
+*   **"Tutte le categorie"**: filtra per categoria (es. Pianificazione, Gestione progetti, Non profit, Bandi...).
 *   **"Tutte le complessità"**: filtra per complessità — **Semplice**, **Moderato** o **Avanzato**.
 *   Il numero di template che corrispondono ai filtri (es. "11 template").
 

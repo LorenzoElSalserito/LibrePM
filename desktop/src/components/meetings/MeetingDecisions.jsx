@@ -17,7 +17,7 @@ export default function MeetingDecisions({ meeting, projectId, canWrite, canRequ
     const set = (field) => (event) => setDraft({ ...draft, [field]: event.target.value });
 
     const remove = async (decision) => {
-        const ok = await modal.confirm({ title: t("Delete this decision?"), message: t("It also leaves the decision log of the project."),
+        const ok = await modal.confirm({ title: t("Delete this decision?"), name: decision.title, message: t("It also leaves the decision log of the project."),
             danger: true, confirmLabel: t("Delete") });
         if (ok) apply(() => librepm.meetingPartDelete(projectId, meeting.id, "decisions", decision.id));
     };

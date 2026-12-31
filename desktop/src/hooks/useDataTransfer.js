@@ -91,6 +91,7 @@ export function useDataTransfer() {
     const confirmRestore = useCallback(() => modal.confirm({
         title: t('Restore database'),
         message: t('Restoring replaces ALL current data with the content of the file. A backup copy of the current database is saved first and LibrePM restarts the backend. Continue?'),
+        confirmLabel: t('Restore'),
     }), [modal, t]);
 
     const exportJson = useCallback(() => run('exportJson', librepm.transferExportJson, (r) => {
@@ -133,6 +134,7 @@ export function useDataTransfer() {
         const confirmed = await modal.confirm({
             title: t('Restore a full backup'),
             message: t('Restoring replaces ALL current data and attachments with those of the backup. Every file is checked first; the current database and attachments are set aside and LibrePM restarts the backend. Continue?'),
+            confirmLabel: t('Restore'),
         });
         if (!confirmed) return null;
         return run('restoreBackup', librepm.transferRestoreBackup, (r) => {

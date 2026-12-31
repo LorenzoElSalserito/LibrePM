@@ -42,7 +42,7 @@ Het paneel **Nauwkeurigheid van schattingen** vergelijkt de geschatte inspanning
 *   Met **Alle projecten** toont de grafiek de gemiddelde afwijking (%) per project (tot 5 projecten).
 *   Met een **specifiek project** toont de grafiek de 5 meest onderschatte taken, met een vergelijking van geschatte en werkelijke minuten.
 
-Alleen taken met een geschatte inspanning tellen mee, in projecten waarvan je **eigenaar** bent. Als er geen gegevens zijn, lees je "Geen schattingsgegevens beschikbaar."
+Alleen taken met een geschatte inspanning en geregistreerde uren tellen mee, in de projecten die je kunt zien. Als er geen gegevens zijn, lees je "Geen schattingsgegevens beschikbaar."
 
 ---
 
@@ -52,7 +52,7 @@ Het paneel **Afwijking in inspanning** toont voor elke geschatte taak in het pro
 *    rood: meer dan +20%.
 *    geel: van 0 tot +20%.
 *    groen: minstens 10% onder de schatting.
-*   grijs: volgens de schatting.
+*   grijs: volgens de schatting, of **Geen uren** als er nog geen tijd op de taak is geregistreerd.
 
 Als het project geen geschatte taken heeft, lees je "Nog geen geschatte taken". Dit paneel vereist een geselecteerd project.
 
@@ -75,13 +75,13 @@ Een staafdiagram met de geregistreerde uren op de **laatste 7 dagen waarop je ti
 
 Het tabblad **Rapporten** stelt een rapport op als bestand om te bewaren of te versturen, zonder internetverbinding.
 
-1.  **Kies het rapport**: **Budget** (gepland, werkelijk, verplicht, prognose en afwijking per categorie en regel), **Tijd en kosten** (uren en kosten per maand en soort werk, met de geboekte kosten; geen regel per persoon), **Subsidiegezondheid** (financieringsdekking, verplichtingen per status, rapportageperioden en open deadlines) of **Portfolio** (gezondheid, budget, financiering, risico's en mijlpalen van elk project dat u leest, en de teambelasting alleen als totaal voor teams van minstens drie mensen). Rapporten van een uitgeschakelde module worden niet aangeboden; als uw rol een rapport voor het gekozen project niet mag lezen, zegt de keuze dat.
+1.  **Kies het rapport**: **Budget** (gepland, werkelijk, verplicht, prognose en afwijking per categorie en regel), **Tijd en kosten** (uren en kosten per maand en soort werk, met de geboekte kosten; geen regel per persoon), **Subsidiegezondheid** (financieringsdekking, verplichtingen per status, rapportageperioden en open deadlines) of **Portfolio** (gezondheid, budget, financiering, risico's en mijlpalen van elk project dat je leest, en de teambelasting alleen als totaal voor teams van minstens drie mensen). Rapporten van een uitgeschakelde module worden niet aangeboden; als je rol een rapport voor het gekozen project niet mag lezen, zegt de keuze dat.
 2.  **Kies het project** (niet voor het portfolio) en, voor tijd en kosten, de periode **Van** en **Tot**: het einde mag niet voor het begin liggen.
 3.  **Kies het formaat**: **ODS** (LibreOffice en andere kantoorpakketten), **XLSX** (Excel), **PDF**, **CSV** of **Markdown**. In spreadsheets zijn getallen, bedragen en datums echte cellen om op te tellen en te sorteren. Onderaan het eerste blad staat een waarschuwing: organisatie (de coördinerende partner), document, datum en tijd, en het verzoek het document te controleren voordat je het verstuurt.
 4.  Druk op **Downloaden**. Het rapport is in de taal van de interface.
 
 ### Bewaarde rapporten
-**Deze keuzes bewaren als** bewaart rapport, project, periode en formaat onder een naam, alleen voor u. In de lijst rechts heeft elk bewaard rapport **Favoriet** (favorieten staan bovenaan), **Keuzes gebruiken** (zet ze terug in het formulier), **Downloaden** en **Verwijderen**.
+**Deze keuzes bewaren als** bewaart rapport, project, periode en formaat onder een naam, alleen voor jou. In de lijst rechts heeft elk bewaard rapport **Favoriet** (favorieten staan bovenaan), **Keuzes gebruiken** (zet ze terug in het formulier), **Downloaden** en **Verwijderen**.
 
 ---
 

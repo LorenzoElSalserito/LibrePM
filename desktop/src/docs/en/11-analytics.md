@@ -42,7 +42,7 @@ The **Estimate Accuracy** panel compares the estimated effort of tasks with the 
 *   With **All projects**, the chart shows the average deviation (%) per project (up to 5 projects).
 *   With a **specific project**, the chart shows the 5 most underestimated tasks, comparing estimated and actual minutes.
 
-Only tasks with an estimated effort are counted, in projects you **own**. If there's no data you'll read "No estimate data available."
+Only tasks with an estimated effort and recorded hours are counted, in the projects you can see. If there's no data you'll read "No estimate data available."
 
 ---
 
@@ -52,7 +52,7 @@ The **Effort Variance** panel lists, for each estimated task in the project, the
 *    red: over +20%.
 *    yellow: from 0 to +20%.
 *    green: at least 10% under the estimate.
-*   ⬜ grey: on target.
+*   ⬜ grey: on target, or **No hours yet** when no time has been recorded on the task.
 
 If the project has no estimated tasks you'll read "No estimated tasks yet". This panel requires a selected project.
 

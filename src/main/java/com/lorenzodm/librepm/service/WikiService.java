@@ -22,8 +22,8 @@ import java.util.*;
 @Transactional
 public class WikiService {
 
-    static final int MAX_TITLE = 255;
-    static final int MAX_CONTENT = 1_000_000;
+    public static final int MAX_TITLE = 255;
+    public static final int MAX_CONTENT = 1_000_000;
 
     private final WikiPageRepository pages;
     private final WikiPageRevisionRepository revisions;

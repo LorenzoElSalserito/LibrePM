@@ -232,15 +232,25 @@ AssociaGo widzi tylko projekty, które może odczytać profil, który połączy�
 ## Lokalne API
 
 W **Ustawieniach → Lokalne API** pozwalasz innym programom na tym komputerze, na przykład skryptowi lub asystentowi, odczytywać i zmieniać Twoje dane za pomocą tokenu osobistego. Lokalne API pozostaje wyłączone, dopóki jakiś profil go nie włączy: najpierw pojawia się ostrzeżenie, które trzeba przeczytać i potwierdzić przyciskiem **Rozumiem**. LibrePM odpowiada tylko programom na tym komputerze; programy na innych komputerach są zawsze odrzucane.
-*   **Tokeny osobiste**: w sekcji **Nowy token** wybierasz nazwę, uprawnienia (odczyt projektów, odczyt zadań, tworzenie i zmiana zadań, odczyt wskaźników i raportów) oraz ważność, od 7 do 365 dni. Token jest pokazywany tylko raz: skopiuj go od razu, bo LibrePM przechowuje jedynie jego odcisk.
+*   **Tokeny osobiste**: w sekcji **Nowy token** wybierasz nazwę, uprawnienia, obszar po obszarze (projekty, zadania, wskaźniki i raporty, spotkania, wiki, rejestr dokumentów, iteracje i wersje, zarejestrowany czas, terminy naborów) oraz ważność, od 7 do 365 dni. Token jest pokazywany tylko raz: skopiuj go od razu, bo LibrePM przechowuje jedynie jego odcisk.
 *   **Uprawnienia**: token działa jako Twój profil, w projektach, które możesz otworzyć, i z uprawnieniami, jakie w nich masz. Token tylko do odczytu niczego nie zmienia i żaden token nie wykracza poza uprawnienia profilu.
 *   **Limity**: każdy token wysyła najwyżej 120 żądań na minutę, potem program musi poczekać; każdy profil może mieć do 20 tokenów.
 *   **Adres**: port zmienia się przy każdym uruchomieniu LibrePM. Program odczytuje bieżący z pliku `config/backend.port` w folderze danych LibrePM (`.librepm` w folderze domowym); konfiguracja dla asystentów AI robi to sama.
-*   **Unieważnianie**: **Unieważnij** od razu zatrzymuje token; token, którego ważność minęła, sam przestaje działać. Usunięcie profilu usuwa też jego tokeny.
+*   **Unieważnianie**: **Unieważnij** prosi o potwierdzenie i od razu zatrzymuje token; token, którego ważność minęła, sam przestaje działać. Usunięcie profilu usuwa też jego tokeny.
 
-Gdy API jest włączone, karta pokazuje jego adres oraz adres opisu tras w formacie OpenAPI (`openapi.json`), który program odczytuje swoim tokenem. Po wyłączeniu żaden token nie jest przyjmowany, dopóki nie włączysz go ponownie.
+Gdy API jest włączone, karta pokazuje jego adres oraz adres opisu tras w formacie OpenAPI (`openapi.json`, a dla spotkań, wiki, dokumentów, iteracji, czasu i dotacji `openapi-areas.json`), który program odczytuje swoim tokenem. Po wyłączeniu żaden token nie jest przyjmowany, dopóki nie włączysz go ponownie.
 
-**Asystenci AI (MCP)**: gdy API jest włączone, karta pokazuje konfigurację do skopiowania do asystenta AI na tym komputerze, który obsługuje MCP. Asystent uruchamia LibrePM jako serwer MCP z jednym z twoich tokenów i widzi tylko narzędzia, na które pozwalają uprawnienia tokenu: na przykład z tokenem tylko do odczytu nie może tworzyć ani zmieniać zadań. LibrePM nigdy sam nie uruchamia asystenta ani serwera; unieważnienie tokenu od razu odbiera asystentowi dostęp.
+**Asystenci AI (MCP)**: gdy API jest włączone, karta pokazuje konfigurację do skopiowania do asystenta AI na tym komputerze, który obsługuje MCP. Asystent uruchamia LibrePM jako serwer MCP z jednym z twoich tokenów i widzi tylko narzędzia, na które pozwalają uprawnienia tokenu: na przykład z tokenem tylko do odczytu nie może tworzyć ani zmieniać zadań. LibrePM nigdy sam nie uruchamia asystenta ani serwera; unieważnienie tokenu od razu odbiera asystentowi dostęp. To, co czyta asystent, jest wysyłane do firmy, która go prowadzi. Daj mu tylko te uprawnienia, których potrzebuje.
+
+Aby połączyć asystenta, utwórz token, wybierz asystenta na karcie, naciśnij **Kopiuj** i wklej tam, gdzie wskazuje karta. Otwórz LibrePM przed asystentem i zostaw go otwartego, gdy z niego korzystasz: jeśli asystent uruchomił się wcześniej, uruchom go ponownie. W przypadku AppImage konfiguracja zawiera ścieżkę pliku: po aktualizacji nadaj nowemu plikowi nazwę i miejsce starego albo zamień ścieżkę w konfiguracji asystenta. Aby zmienić dodaną już konfigurację, na przykład na nowy token, zastąp starą zamiast dodawać kolejną; w Claude Code uruchom najpierw `claude mcp remove --scope user librepm`. Do znalezienia projektu asystent potrzebuje też uprawnienia **Odczyt projektów**. Przykład dla każdego z nich:
+
+*   **Claude Desktop**: wklej konfigurację do pliku, który otwiera się przez **Settings → Developer → Edit Config**, uruchom Claude Desktop ponownie i zapytaj: „Które terminy naborów przypadają w ciągu najbliższych dwóch miesięcy?”. Uprawnienie: **Odczyt terminów naborów**.
+*   **Claude Code**: uruchom polecenie w terminalu, a potem poproś: „Przeczytaj stronę wiki z krokami instalacji i dodaj to, co się dziś zmieniło”. Uprawnienia: **Odczyt wiki** i **Zapis nowych wersji stron wiki**; wcześniejsze wersje strony pozostają.
+*   **Codex**: dodaj wiersze na końcu `~/.codex/config.toml`, a potem zapytaj: „Na jakim etapie jest aktywna iteracja i ile moich godzin zarejestrowano w tym tygodniu?”. Uprawnienia: **Odczyt iteracji i wersji** i **Odczyt zarejestrowanego czasu**.
+*   **Gemini CLI**: dodaj konfigurację do `~/.gemini/settings.json`, a potem poproś: „Streść protokół ostatniego spotkania i dodaj działanie dla każdego otwartego punktu”. Uprawnienia: **Odczyt spotkań** i **Dodawanie działań do spotkań**; każde działanie staje się zadaniem projektu, nieprzypisanym do nikogo.
+*   **Inni asystenci**: dodaj konfigurację do ich pliku MCP, a potem zapytaj: „Które dokumenty są jeszcze w recenzji?”. Uprawnienie: **Odczyt rejestru dokumentów**.
+
+LibrePM nie mówi asystentowi, kto bierze udział w spotkaniu, kto odpowiada za dokument ani kto zarejestrował czas: w przypadku czasu asystent widzi sumy i twoje własne wpisy. Czyta jednak nazwiska zapisane w tekstach, na przykład w protokole.
 
 ## Wtyczki
 

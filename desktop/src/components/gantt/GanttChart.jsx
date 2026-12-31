@@ -4,7 +4,12 @@ import Gantt from 'frappe-gantt';
 import { useTranslation } from 'react-i18next';
 import 'frappe-gantt/dist/frappe-gantt.css';
 import './GanttChart.css';
-import { localeTag, labelOnly } from "../../utils/format.js";
+import { localeTag, labelOnly, monthNames } from "../../utils/format.js";
+import { statusLabel as statusText } from "../../utils/status-labels.js";
+import { orEmpty } from "../../utils/load-failed.js";
+
+const ENGLISH_MONTHS = monthNames('en');
+const ENGLISH_MONTH = new RegExp(ENGLISH_MONTHS.join('|'));
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -75,6 +80,24 @@ function drawNonWorkingDays(gantt, days) {
     });
 }
 
+/** Marks today in every view (the library does it in the daily one only); outside the dates of the chart there is nothing to mark. */
+function drawToday(gantt) {
+    const { header_height, padding, bar_height, step, column_width } = gantt.options;
+    gantt.layers.grid.querySelector('.today-highlight')?.remove();
+    const width = (24 / step) * column_width;
+    const x = (dayNumber(new Date()) - dayNumber(gantt.gantt_start)) * width;
+    if (x < 0 || x >= gantt.dates.length * column_width) return;
+    const height = gantt.tasks.length * (bar_height + padding);
+    svgElement('rect', { class: 'today-highlight', x, y: header_height + padding / 2, width, height }, gantt.layers.grid);
+}
+
+/** Where the timeline has to be scrolled to show today in the middle, else the first task. */
+function homePosition(gantt, scroller) {
+    const today = gantt.layers.grid.querySelector('.today-highlight');
+    if (today) return today.x.baseVal.value + today.width.baseVal.value / 2 - scroller.clientWidth / 2;
+    return Math.min(...gantt.bars.map(({ $bar }) => $bar.getX())) - gantt.options.column_width;
+}
+
 /** A thin bar under each task with the dates of the chosen baseline. */
 function drawBaseline(gantt, baseline) {
     const { step, column_width, padding } = gantt.options;
@@ -110,20 +133,9 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
     // Where the timeline was scrolled, so redrawing the same view after a change does not jump back to today.
     const lastView = useRef({ mode: null, left: null });
 
-
-
-    // Scroll the container so that "today" is horizontally centered
     const scrollToToday = () => {
-        const container = containerRef.current;
-        if (!container) return;
-        const todayEl = container.querySelector('.today-highlight');
-        if (todayEl) {
-            const todayX = parseFloat(todayEl.getAttribute('x')) || 0;
-            const todayW = parseFloat(todayEl.getAttribute('width')) || 0;
-            const center = todayX + todayW / 2;
-            const scroller = container.querySelector('.gantt-container') || container;
-            scroller.scrollLeft = center - scroller.clientWidth / 2;
-        }
+        const scroller = containerRef.current?.querySelector('.gantt-container');
+        if (scroller && ganttInstance.current) scroller.scrollLeft = homePosition(ganttInstance.current, scroller);
     };
 
     useLayoutEffect(() => {
@@ -189,7 +201,6 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
         // Clear previous content
         ganttRef.current.innerHTML = '';
 
-        let frame;
         let dragged = null;
         const host = ganttRef.current;
         // frappe-gantt 0.6.1 cannot turn dragging off: the press is stopped before it reaches the chart when the
@@ -204,15 +215,6 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
         host.classList.toggle('gantt-readonly', !editable);
         try {
             // 3. Initialize Gantt
-            let lang = 'en';
-            if (i18n.language) {
-                const shortLang = i18n.language.substring(0, 2).toLowerCase();
-                if (['es', 'ru', 'pt', 'fr', 'en', 'tr', 'zh', 'de', 'hu'].includes(shortLang)) {
-                    lang = shortLang === 'pt' ? 'ptBr' : shortLang;
-                }
-                if (shortLang === 'it') lang = 'en';
-            }
-
             ganttInstance.current = new Gantt(ganttRef.current, ganttTasks, {
                 header_height: 50,
                 column_width: viewMode === 'Day' ? 44 : viewMode === 'Month' ? 120 : 36,
@@ -224,7 +226,7 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
                 padding: ganttMetrics().padding,
                 view_mode: viewMode,
                 date_format: 'YYYY-MM-DD',
-                language: lang,
+                language: 'en',
                 popup_trigger: 'click',
 
                 custom_popup_html: (task) => {
@@ -252,7 +254,7 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
                      <div class="gantt-popup-wrapper">
                        <div class="popup-header">
                          ${escapeHtml(originalTask?.wbsCode ? `${originalTask.wbsCode} ${originalTask.title}` : originalTask?.title)}
-                         ${isCritical ? `<span class="badge bg-danger ms-2" style="font-size: 0.7em;">${escapeHtml(t('Critical path'))}</span>` : ''}
+                         ${isCritical ? `<span class="badge bg-danger ms-2">${escapeHtml(t('Critical path'))}</span>` : ''}
                        </div>
                        <div class="popup-content">
                          ${typeLabel ? `<div><strong>${labelOnly(t('Type'))}</strong> ${escapeHtml(typeLabel)}</div>` : ''}
@@ -264,7 +266,7 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
                            </div>
                            <span class="ms-1">${task.progress}%</span>
                          </div>
-                         ${statusLabel ? `<div><strong>${labelOnly(t('Status'))}</strong> ${escapeHtml(statusLabel)}</div>` : ''}
+                         ${statusLabel ? `<div><strong>${labelOnly(t('Status'))}</strong> ${escapeHtml(statusText(t, statusLabel))}</div>` : ''}
                          ${baselineLines}
                        </div>
                      </div>
@@ -290,17 +292,15 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
             if (viewMode !== 'Month' && loadNonWorkingDays) {
                 loadNonWorkingDays(isoDate(gantt.gantt_start), isoDate(gantt.gantt_end))
                     .then((days) => { if (ganttInstance.current === gantt) drawNonWorkingDays(gantt, days); })
-                    .catch(() => {});
+                    .catch(orEmpty());
             }
+            drawToday(gantt);
             if (baseline?.size) drawBaseline(gantt, baseline);
-            // frappe-gantt has no Italian month names: where the chart falls back to another language,
-            // its date headings say which one, so screen readers read them right (WCAG 3.1.2).
-            const uiLang = (i18n.language || 'en').substring(0, 2).toLowerCase();
-            const chartLang = lang === 'ptBr' ? 'pt' : lang;
-            if (chartLang !== uiLang) {
-                host.querySelectorAll('.upper-text, .lower-text')
-                    .forEach((node) => node.setAttribute('lang', chartLang));
-            }
+            // frappe-gantt knows the months of a few languages only: its headings take them from the reader's locale.
+            const inLocale = monthNames(localeTag());
+            host.querySelectorAll('.upper-text, .lower-text').forEach((node) => {
+                node.textContent = node.textContent.replace(ENGLISH_MONTH, (name) => inLocale[ENGLISH_MONTHS.indexOf(name)]);
+            });
 
             // The library scrolls inside its own container: make it a named region reachable by keyboard.
             const scroller = host.querySelector('.gantt-container');
@@ -310,12 +310,9 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
                 scroller.setAttribute('aria-label', t("Gantt Chart"));
             }
 
-            // After render, scroll so today is centered
+            // At once, not with the smooth scroll of the style sheet: a second drawing would keep the point it had reached.
             const keep = lastView.current.mode === viewMode ? lastView.current.left : null;
-            frame = requestAnimationFrame(() => {
-                if (keep !== null && scroller) scroller.scrollLeft = keep;
-                else scrollToToday();
-            });
+            scroller?.scrollTo({ left: keep ?? homePosition(gantt, scroller), behavior: 'instant' });
 
         } catch (e) {
             console.error("Failed to initialize Gantt chart:", e);
@@ -325,7 +322,6 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
         return () => {
             const scrolled = host.querySelector('.gantt-container');
             if (scrolled) lastView.current = { mode: viewMode, left: scrolled.scrollLeft };
-            cancelAnimationFrame(frame);
             host.removeEventListener('mousedown', onPress, true);
             ganttInstance.current = null;
             host.replaceChildren();
@@ -333,24 +329,12 @@ export default function GanttChart({ tasks, viewMode = 'Week', onTaskClick, edit
     }, [tasks, viewMode, onTaskClick, editable, onDatesChange, onProgressChange, loadNonWorkingDays, baseline, t, i18n.language]);
 
     return (
-        <div className="gantt-outer" style={{ position: 'relative' }}>
-            {/* Floating "Today" button */}
-            <button
-                onClick={scrollToToday}
-                className="btn btn-sm btn-outline-primary shadow-sm"
-                title={t('Today')}
-                style={{
-                    position: 'absolute',
-                    top: '0.5rem',
-                    right: '0.5rem',
-                    zIndex: 5,
-                    fontSize: '0.75rem',
-                    padding: '0.125rem 0.625rem',
-                    opacity: 0.85,
-                }}
-            >
-                <i className="bi bi-calendar-event me-1"></i>{t('Today')}
-            </button>
+        <div className="gantt-outer">
+            <div className="gantt-bar">
+                <button type="button" onClick={scrollToToday} className="btn btn-sm btn-outline-primary">
+                    <i className="bi bi-calendar-event me-1" aria-hidden="true"></i>{t('Today')}
+                </button>
+            </div>
             <div
                 ref={containerRef}
                 className="gantt-container"

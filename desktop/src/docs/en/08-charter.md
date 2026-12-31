@@ -82,7 +82,7 @@ Each OKR can have several Key Results:
 
 ### Deleting
 *   Click the **trash icon** next to an OKR to delete it (with confirmation).
-*   Click the **ⓧ** icon next to a Key Result to remove it (no confirmation).
+*   Click the **ⓧ** icon next to a Key Result to remove it, after you confirm.
 
 ---
 

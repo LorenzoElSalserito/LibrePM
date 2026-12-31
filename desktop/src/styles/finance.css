@@ -1,6 +1,6 @@
 /* Finance: budgets with their state, summary, lines, history, rates and the report of a period. Tokens only (tokens.css). */
 
-.fin-tab { display: grid; gap: var(--space-4); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.fin-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .fin-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
 .fin-picker { display: grid; gap: var(--space-1); min-inline-size: min(100%, 18rem); }
 .fin-picker .form-label { margin: 0; font-size: var(--font-size-xs); font-weight: 600; color: var(--text-muted); }
@@ -35,12 +35,15 @@
 .fin-threshold-error { margin: 0; font-size: var(--font-size-sm); color: var(--danger-color); }
 
 .fin-table th { white-space: nowrap; }
+.fin-table tfoot th { padding-inline: var(--space-4); }
+.fin-tab > .btn { justify-self: start; }
 .fin-amount { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fin-cell-input { min-inline-size: 6.5rem; text-align: inherit; }
+.fin-cell-input { min-inline-size: 9rem; text-align: inherit; }
 .fin-amount .fin-cell-input { inline-size: 7.5rem; margin-inline-start: auto; text-align: end; }
 .fin-cell-name { min-inline-size: 12rem; }
 .fin-table tfoot th, .fin-table tfoot td { border-block-start: calc(var(--border-width) * 2) solid var(--border-color); }
-.fin-month { font-weight: 500; text-transform: capitalize; white-space: nowrap; }
+.fin-month { font-weight: 500; white-space: nowrap; }
+.fin-month::first-letter { text-transform: uppercase; }
 
 .fin-history { padding: var(--space-3) var(--space-4); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md); background: var(--card-bg); }
 .fin-section-title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-md); font-weight: 600; margin: 0 0 var(--space-3); }

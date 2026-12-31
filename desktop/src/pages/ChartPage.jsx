@@ -1,12 +1,16 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import MDEditor from "@uiw/react-md-editor";
 import { SAFE_MARKDOWN } from "../utils/markdown.js";
-import { markdownCommands, markdownExtraCommands } from "../components/markdownToolbar.js";
+import { useMarkdownToolbar } from "../components/markdownToolbar.js";
 import { useModal } from '../hooks/useModal.js';
-import { localeTag, labelOnly } from "../utils/format.js";
+import StatusChip from "../components/StatusChip.jsx";
+import { dayLabel, localeTag, labelOnly, labelled } from "../utils/format.js";
+import { priorityLabel } from "../utils/status-labels.js";
+import { loadFailed, orEmpty, textKept } from "../utils/load-failed.js";
+import { typedTexts } from "../utils/typed-texts.js";
 
 // ========================================
 // Status Badge Component
@@ -17,60 +21,92 @@ const StatusBadge = ({ status }) => {
         ON_TRACK: { label: t('On Track'), bg: 'success' },
         AT_RISK: { label: t('At Risk'), bg: 'warning' },
         DELAYED: { label: t('Delayed'), bg: 'danger' },
-        BLOCKED: { label: t('Blocked'), bg: 'dark' },
+        BLOCKED: { label: t('Blocked'), bg: 'danger' },
     };
     const s = map[status] || { label: status || '—', bg: 'secondary' };
-    return <span className={`badge bg-${s.bg}`}>{s.label}</span>;
+    return <StatusChip tone={s.bg}>{s.label}</StatusChip>;
 };
 
 // ========================================
 // Severity Badge (for probability/impact)
 // ========================================
 const SeverityBadge = ({ level }) => {
+    const { t } = useTranslation();
     const map = {
         CRITICAL: 'danger',
         HIGH: 'danger',
         MEDIUM: 'warning',
         LOW: 'info',
     };
-    return <span className={`badge bg-${map[level] || 'secondary'}`}>{level}</span>;
+    return <StatusChip tone={map[level] || 'neutral'}>{priorityLabel(t, level) || '—'}</StatusChip>;
 };
 
 // ========================================
 // Charter Section (Markdown editor)
 // ========================================
-const CharterSection = ({ title, content, onSave }) => {
+/** The button that opens a section of the charter; while it is written, the ones that save it or leave it as it was. */
+const CharterActions = ({ editing, onEdit, onSave, onCancel }) => {
     const { t } = useTranslation();
-    const [isEditing, setIsEditing] = useState(false);
-    const [localContent, setLocalContent] = useState(content || '');
+    const className = "btn btn-sm btn-link text-primary text-decoration-none";
+    if (!editing) return <button type="button" className={className} onClick={onEdit}>{t('Edit')}</button>;
+    return (
+        <div>
+            <button type="button" className="btn btn-sm btn-link text-secondary text-decoration-none" onClick={onCancel}>{t('Cancel')}</button>
+            <button type="button" className={className} onClick={onSave}>{t('Save')}</button>
+        </div>
+    );
+};
 
-    useEffect(() => setLocalContent(content || ''), [content]);
+/** Texts of the charter being written, by project and section. */
+const charterTexts = typedTexts((id, { projectId, fields }) => librepm.projectCharterUpdate(projectId, fields));
+
+/**
+ * The fields of one section while they are edited, null when it is only read. Leaving the page saves them; if they
+ * cannot be saved, the section opens again with them.
+ */
+function useCharterDraft(projectId, section, onSave) {
+    const id = `${projectId}/${section}`;
+    const [draft, setDraft] = useState(() => charterTexts.get(id)?.fields ?? null);
+    useEffect(() => () => { charterTexts.save(id).catch(textKept); }, [id]);
+    const type = (change) => {
+        const fields = { ...draft, ...change };
+        charterTexts.set(id, { projectId, fields });
+        setDraft(fields);
+    };
+    const save = async () => {
+        if (!charterTexts.get(id)) charterTexts.set(id, { projectId, fields: draft });
+        if (await onSave(id, draft)) setDraft(charterTexts.get(id)?.fields ?? null);
+    };
+    const cancel = () => {
+        charterTexts.drop(id);
+        setDraft(null);
+    };
+    return { draft, edit: setDraft, type, save, cancel };
+}
+
+const CharterSection = ({ projectId, field, title, content, onSave }) => {
+    const { t } = useTranslation();
+    const markdownToolbar = useMarkdownToolbar();
+    const { draft, edit, type, save, cancel } = useCharterDraft(projectId, field, onSave);
+    const isEditing = draft !== null;
 
     return (
         <div className="card shadow-sm border mb-3">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 className="mb-0 fw-bold">{title}</h6>
-                <button
-                    className="btn btn-sm btn-link text-primary text-decoration-none"
-                    onClick={() => {
-                        if (isEditing) onSave(localContent);
-                        setIsEditing(!isEditing);
-                    }}
-                >
-                    {isEditing ? t('Save') : t('Edit')}
-                </button>
+                <h3>{title}</h3>
+                <CharterActions editing={isEditing} onEdit={() => edit({ [field]: content || '' })} onSave={save} onCancel={cancel} />
             </div>
             <div className="card-body">
                 {isEditing ? (
-                    <div data-color-mode="light">
+                    <div>
                         <MDEditor defaultTabEnable
-                            commands={markdownCommands}
-                            extraCommands={markdownExtraCommands}
-                            value={localContent}
-                            onChange={setLocalContent}
+                            {...markdownToolbar}
+                            value={draft[field]}
+                            onChange={(value) => type({ [field]: value || '' })}
                             preview="edit"
                             previewOptions={SAFE_MARKDOWN}
                             height={200}
+                            textareaProps={{ "aria-label": title }}
                             visibleDragbar={false}
                         />
                     </div>
@@ -91,46 +127,33 @@ const CharterSection = ({ title, content, onSave }) => {
 // ========================================
 // Charter Info Card (sponsor, PM, objectives)
 // ========================================
-const CharterInfoCard = ({ charter, onSave }) => {
+const CharterInfoCard = ({ projectId, charter, onSave }) => {
     const { t } = useTranslation();
-    const [editing, setEditing] = useState(false);
-    const [sponsor, setSponsor] = useState(charter?.sponsor || '');
-    const [pm, setPm] = useState(charter?.projectManager || '');
-    const [objectives, setObjectives] = useState(charter?.objectives || '');
+    const { draft, edit, type, save, cancel } = useCharterDraft(projectId, 'info', onSave);
+    const editing = draft !== null;
 
-    useEffect(() => {
-        setSponsor(charter?.sponsor || '');
-        setPm(charter?.projectManager || '');
-        setObjectives(charter?.objectives || '');
-    }, [charter]);
-
-    const handleSave = () => {
-        onSave({ sponsor, projectManager: pm, objectives });
-        setEditing(false);
-    };
+    const open = () => edit({ sponsor: charter?.sponsor || '', projectManager: charter?.projectManager || '', objectives: charter?.objectives || '' });
 
     return (
         <div className="card shadow-sm border mb-3">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 className="mb-0 fw-bold">{t('Project Charter')}</h6>
-                <button className="btn btn-sm btn-link text-primary text-decoration-none" onClick={() => editing ? handleSave() : setEditing(true)}>
-                    {editing ? t('Save') : t('Edit')}
-                </button>
+                <h3>{t('Project Charter')}</h3>
+                <CharterActions editing={editing} onEdit={open} onSave={save} onCancel={cancel} />
             </div>
             <div className="card-body">
                 {editing ? (
                     <div className="row g-3">
                         <div className="col-md-6">
                             <label className="form-label small fw-semibold">{t('Sponsor')}</label>
-                            <input aria-label={t('Sponsor')} type="text" className="form-control form-control-sm" value={sponsor} onChange={e => setSponsor(e.target.value)} />
+                            <input aria-label={t('Sponsor')} type="text" className="form-control form-control-sm" value={draft.sponsor} onChange={e => type({ sponsor: e.target.value })} />
                         </div>
                         <div className="col-md-6">
                             <label className="form-label small fw-semibold">{t('Project Manager')}</label>
-                            <input aria-label={t('Project Manager')} type="text" className="form-control form-control-sm" value={pm} onChange={e => setPm(e.target.value)} />
+                            <input aria-label={t('Project Manager')} type="text" className="form-control form-control-sm" value={draft.projectManager} onChange={e => type({ projectManager: e.target.value })} />
                         </div>
                         <div className="col-12">
                             <label className="form-label small fw-semibold">{t('Objectives')}</label>
-                            <textarea aria-label={t('Objectives')} className="form-control form-control-sm" rows={3} value={objectives} onChange={e => setObjectives(e.target.value)} />
+                            <textarea aria-label={t('Objectives')} className="form-control form-control-sm" rows={3} value={draft.objectives} onChange={e => type({ objectives: e.target.value })} />
                         </div>
                     </div>
                 ) : (
@@ -177,10 +200,10 @@ const RiskWidget = ({ risks, onCreate, onDelete }) => {
     return (
         <div className="card shadow-sm border h-100">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 className="mb-0"><i className="bi bi-exclamation-triangle me-1"></i>{t('Risks')}</h6>
+                <h3><i className="bi bi-exclamation-triangle me-1"></i>{t('Risks')}</h3>
                 <div className="d-flex align-items-center gap-2">
-                    <span className="badge bg-danger">{risks.length}</span>
-                    <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowForm(!showForm)}>
+                    <span className="jl-count">{risks.length}</span>
+                    <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary jl-icon-btn" onClick={() => setShowForm(!showForm)}>
                         <i className="bi bi-plus-lg"></i>
                     </button>
                 </div>
@@ -223,7 +246,7 @@ const RiskWidget = ({ risks, onCreate, onDelete }) => {
                                     <small className="text-muted ms-1">{labelOnly(t('I'))}</small><SeverityBadge level={risk.impact} />
                                 </div>
                             </div>
-                            <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => onDelete(risk.id)}>
+                            <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => onDelete(risk)}>
                                 <i className="bi bi-trash"></i>
                             </button>
                         </div>
@@ -260,8 +283,8 @@ const DeliverablesWidget = ({ deliverables, onCreate, onDelete, onUpdate }) => {
     return (
         <div className="card shadow-sm border h-100">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 className="mb-0"><i className="bi bi-box-seam me-1"></i>{t('Key Deliverables')}</h6>
-                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowForm(!showForm)}>
+                <h3><i className="bi bi-box-seam me-1"></i>{t('Key Deliverables')}</h3>
+                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary jl-icon-btn" onClick={() => setShowForm(!showForm)}>
                     <i className="bi bi-plus-lg"></i>
                 </button>
             </div>
@@ -279,21 +302,21 @@ const DeliverablesWidget = ({ deliverables, onCreate, onDelete, onUpdate }) => {
                             <div className="flex-grow-1 me-2">
                                 <span className={`d-block ${d.progress >= 100 ? 'text-decoration-line-through text-muted' : ''}`}>{d.name}</span>
                                 <div className="d-flex align-items-center gap-2 mt-1">
-                                    <span className={`badge bg-${riskStatusColor(d.riskStatus)} bg-opacity-75`} style={{ fontSize: '0.75rem' }}>
-                                        {d.riskStatus || 'OK'}
-                                    </span>
-                                    {d.dueDate && <small className="text-muted"><i className="bi bi-calendar3 me-1"></i>{d.dueDate}</small>}
+                                    <StatusChip tone={riskStatusColor(d.riskStatus)}>
+                                        {{ AT_RISK: t('At Risk'), BLOCKED: t('Blocked') }[d.riskStatus] || t('On Track')}
+                                    </StatusChip>
+                                    {d.dueDate && <small className="text-muted"><i className="bi bi-calendar3 me-1" aria-hidden="true"></i>{dayLabel(d.dueDate.slice(0, 10))}</small>}
                                 </div>
                             </div>
                             <div className="d-flex align-items-center gap-1">
-                                <select aria-label={t("Risk status")} className="form-select form-select-sm" style={{ width: '5rem', fontSize: '0.75rem' }}
+                                <select aria-label={t("Risk status")} className="form-select form-select-sm" style={{ width: '5rem', fontSize: 'var(--font-size-xs)' }}
                                     value={d.riskStatus || 'OK'}
                                     onChange={e => onUpdate(d.id, { riskStatus: e.target.value })}>
-                                    <option value="OK">OK</option>
+                                    <option value="OK">{t('On Track')}</option>
                                     <option value="AT_RISK">{t('At Risk')}</option>
                                     <option value="BLOCKED">{t('Blocked')}</option>
                                 </select>
-                                <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => onDelete(d.id)}>
+                                <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => onDelete(d)}>
                                     <i className="bi bi-x"></i>
                                 </button>
                             </div>
@@ -302,7 +325,7 @@ const DeliverablesWidget = ({ deliverables, onCreate, onDelete, onUpdate }) => {
                             <div className="progress flex-grow-1" style={{ height: '0.375rem' }}>
                                 <div className="progress-bar bg-primary" style={{ width: `${d.progress || 0}%` }}></div>
                             </div>
-                            <input aria-label={t("Progress")} type="number" className="form-control form-control-sm" style={{ width: '3.4375rem', fontSize: '0.75rem' }}
+                            <input aria-label={t("Progress")} type="number" className="form-control form-control-sm" style={{ width: '3.4375rem', fontSize: 'var(--font-size-xs)' }}
                                 min={0} max={100} value={d.progress || 0}
                                 onChange={e => onUpdate(d.id, { progress: parseInt(e.target.value) || 0 })} />
                             <small className="text-muted">%</small>
@@ -338,8 +361,8 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
         } catch (e) { toast.error(t('Error creating')); }
     };
 
-    const handleDeleteOkr = async (okrId) => {
-        const confirmed = await modal.confirm({ title: t('Delete?') });
+    const handleDeleteOkr = async ({ id: okrId, objective }) => {
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name: objective }), danger: true, confirmLabel: t("Delete") });
         if (!confirmed) return;
         try {
             await librepm.okrsDelete(projectId, okrId);
@@ -363,7 +386,9 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
         } catch (e) { toast.error(t('Error saving')); }
     };
 
-    const handleDeleteKr = async (okrId, metricId) => {
+    const handleDeleteKr = async (okrId, { id: metricId, name }) => {
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name }), danger: true, confirmLabel: t("Delete") });
+        if (!confirmed) return;
         try {
             await librepm.okrsDeleteKeyResult(projectId, okrId, metricId);
             onReload();
@@ -373,8 +398,8 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
     return (
         <div className="card shadow-sm border mb-3">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 className="mb-0"><i className="bi bi-bullseye me-1"></i>{t('OKRs')}</h6>
-                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowNewOkr(!showNewOkr)}>
+                <h3><i className="bi bi-bullseye me-1"></i>{t('OKRs')}</h3>
+                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary jl-icon-btn" onClick={() => setShowNewOkr(!showNewOkr)}>
                     <i className="bi bi-plus-lg"></i>
                 </button>
             </div>
@@ -405,7 +430,7 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
                                 <button className="btn btn-sm btn-link text-primary p-0" onClick={() => setShowNewKr(showNewKr === okr.id ? null : okr.id)} title={t('Add Key Result')}>
                                     <i className="bi bi-plus-circle"></i>
                                 </button>
-                                <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => handleDeleteOkr(okr.id)}>
+                                <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => handleDeleteOkr(okr)}>
                                     <i className="bi bi-trash"></i>
                                 </button>
                             </div>
@@ -437,15 +462,15 @@ const OkrWidget = ({ okrs, projectId, onReload }) => {
                                 {okr.keyResults.map(kr => (
                                     <div key={kr.id} className="d-flex align-items-center gap-2 py-1 border-top">
                                         <small className="flex-grow-1 text-muted">{kr.name}</small>
-                                        <input aria-label={kr.name} type="number" className="form-control form-control-sm" style={{ width: '4.0625rem', fontSize: '0.75rem' }}
+                                        <input aria-label={kr.name} type="number" className="form-control form-control-sm" style={{ width: '4.0625rem', fontSize: 'var(--font-size-xs)' }}
                                             key={`${kr.id}:${kr.currentValue}`} defaultValue={kr.currentValue || 0}
                                             onBlur={e => handleUpdateKrValue(okr.id, kr.id, e.target.value)} />
                                         <small className="text-muted">/ {kr.targetValue} {kr.unit}</small>
                                         <div className="progress" style={{ width: '3.75rem', height: '0.25rem' }}>
                                             <div className="progress-bar bg-success" style={{ width: `${Math.min(100, kr.achievementPercentage || 0)}%` }}></div>
                                         </div>
-                                        <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-link btn-sm text-danger p-0" onClick={() => handleDeleteKr(okr.id, kr.id)}>
-                                            <i className="bi bi-x-circle" style={{ fontSize: '0.75rem' }}></i>
+                                        <button type="button" aria-label={t("Delete {{name}}", { name: kr.name })} title={t("Delete {{name}}", { name: kr.name })} className="btn btn-link btn-sm text-danger p-0" onClick={() => handleDeleteKr(okr.id, kr)}>
+                                            <i className="bi bi-x-circle" style={{ fontSize: 'var(--font-size-xs)' }}></i>
                                         </button>
                                     </div>
                                 ))}
@@ -483,7 +508,7 @@ const BaselineWidget = ({ projectId, variance, onReload }) => {
         try {
             const data = await librepm.baselinesList(projectId);
             setBaselines(data || []);
-        } catch (e) { /* ignore */ }
+        } catch { loadFailed(); }
     }, [projectId]);
 
     useEffect(() => {
@@ -501,8 +526,8 @@ const BaselineWidget = ({ projectId, variance, onReload }) => {
         } catch (e) { toast.error(t('Error creating')); }
     };
 
-    const handleDelete = async (id) => {
-        const confirmed = await modal.confirm({ title: t('Delete?') });
+    const handleDelete = async ({ id, name }) => {
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name }), danger: true, confirmLabel: t("Delete") });
         if (!confirmed) return;
         try {
             await librepm.baselinesDelete(projectId, id);
@@ -524,8 +549,8 @@ const BaselineWidget = ({ projectId, variance, onReload }) => {
     return (
         <div className="card shadow-sm border mb-3">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                <h6 className="mb-0"><i className="bi bi-bookmarks me-1"></i>{t('Baselines')}</h6>
-                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary py-0 px-1" onClick={() => setShowCreate(!showCreate)}>
+                <h3><i className="bi bi-bookmarks me-1"></i>{t('Baselines')}</h3>
+                <button aria-label={t("Add")} title={t("Add")} className="btn btn-sm btn-outline-primary jl-icon-btn" onClick={() => setShowCreate(!showCreate)}>
                     <i className="bi bi-plus-lg"></i>
                 </button>
             </div>
@@ -571,7 +596,7 @@ const BaselineWidget = ({ projectId, variance, onReload }) => {
                                 <small className="fw-semibold">{b.name}</small>
                                 <small className="text-muted d-block">{b.snapshotDate ? new Date(b.snapshotDate).toLocaleDateString(localeTag()) : ''} - {b.taskSnapshots?.length || 0} {t('tasks')}</small>
                             </div>
-                            <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => handleDelete(b.id)}>
+                            <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-link text-danger p-0" onClick={() => handleDelete(b)}>
                                 <i className="bi bi-trash"></i>
                             </button>
                         </div>
@@ -606,19 +631,15 @@ const StatsRow = ({ dashboard }) => {
     ];
 
     return (
-        <div className="row g-3 mb-4">
-            {stats.map((s, i) => (
-                <div className="col-md-3 col-6" key={i}>
-                    <div className="card shadow-sm border h-100">
-                        <div className="card-body d-flex align-items-center gap-3 py-3">
-                            <div className={`rounded-circle bg-${s.color} bg-opacity-10 d-flex align-items-center justify-content-center`} style={{ width: "2.75rem", height: "2.75rem" }}>
-                                <i className={`bi ${s.icon} fs-5 text-${s.color}`}></i>
-                            </div>
-                            <div>
-                                <div className="fw-bold fs-5">{s.value}</div>
-                                <small className="text-muted">{s.label}</small>
-                            </div>
-                        </div>
+        <div className="charter-stats">
+            {stats.map((s) => (
+                <div className="card charter-stat" key={s.label}>
+                    <span className={`charter-stat-icon bg-${s.color} bg-opacity-10`} aria-hidden="true">
+                        <i className={`bi ${s.icon} text-${s.color}`}></i>
+                    </span>
+                    <div>
+                        <p className="charter-stat-value">{s.value}</p>
+                        <p className="small text-muted mb-0">{s.label}</p>
                     </div>
                 </div>
             ))}
@@ -641,15 +662,28 @@ export default function ChartPage({ shell }) {
     const [okrs, setOkrs] = useState([]);
     const [variance, setVariance] = useState(null);
 
+    const [readFailed, setReadFailed] = useState(false);
+    const requestedProject = useRef(null);
+    const shownProject = useRef(null);
+
     const loadData = useCallback(async () => {
-        if (!shell?.currentProject) {
+        const projectId = shell?.currentProject?.id;
+        // Reading the project on screen again leaves the page as it is: a section may be being written.
+        const first = shownProject.current !== projectId;
+        if (first) setLoading(true);
+        requestedProject.current = projectId;
+        if (!projectId) {
             setLoading(false);
             return;
         }
+        // An answer that comes after another project was chosen would put its charter in the wrong one.
+        const outdated = () => requestedProject.current !== projectId;
         try {
-            setLoading(true);
-            const projectId = shell.currentProject.id;
+            setReadFailed(false);
+            await charterTexts.sent();
             const data = await librepm.executiveDashboard(projectId);
+            if (outdated()) return;
+            shownProject.current = projectId;
             setDashboard(data || {});
             setCharter(data?.charter || {});
             setRisks(data?.risks || []);
@@ -660,26 +694,33 @@ export default function ChartPage({ shell }) {
             console.error("Error loading dashboard", e);
             // Fallback: load individual endpoints
             try {
-                const projectId = shell.currentProject.id;
-                const [charterData, risksList, deliverablesList, okrsList] = await Promise.all([
-                    librepm.projectCharterGet(projectId).catch(() => ({})),
-                    librepm.projectRisksList(projectId).catch(() => []),
-                    librepm.projectDeliverablesList(projectId).catch(() => []),
-                    librepm.okrsList(projectId).catch(() => []),
+                const [charterData, risksList, deliverablesList, okrsList, latestVar] = await Promise.all([
+                    // 404: no charter yet. Any other failure stops here: a charter shown empty would be saved empty.
+                    librepm.projectCharterGet(projectId).catch((error) => { if (error.status !== 404) throw error; }),
+                    librepm.projectRisksList(projectId).catch(orEmpty([])),
+                    librepm.projectDeliverablesList(projectId).catch(orEmpty([])),
+                    librepm.okrsList(projectId).catch(orEmpty([])),
+                    librepm.baselinesLatestVariance(projectId).catch(orEmpty(null)),
                 ]);
+                if (outdated()) return;
+                shownProject.current = projectId;
+                // Without the summary its figures are left out: zeros would pass for real ones.
+                setDashboard(null);
+                loadFailed();
                 setCharter(charterData || {});
                 setRisks(risksList || []);
                 setDeliverables(deliverablesList || []);
                 setOkrs(okrsList || []);
-                const latestVar = await librepm.baselinesLatestVariance(projectId).catch(() => null);
                 setVariance(latestVar);
-            } catch (fallbackErr) {
-                toast.error(t("Error loading dashboard"));
+            } catch {
+                if (outdated()) return;
+                if (first) setReadFailed(true);
+                else loadFailed();
             }
         } finally {
-            setLoading(false);
+            if (!outdated()) setLoading(false);
         }
-    }, [shell?.currentProject, t]);
+    }, [shell?.currentProject]);
 
     // Load data when project changes
     useEffect(() => {
@@ -697,14 +738,14 @@ export default function ChartPage({ shell }) {
                         if (e.target.value === "__SELECT__") {
                             shell?.navigate?.("menu");
                         } else {
-                            const project = shell?.projects?.find(p => p.id === e.target.value);
+                            const project = shell?.readableProjects?.find(p => p.id === e.target.value);
                             shell?.setCurrentProject?.(project);
                         }
                     }}
                     style={{ width: "12.5rem" }}
                 >
                     <option value="__SELECT__">{t("Select project...")}</option>
-                    {shell?.projects?.map((p) => (
+                    {shell?.readableProjects?.map((p) => (
                         <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                 </select>
@@ -712,6 +753,7 @@ export default function ChartPage({ shell }) {
                     className="btn btn-sm btn-outline-secondary"
                     onClick={loadData}
                     title={t("Refresh")}
+                    aria-label={t("Refresh")}
                 >
                     <i className="bi bi-arrow-clockwise"></i>
                 </button>
@@ -725,23 +767,17 @@ export default function ChartPage({ shell }) {
 
     const projectId = shell?.currentProject?.id;
 
-    // Charter handlers
-    const handleUpdateCharter = async (field, value) => {
+    /** Saves the fields that changed; the server keeps the others. False when they could not be saved. */
+    const handleUpdateCharter = async (id, fields) => {
         try {
-            const updated = { ...charter, [field]: value };
-            await librepm.projectCharterUpdate(projectId, updated);
-            setCharter(updated);
+            await charterTexts.save(id);
+            if (requestedProject.current === projectId) setCharter((previous) => ({ ...previous, ...fields }));
             toast.success(t("Saved"));
-        } catch (e) { toast.error(t("Error saving")); }
-    };
-
-    const handleUpdateCharterFields = async (fields) => {
-        try {
-            const updated = { ...charter, ...fields };
-            await librepm.projectCharterUpdate(projectId, updated);
-            setCharter(updated);
-            toast.success(t("Saved"));
-        } catch (e) { toast.error(t("Error saving")); }
+            return true;
+        } catch (e) {
+            toast.error(labelled(t("Error saving"), e.message));
+            return false;
+        }
     };
 
     // Risk handlers
@@ -752,10 +788,12 @@ export default function ChartPage({ shell }) {
         } catch (e) { toast.error(t("Error creating")); }
     };
 
-    const handleDeleteRisk = async (id) => {
-        const confirmed = await modal.confirm({ title: t("Delete?") });
+    const handleDeleteRisk = async ({ id, description }) => {
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name: description }), danger: true, confirmLabel: t("Delete") });
         if (!confirmed) return;
-        await librepm.projectRisksDelete(projectId, id).catch(() => {});
+        try {
+            await librepm.projectRisksDelete(projectId, id);
+        } catch (e) { toast.error(labelled(t("Error"), e.message)); }
         loadData();
     };
 
@@ -767,10 +805,12 @@ export default function ChartPage({ shell }) {
         } catch (e) { toast.error(t("Error creating")); }
     };
 
-    const handleDeleteDeliverable = async (id) => {
-        const confirmed = await modal.confirm({ title: t("Delete?") });
+    const handleDeleteDeliverable = async ({ id, name }) => {
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name }), danger: true, confirmLabel: t("Delete") });
         if (!confirmed) return;
-        await librepm.projectDeliverablesDelete(projectId, id).catch(() => {});
+        try {
+            await librepm.projectDeliverablesDelete(projectId, id);
+        } catch (e) { toast.error(labelled(t("Error"), e.message)); }
         loadData();
     };
 
@@ -783,44 +823,41 @@ export default function ChartPage({ shell }) {
 
     if (!shell?.currentProject) return <div className="text-center py-5 text-muted">{t("Select a project")}</div>;
     if (loading) return <div className="text-center py-5"><div className="spinner-border text-primary"></div></div>;
+    if (readFailed) return <div className="alert alert-danger" role="alert">{t("Error loading dashboard")}<button type="button" className="btn btn-sm btn-outline-danger ms-3" onClick={loadData}>{t("Retry")}</button></div>;
 
     return (
-        <div className="container-fluid p-4 h-100 overflow-auto bg-light">
+        <div className="charter-page">
             {/* Header */}
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <div className="d-flex align-items-center gap-3">
                     <div>
-                        <h4 className="mb-0">{shell.currentProject.name}</h4>
-                        <p className="text-muted small mb-0">{t("Executive Dashboard & Charter")}</p>
+                        <h2 className="h4 mb-0">{shell.currentProject.name}</h2>
                     </div>
-                    {dashboard.projectStatus && <StatusBadge status={dashboard.projectStatus} />}
+                    {dashboard?.projectStatus && <StatusBadge status={dashboard.projectStatus} />}
                 </div>
-                <button className="btn btn-outline-secondary btn-sm" onClick={loadData}>
-                    <i className="bi bi-arrow-clockwise me-1"></i> {t("Refresh")}
-                </button>
             </div>
 
             {/* Stats Row */}
-            <StatsRow dashboard={dashboard} />
+            {dashboard && <StatsRow dashboard={dashboard} />}
 
-            <div className="row g-3">
+            <div className="charter-columns">
                 {/* Left Column */}
-                <div className="col-lg-8">
+                <div>
                     {/* Charter Info (Sponsor, PM, Objectives) */}
-                    <CharterInfoCard charter={charter} onSave={handleUpdateCharterFields} />
+                    <CharterInfoCard projectId={projectId} charter={charter} onSave={handleUpdateCharter} />
 
                     {/* Problem Statement */}
                     <CharterSection
                         title={t("Goals / Problem Statement")}
                         content={charter.problemStatement}
-                        onSave={(val) => handleUpdateCharter('problemStatement', val)}
+                        projectId={projectId} field="problemStatement" onSave={handleUpdateCharter}
                     />
 
                     {/* Business Case */}
                     <CharterSection
                         title={t("Business Case")}
                         content={charter.businessCase}
-                        onSave={(val) => handleUpdateCharter('businessCase', val)}
+                        projectId={projectId} field="businessCase" onSave={handleUpdateCharter}
                     />
 
                     {/* OKRs */}
@@ -831,7 +868,7 @@ export default function ChartPage({ shell }) {
                 </div>
 
                 {/* Right Column */}
-                <div className="col-lg-4">
+                <div>
                     {/* Risks */}
                     <div className="mb-3">
                         <RiskWidget
@@ -854,7 +891,7 @@ export default function ChartPage({ shell }) {
                     {/* Team Summary */}
                     <div className="card shadow-sm border mb-3">
                         <div className="card-header bg-white d-flex justify-content-between align-items-center">
-                            <h6 className="mb-0"><i className="bi bi-people me-1"></i>{t("Team")}</h6>
+                            <h3><i className="bi bi-people me-1"></i>{t("Team")}</h3>
                             <button className="btn btn-sm btn-link" onClick={() => shell.navigate('team')}>
                                 {t("Manage")}
                             </button>

@@ -102,6 +102,7 @@ test('field changes are listed with old and new value, and a relation can be rem
     const relations = reopened.getByRole('region', { name: 'Relazioni' });
     await expect(relations.getByRole('listitem')).toContainText('Correlato a');
     await relations.getByRole('button', { name: `Rimuovi la relazione con ${other.title}`, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Rimuovere questa relazione?' }).getByRole('button', { name: 'Rimuovi', exact: true }).click();
     await expect(relations.getByText('Nessuna relazione')).toBeVisible();
 
     await reopened.getByRole('button', { name: 'Cronologia', exact: true }).click();

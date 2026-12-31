@@ -42,7 +42,7 @@ O painel **Precisão das estimativas** compara o esforço estimado das tarefas c
 *   Com **Todos os projetos**, o gráfico mostra o desvio médio (%) por projeto (até 5 projetos).
 *   Com um **projeto específico**, o gráfico mostra as 5 tarefas mais subestimadas, comparando os minutos estimados e reais.
 
-Só são contabilizadas as tarefas com esforço estimado, nos projetos de que é **proprietário**. Se não houver dados, lerá «Não há dados de estimativas disponíveis.»
+Só são contabilizadas as tarefas com esforço estimado e horas registadas, nos projetos que pode ver. Se não houver dados, lerá «Não há dados de estimativas disponíveis.»
 
 ---
 
@@ -52,7 +52,7 @@ O painel **Desvio do esforço** lista, para cada tarefa estimada do projeto, as 
 *    vermelho: acima de +20%.
 *    amarelo: de 0 a +20%.
 *    verde: pelo menos 10% abaixo da estimativa.
-*   cinzento: dentro do previsto.
+*   cinzento: dentro do previsto, ou **Sem horas** se a tarefa ainda não tiver tempo registado.
 
 Se o projeto não tiver tarefas estimadas, lerá «Ainda não há tarefas estimadas». Este painel requer um projeto selecionado.
 

@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const { annotation, uninstallCommand, withoutJava } = createRequire(import.meta.url)("../scripts/installed-smoke.cjs");
 
@@ -28,4 +30,24 @@ test("Windows and macOS packages are started before they are offered for downloa
     assert.ok(smoke > workflow.indexOf("- name: Build & Package Electron App"));
     assert.ok(smoke < workflow.indexOf("- name: Upload Desktop Artifacts"));
     assert.match(workflow.slice(0, smoke).split("- name:").at(-1), /if: runner\.os != 'Linux'/);
+});
+
+test("the server for AI assistants is asked as an assistant does, and a refusal is a failure", async () => {
+    const { askAssistantServer } = createRequire(import.meta.url)("../scripts/installed-smoke.cjs");
+    const api = createServer((request, response) => {
+        const allowed = request.headers.authorization === "Bearer lpm_good";
+        response.writeHead(allowed ? 200 : 401, { "Content-Type": "application/json" });
+        response.end(JSON.stringify(!allowed ? { error: "UNAUTHORIZED", message: "Unknown token" } : request.url.endsWith("/me") ? { displayName: "Ada", scopes: ["projects:read"] } : []));
+    });
+    await new Promise((resolve) => api.listen(0, "127.0.0.1", resolve));
+    const launch = (token) => ({
+        command: process.execPath, args: [fileURLToPath(new URL("../electron/mcp-server.cjs", import.meta.url))],
+        env: { LIBREPM_API_URL: `http://127.0.0.1:${api.address().port}/api/local/v1/`, LIBREPM_TOKEN: token },
+    });
+    try {
+        assert.deepEqual(await askAssistantServer(launch("lpm_good")), ["whoami", "list_projects", "get_project"]);
+        await assert.rejects(askAssistantServer(launch("lpm_bad")), /Assistants' server, tools\/(list|call)/);
+    } finally {
+        api.close();
+    }
 });

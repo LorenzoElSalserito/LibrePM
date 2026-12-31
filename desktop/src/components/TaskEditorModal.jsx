@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import MDEditor from "@uiw/react-md-editor";
 import { SAFE_MARKDOWN } from "../utils/markdown.js";
-import { markdownCommands, markdownExtraCommands } from "./markdownToolbar.js";
-import DatePicker from "react-datepicker";
+import { useMarkdownToolbar } from "./markdownToolbar.js";
 import { format, parseISO } from "date-fns";
-import "react-datepicker/dist/react-datepicker.css";
 import { useDropzone } from "react-dropzone";
 import { toast } from "react-toastify";
 import PortalModal from "./PortalModal.jsx";
+import DateField from "./DateField.jsx";
+import ActionMenu from "./ActionMenu.jsx";
 import { librepm } from "@api/librepm.js";
 import { useTranslation } from 'react-i18next';
 import { useWorkflow } from "../hooks/useWorkflow.js";
@@ -20,12 +20,14 @@ import TaskRelationsPanel from "./TaskRelationsPanel.jsx";
 import { TASK_TYPES, transitionAllowed } from "../utils/board.js";
 import TaskPredecessorsPanel from "./TaskPredecessorsPanel.jsx";
 import { activityText } from "../utils/task-activity.js";
-import { localeTag, labelled } from "../utils/format.js";
+import { fileSize, localeTag, labelled } from "../utils/format.js";
 import { remainingHours } from "../utils/time-tracking.js";
 import WatchButton from "./collab/WatchButton.jsx";
 import TaskCodeSection from "./code/TaskCodeSection.jsx";
 import TaskPluginsPanel from "./TaskPluginsPanel.jsx";
+import { priorityLabel, statusLabel } from "../utils/status-labels.js";
 import { pluginsForTask } from "../utils/form-fields.js";
+import { loadFailed, orEmpty } from "../utils/load-failed.js";
 
 const readDate = value => value ? (value instanceof Date ? value : parseISO(value)) : null;
 const nullableFields = ["deadline", "plannedStart", "plannedFinish", "actualStart", "actualEnd", "estimatedEffort", "estimatedEffortHours", "actualEffortHours", "progress"];
@@ -41,6 +43,7 @@ export default function TaskEditorModal({
                                             defaults = null   // { plannedStart, plannedFinish, deadline } for pre-filling new tasks
                                         }) {
     const { t, i18n } = useTranslation();
+    const markdownToolbar = useMarkdownToolbar();
     const { statuses, priorities, transitions, getStatusByName, getPriorityByName } = useWorkflow();
     const modal = useModal();
 
@@ -129,7 +132,7 @@ export default function TaskEditorModal({
         let live = true;
         librepm.projectPlugins(projectId)
             .then((choices) => { if (live) setProjectPlugins(choices.plugins.filter((entry) => entry.enabled).map((entry) => entry.plugin)); })
-            .catch(() => { if (live) setProjectPlugins([]); });
+            .catch((error) => { orEmpty()(error); if (live) setProjectPlugins([]); });
         return () => { live = false; };
     }, [task?.id, projectId]);
     const savedType = task?.type || "TASK";
@@ -218,6 +221,7 @@ export default function TaskEditorModal({
             setActivityLog(activity || []);
         } catch (e) {
             console.error("Error loading history:", e);
+            loadFailed();
         } finally {
             setLoadingHistory(false);
         }
@@ -231,6 +235,7 @@ export default function TaskEditorModal({
             setTaskNotes(notes);
         } catch (e) {
             console.error("[TaskEditor] Could not load the notes:", e);
+            loadFailed();
         } finally {
             setLoadingNotes(false);
         }
@@ -269,12 +274,13 @@ export default function TaskEditorModal({
                     }
                 } catch (e) {
                     console.error("Failed to load project members", e);
+                    orEmpty()(e);
                 }
             };
             loadMembers();
-            librepm.sprintsList(projectId).then((list) => { if (!cancelled) setSprints(Array.isArray(list) ? list : []); }).catch(() => {});
-            librepm.versionsList(projectId).then((list) => { if (!cancelled) setVersions(Array.isArray(list) ? list : []); }).catch(() => {});
-            librepm.projectsGet(projectId).then((project) => { if (!cancelled) setEnabledTypes(project?.enabledTaskTypes || []); }).catch(() => {});
+            librepm.sprintsList(projectId).then((list) => { if (!cancelled) setSprints(Array.isArray(list) ? list : []); }).catch(orEmpty());
+            librepm.versionsList(projectId).then((list) => { if (!cancelled) setVersions(Array.isArray(list) ? list : []); }).catch(orEmpty());
+            librepm.projectsGet(projectId).then((project) => { if (!cancelled) setEnabledTypes(project?.enabledTaskTypes || []); }).catch(orEmpty());
         }
         return () => { cancelled = true; };
     }, [show, projectId, task]);
@@ -372,10 +378,11 @@ export default function TaskEditorModal({
         }
     };
 
-    const handleDeleteNote = async (noteId) => {
+    const handleDeleteNote = async ({ id: noteId, content }) => {
         const confirmed = await modal.confirm({
-            title: t("Delete this note?"),
-            message: t("Are you sure you want to delete this note? This action is irreversible.")
+            title: t("Delete this note?"), name: content.length > 120 ? `${content.slice(0, 120)}…` : content,
+            message: t("Are you sure you want to delete this note? This action is irreversible."),
+            danger: true, confirmLabel: t("Delete"),
         });
         if (!confirmed) return;
         try {
@@ -448,7 +455,7 @@ export default function TaskEditorModal({
         setEstimatedEffort(e.target.value);
     };
 
-    const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    const { getRootProps, getInputProps, isDragActive, open: chooseFiles } = useDropzone({
         onDrop: (acceptedFiles) => {
             setUploadedFiles((prev) => [...prev, ...acceptedFiles]);
         },
@@ -456,6 +463,8 @@ export default function TaskEditorModal({
             toast.error(labelled(t("Upload failed"), `${file.name} — ${t("File too large (max 50 MB)")}`))),
         multiple: true,
         maxSize: MAX_ATTACHMENT_BYTES,
+        noClick: true,
+        noKeyboard: true,
         disabled: isSubmitting,
     });
 
@@ -843,8 +852,8 @@ export default function TaskEditorModal({
                                         onChange={(e) => setStatusId(e.target.value)}
                                     >
                                         {statuses.filter(s => !task?.statusId || transitionAllowed(transitions, taskType, task.statusId, s.id)).map(s => (
-                                            <option key={s.id} value={s.id} style={{ color: s.color }}>
-                                                {s.name}
+                                            <option key={s.id} value={s.id}>
+                                                {statusLabel(t, s.name)}
                                             </option>
                                         ))}
                                     </select>
@@ -858,8 +867,8 @@ export default function TaskEditorModal({
                                         onChange={(e) => setPriorityId(e.target.value)}
                                     >
                                         {priorities.map(p => (
-                                            <option key={p.id} value={p.id} style={{ color: p.color }}>
-                                                {p.name}
+                                            <option key={p.id} value={p.id}>
+                                                {priorityLabel(t, p.name)}
                                             </option>
                                         ))}
                                     </select>
@@ -868,13 +877,11 @@ export default function TaskEditorModal({
                                 <div className="col-md-3">
                                     <label htmlFor="task-deadline" className="form-label fw-bold">{t("Deadline")}</label>
                                     <div className="d-block">
-                                        <DatePicker id="task-deadline"
+                                        <DateField id="task-deadline"
                                             selected={deadline}
                                             onChange={(date) => setDeadline(date)}
-                                            dateFormat="dd/MM/yyyy"
                                             placeholderText={t("Select date")}
                                             className="form-control w-100"
-                                            isClearable
                                         />
                                     </div>
                                 </div>
@@ -906,7 +913,7 @@ export default function TaskEditorModal({
                             {/* Row: Type, Planned Start, Planned Finish, Estimated Effort */}
                             <div className="row mb-3 bg-light p-2 rounded border">
                                 <div className="col-12 mb-2">
-                                    <small className="text-muted text-uppercase fw-bold" style={{fontSize: '0.75rem'}}>
+                                    <small className="text-muted text-uppercase fw-bold" style={{fontSize: 'var(--font-size-xs)'}}>
                                         {t("Planning & Gantt")}
                                     </small>
                                 </div>
@@ -929,15 +936,12 @@ export default function TaskEditorModal({
                                 <div className="col-md-3">
                                     <label htmlFor="task-planned-start" className="form-label fw-bold small">{t("Planned Start")}</label>
                                     <div className="d-block">
-                                        <DatePicker id="task-planned-start"
+                                        <DateField id="task-planned-start"
                                             selected={plannedStart}
                                             onChange={handlePlannedStartChange}
-                                            dateFormat="dd/MM/yyyy HH:mm"
-                                            timeFormat="HH:mm"
                                             showTimeSelect
                                             placeholderText={t("Start Date")}
                                             className="form-control form-control-sm w-100"
-                                            isClearable
                                         />
                                     </div>
                                 </div>
@@ -946,16 +950,13 @@ export default function TaskEditorModal({
                                     <label htmlFor="task-planned-finish" className="form-label fw-bold small">{t("Planned Finish")}</label>
                                     <div className="d-block">
                                         {taskType !== "MILESTONE" ? (
-                                            <DatePicker id="task-planned-finish"
+                                            <DateField id="task-planned-finish"
                                                 selected={plannedFinish}
                                                 onChange={handlePlannedFinishChange}
-                                                dateFormat="dd/MM/yyyy HH:mm"
-                                                timeFormat="HH:mm"
                                                 showTimeSelect
                                                 placeholderText={t("End Date")}
                                                 className={`form-control form-control-sm w-100 ${errors.dates ? "is-invalid" : ""}`}
                                                 minDate={plannedStart}
-                                                isClearable
                                             />
                                         ) : (
                                             <input aria-label={t("Planned start")} 
@@ -973,7 +974,7 @@ export default function TaskEditorModal({
                                     <label htmlFor="task-estimated-effort" className="form-label fw-bold small">
                                         {t("Estimated Effort")}
                                         {!effortManual && estimatedEffort && taskType !== "MILESTONE" && (
-                                            <i className="bi bi-calculator ms-1 text-info" title={t("Auto-calculated from dates")} style={{fontSize: '0.75rem'}}></i>
+                                            <i className="bi bi-calculator ms-1 text-info" title={t("Auto-calculated from dates")} style={{fontSize: 'var(--font-size-xs)'}}></i>
                                         )}
                                     </label>
                                     {taskType !== "MILESTONE" ? (
@@ -990,8 +991,8 @@ export default function TaskEditorModal({
                                                 <span className="input-group-text">{t("min")}</span>
                                             </div>
                                             {estimatedEffort && Number(estimatedEffort) >= 480 && (
-                                                <small className="text-muted" style={{fontSize: '0.75rem'}}>
-                                                    {t("≈ {{value}} days (8 h/day)", { count: Number(estimatedEffort) / 480, value: (Number(estimatedEffort) / 480).toFixed(1) })}
+                                                <small className="text-muted" style={{fontSize: 'var(--font-size-xs)'}}>
+                                                    {t("≈ {{value}} days (8 h/day)", { count: Number(estimatedEffort) / 480, value: (Number(estimatedEffort) / 480).toLocaleString(localeTag(), { maximumFractionDigits: 1 }) })}
                                                 </small>
                                             )}
                                         </>
@@ -1043,12 +1044,12 @@ export default function TaskEditorModal({
                             {/* Extended Planning Section (PRD-01-FR-006) — Progressive Disclosure */}
                             <div className="mb-3">
                                 <button type="button" aria-expanded={planningEnabled}
-                                    className="d-flex align-items-center gap-2 border-0 bg-transparent p-0"
+                                    className="d-flex align-items-center gap-2 border-0 bg-transparent p-0 jl-disclosure"
                                     onClick={() => setPlanningEnabled(!planningEnabled)}
                                     style={{ cursor: "pointer" }}
                                 >
                                     <i className={`bi ${planningEnabled ? "bi-chevron-down" : "bi-chevron-right"} text-muted`}></i>
-                                    <small className="text-muted text-uppercase fw-bold" style={{ fontSize: "0.75rem" }}>
+                                    <small className="text-muted text-uppercase fw-bold" style={{ fontSize: "var(--font-size-xs)" }}>
                                         {t("Advanced Planning")}
                                     </small>
                                 </button>
@@ -1056,24 +1057,20 @@ export default function TaskEditorModal({
                                     <div className="row mt-2 bg-light p-2 rounded border">
                                         <div className="col-md-3 mb-2">
                                             <label htmlFor="task-actual-start" className="form-label fw-bold small">{t("Actual Start")}</label>
-                                            <DatePicker id="task-actual-start"
+                                            <DateField id="task-actual-start"
                                                 selected={actualStart}
                                                 onChange={(d) => setActualStart(d)}
-                                                dateFormat="dd/MM/yyyy"
                                                 placeholderText={t("Actual Start")}
                                                 className="form-control form-control-sm w-100"
-                                                isClearable
                                             />
                                         </div>
                                         <div className="col-md-3 mb-2">
                                             <label htmlFor="task-actual-end" className="form-label fw-bold small">{t("Actual End")}</label>
-                                            <DatePicker id="task-actual-end"
+                                            <DateField id="task-actual-end"
                                                 selected={actualEnd}
                                                 onChange={(d) => setActualEnd(d)}
-                                                dateFormat="dd/MM/yyyy"
                                                 placeholderText={t("Actual End")}
                                                 className="form-control form-control-sm w-100"
-                                                isClearable
                                             />
                                         </div>
                                         <div className="col-md-3 mb-2">
@@ -1146,12 +1143,12 @@ export default function TaskEditorModal({
                             {/* Finance Section (PRD-01-FR-006) — Progressive Disclosure */}
                             <div className="mb-3">
                                 <button type="button" aria-expanded={financeEnabled}
-                                    className="d-flex align-items-center gap-2 border-0 bg-transparent p-0"
+                                    className="d-flex align-items-center gap-2 border-0 bg-transparent p-0 jl-disclosure"
                                     onClick={() => setFinanceEnabled(!financeEnabled)}
                                     style={{ cursor: "pointer" }}
                                 >
                                     <i className={`bi ${financeEnabled ? "bi-chevron-down" : "bi-chevron-right"} text-muted`}></i>
-                                    <small className="text-muted text-uppercase fw-bold" style={{ fontSize: "0.75rem" }}>
+                                    <small className="text-muted text-uppercase fw-bold" style={{ fontSize: "var(--font-size-xs)" }}>
                                         {t("Finance Context")}
                                     </small>
                                 </button>
@@ -1294,10 +1291,9 @@ export default function TaskEditorModal({
                                         <label className="form-check-label" htmlFor="previewSwitch">{t("Preview")}</label>
                                     </div>
                                 </div>
-                                <div data-color-mode="light">
+                                <div>
                                     <MDEditor defaultTabEnable
-                                        commands={markdownCommands}
-                                        extraCommands={markdownExtraCommands}
+                                        {...markdownToolbar}
                                         value={markdownNotes}
                                         onChange={setMarkdownNotes}
                                         preview={showPreview ? "preview" : "edit"}
@@ -1305,6 +1301,7 @@ export default function TaskEditorModal({
                                         visibleDragbar={false}
                                         previewOptions={SAFE_MARKDOWN}
                                         textareaProps={{
+                                            "aria-label": t("Notes"),
                                             placeholder: t("Write your notes in Markdown...")
                                         }}
                                     />
@@ -1319,22 +1316,21 @@ export default function TaskEditorModal({
                                     <AttachmentsPanel taskId={task.id} projectId={projectId} title={t("Attachments")} onBusyChange={handleAttachmentBusy} onPendingChange={setPendingAttachments} />
                                 ) : (
                                     <>
-                                    <label className="form-label fw-bold">{t("Attachments")}</label>
-                                    {/* Dropzone */}
+                                    <p className="form-label fw-bold">{t("Attachments")}</p>
                                     <div
                                         {...getRootProps()}
                                         className={`border rounded p-4 text-center ${
                                             isDragActive ? "bg-light border-primary" : "bg-white border-secondary"
                                         }`}
-                                        style={{ cursor: "pointer", borderStyle: "dashed" }}
+                                        style={{ borderStyle: "dashed" }}
                                     >
-                                        <input {...getInputProps()} />
+                                        <input {...getInputProps()} aria-label={t("Attachments")} />
                                         <i className="bi bi-cloud-upload fs-2 mb-2 text-muted d-block" aria-hidden="true"></i>
-                                        <p className="mb-0 text-muted">
+                                        <button type="button" className="btn btn-link d-block mx-auto" onClick={chooseFiles} disabled={isSubmitting}>
                                             {isDragActive
                                                 ? t("Drop files here...")
                                                 : t("Drag files here or click to select")}
-                                        </p>
+                                        </button>
                                         <small className="text-muted">{t("Max 50 MB per file")}</small>
                                     </div>
 
@@ -1351,7 +1347,7 @@ export default function TaskEditorModal({
                                                         <i className="bi bi-file-earmark" aria-hidden="true"></i>
                                                         <span>{file.name}</span>
                                                         <small className="text-muted">
-                                                            ({(file.size / 1024).toFixed(1)} KB)
+                                                            ({fileSize(file.size)})
                                                         </small>
                                                     </div>
                                                     <button
@@ -1408,15 +1404,15 @@ export default function TaskEditorModal({
                                                 <div className="card-body p-2 px-3">
                                                     {!isMe && <div className="fw-bold small mb-1 text-primary">{note.owner.displayName || note.owner.username}</div>}
                                                     <div style={{ whiteSpace: 'pre-wrap' }}>{note.content}</div>
-                                                    <div className={`d-flex justify-content-between align-items-center mt-1 ${isMe ? 'text-white-50' : 'text-muted'}`} style={{ fontSize: '0.75rem' }}>
+                                                    <div className={`d-flex justify-content-between align-items-center mt-1 ${isMe ? '' : 'text-muted'}`} style={{ fontSize: 'var(--font-size-xs)' }}>
                                                         <span>{new Date(note.createdAt).toLocaleString(localeTag())}</span>
                                                         <div className="d-flex gap-2 ms-2">
                                                             {isMe && (
                                                                 <>
-                                                                    <button className="btn btn-link p-0 text-white-50" onClick={() => handleEditNote(note)} title={t("Edit")}>
+                                                                    <button type="button" className="btn btn-link jl-icon-btn text-reset" onClick={() => handleEditNote(note)} title={t("Edit")}>
                                                                         <i className="bi bi-pencil" aria-hidden="true"></i>
                                                                     </button>
-                                                                    <button className="btn btn-link p-0 text-white-50" onClick={() => handleDeleteNote(note.id)} title={t("Delete")}>
+                                                                    <button type="button" className="btn btn-link jl-icon-btn text-reset" onClick={() => handleDeleteNote(note)} title={t("Delete")}>
                                                                         <i className="bi bi-trash" aria-hidden="true"></i>
                                                                     </button>
                                                                 </>
@@ -1440,7 +1436,7 @@ export default function TaskEditorModal({
                                         value={newNoteContent}
                                         onChange={(e) => setNewNoteContent(e.target.value)}
                                     />
-                                    <button type="submit" className="btn btn-primary" disabled={!newNoteContent.trim()} aria-label={t("Send note")}>
+                                    <button type="submit" className="btn btn-outline-primary" disabled={!newNoteContent.trim()} aria-label={t("Send note")}>
                                         <i className="bi bi-send" aria-hidden="true"></i>
                                     </button>
                                 </form>
@@ -1497,33 +1493,29 @@ export default function TaskEditorModal({
                         {t("Close")}
                     </button>
                     {task && activeTab === 'details' && (
-                        <div className="dropdown me-auto">
-                            <button className="btn btn-outline-info dropdown-toggle btn-sm" type="button" data-bs-toggle="dropdown" disabled={isSubmitting || attachmentBusy}>
-                                <i className="bi bi-eye me-1" aria-hidden="true"></i>{t("Request Review")}
-                            </button>
-                            <ul className="dropdown-menu">
-                                {members.filter(m => m.user.id !== librepm.getCurrentUser()).map(m => (
-                                    <li key={m.user.id}>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={async () => {
-                                                try {
-                                                    await librepm.tasksRequestReview(projectId, task.id, m.user.id);
-                                                    toast.success(t("Review requested"));
-                                                } catch (e) {
-                                                    toast.error(labelled(t("Error"), e.message));
-                                                }
-                                            }}
-                                        >
-                                            {m.user.displayName || m.user.username}
-                                        </button>
-                                    </li>
-                                ))}
-                                {members.filter(m => m.user.id !== librepm.getCurrentUser()).length === 0 && (
-                                    <li><span className="dropdown-item text-muted">{t("No members available")}</span></li>
-                                )}
-                            </ul>
-                        </div>
+                        <ActionMenu className="me-auto" align="start" trigger={{ className: "btn btn-outline-info dropdown-toggle btn-sm", disabled: isSubmitting || attachmentBusy,
+                            children: <><i className="bi bi-eye me-1" aria-hidden="true"></i>{t("Request Review")}</> }}>
+                            {members.filter(m => m.user.id !== librepm.getCurrentUser()).map(m => (
+                                <li key={m.user.id}>
+                                    <button
+                                        className="dropdown-item"
+                                        onClick={async () => {
+                                            try {
+                                                await librepm.tasksRequestReview(projectId, task.id, m.user.id);
+                                                toast.success(t("Review requested"));
+                                            } catch (e) {
+                                                toast.error(labelled(t("Error"), e.message));
+                                            }
+                                        }}
+                                    >
+                                        {m.user.displayName || m.user.username}
+                                    </button>
+                                </li>
+                            ))}
+                            {members.filter(m => m.user.id !== librepm.getCurrentUser()).length === 0 && (
+                                <li><span className="dropdown-item text-muted">{t("No members available")}</span></li>
+                            )}
+                        </ActionMenu>
                     )}
                     {activeTab === 'details' && (
                         <button

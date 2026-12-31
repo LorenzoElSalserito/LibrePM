@@ -10,7 +10,7 @@ Haz clic en **«Galería»** en la barra lateral (el título de la página es **
 
 ### Filtros
 Encima de la cuadrícula encontrarás dos desplegables y un contador:
-*   **«Todas las categorías»**: filtra por categoría (p. ej., PLANNING, PROJECT MANAGEMENT, NONPROFIT, GRANTS...).
+*   **«Todas las categorías»**: filtra por categoría (p. ej., Planificación, Gestión de proyectos, Sin ánimo de lucro, Convocatorias...).
 *   **«Todas las complejidades»**: filtra por complejidad: **Sencilla**, **Moderada** o **Avanzada**.
 *   El número de plantillas que coinciden con los filtros (p. ej., «11 plantillas»).
 

@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
+import { useProjectAccess } from "../hooks/useProjectPermissions.js";
+import NoAccess from "./NoAccess.jsx";
 
 /**
  * A page of the active project made of tabs. The tab named in the navigation context opens first; each tab receives
- * whether the user holds {@code permission} in the project.
- * @param tabs [{ key, label, icon, render: ({ projectId, canWrite, navContext }) => element }]
+ * whether the user holds {@code permission} in the project. Without {@code reads}, the permission that opens the page
+ * (a tab may name its own), a note takes the place of what the server would refuse.
+ * @param tabs [{ key, label, icon, reads, render: ({ projectId, canWrite, navContext }) => element }]
  */
-export default function ProjectTabsPage({ shell, title, permission, tabs }) {
+export default function ProjectTabsPage({ shell, title, reads, permission, tabs }) {
     const { t } = useTranslation();
     const projectId = shell?.currentProject?.id;
-    const canWrite = useProjectPermissions(projectId, shell?.currentUser?.id)(permission);
+    const { can, known } = useProjectAccess(projectId, shell?.currentUser?.id);
     const navContext = shell?.navContext;
     const requested = navContext?.tab;
     const keys = tabs.map((x) => x.key).join(" ");
@@ -37,6 +39,11 @@ export default function ProjectTabsPage({ shell, title, permission, tabs }) {
         );
     }
 
+    if (!known) return <div className="p-5 text-center" role="status"><span className="spinner-border text-primary" /><span className="visually-hidden">{t("Loading page")}</span></div>;
+
+    const noAccess = <NoAccess>{t("Your role in this project does not include this page.")}</NoAccess>;
+    if (!can(reads)) return noAccess;
+
     const current = tabs.find((x) => x.key === tab);
     return (
         <div className="container-fluid p-4">
@@ -50,7 +57,9 @@ export default function ProjectTabsPage({ shell, title, permission, tabs }) {
                     </li>
                 ))}
             </ul>
-            <div key={`${projectId}-${tab}`} className="project-tab-body">{current.render({ projectId, canWrite, navContext })}</div>
+            <div key={`${projectId}-${tab}`} className="project-tab-body">
+                {current.reads && !can(current.reads) ? noAccess : current.render({ projectId, canWrite: can(permission), navContext })}
+            </div>
         </div>
     );
 }

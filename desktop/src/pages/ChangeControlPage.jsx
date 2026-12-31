@@ -99,7 +99,9 @@ function ChangeControlWorkspace({ shell }) {
         } catch (e) { toast.error(labelled(t("Error"), e.message)); }
     };
 
-    const handleDeleteCR = async (crId) => {
+    const handleDeleteCR = async ({ id: crId, title }) => {
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name: title }), message: t("This action cannot be undone."), danger: true, confirmLabel: t("Delete") });
+        if (!confirmed) return;
         try {
             await librepm.changeRequestDelete(projectId, crId);
             setRequests(prev => prev.filter(r => r.id !== crId));
@@ -137,7 +139,7 @@ function ChangeControlWorkspace({ shell }) {
     });
 
     const handleDeleteBranch = branch => mutateBranch(async () => {
-        const confirmed = await modal.confirm({ title: t('merge.deleteBranchTitle'), message: t('merge.deleteBranchMessage') });
+        const confirmed = await modal.confirm({ title: t('merge.deleteBranchTitle'), name: branch.name, message: t('merge.deleteBranchMessage'), danger: true, confirmLabel: t("Delete") });
         if (!confirmed || !mounted.current) return;
         await librepm.branchDelete(projectId, branch.id);
         if (!mounted.current) return;
@@ -152,7 +154,9 @@ function ChangeControlWorkspace({ shell }) {
         } catch (failure) { if (mounted.current) setError(failure.message); }
     };
 
-    const handleDeleteDecision = async id => {
+    const handleDeleteDecision = async ({ id, title }) => {
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name: title }), message: t("This action cannot be undone."), danger: true, confirmLabel: t("Delete") });
+        if (!confirmed || !mounted.current) return;
         try {
             await librepm.decisionLogDelete(projectId, id);
             if (mounted.current) setDecisions(previous => previous.filter(decision => decision.id !== id));
@@ -226,8 +230,8 @@ function ChangeControlWorkspace({ shell }) {
             {tab === 'requests' && (
                 <div className="row">
                     <div className="col-md-4">
-                        <div className="d-flex justify-content-between align-items-center mb-3">
-                            <h6 className="mb-0">{t("Change Requests")}</h6>
+                        <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                            <h2 className="h6 mb-0">{t("Change Requests")}</h2>
                             <button className="btn btn-sm btn-primary" onClick={handleCreateCR}>
                                 <i className="bi bi-plus me-1" aria-hidden="true"></i>{t("New")}
                             </button>
@@ -255,7 +259,7 @@ function ChangeControlWorkspace({ shell }) {
                             <div className="card">
                                 <div className="card-header d-flex justify-content-between align-items-center">
                                     <h6 className="mb-0">{editingCR.title}</h6>
-                                    <button className="btn btn-sm btn-outline-danger" disabled={!['DRAFT', 'REJECTED'].includes(editingCR.status) || !!editingCR.branches?.length || !!editingCR.decisions?.length} onClick={() => handleDeleteCR(editingCR.id)}>
+                                    <button className="btn btn-sm btn-outline-danger" disabled={!['DRAFT', 'REJECTED'].includes(editingCR.status) || !!editingCR.branches?.length || !!editingCR.decisions?.length} onClick={() => handleDeleteCR(editingCR)}>
                                         <i className="bi bi-trash me-1" aria-hidden="true"></i>{t("Delete")}
                                     </button>
                                 </div>
@@ -425,7 +429,7 @@ function ChangeControlWorkspace({ shell }) {
                                             {d.changeRequestTitle && <small className="d-block">{t('changeControl.decisionRequest', { title: d.changeRequestTitle })}</small>}
                                             {d.branchName && <small className="d-block">{t('changeControl.decisionBranch', { name: d.branchName })}</small>}
                                             <small className="text-muted d-block">{d.decidedAt ? new Date(d.decidedAt).toLocaleDateString(localeTag()) : ''}</small>
-                                            {!d.immutable && <button type="button" className="btn btn-sm btn-outline-danger mt-1" onClick={() => handleDeleteDecision(d.id)} aria-label={t('Delete')}><i className="bi bi-trash" aria-hidden="true"></i></button>}
+                                            {!d.immutable && <button type="button" className="btn btn-sm btn-outline-danger mt-1" onClick={() => handleDeleteDecision(d)} aria-label={t("Delete {{name}}", { name: d.title })} title={t("Delete {{name}}", { name: d.title })}><i className="bi bi-trash" aria-hidden="true"></i></button>}
                                         </div>
                                     </div>
                                 </div>

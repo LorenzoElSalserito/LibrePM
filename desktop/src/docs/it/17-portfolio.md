@@ -4,7 +4,7 @@ La pagina **Portfolio** raggruppa progetti in **programmi** e consente di consul
 
 A differenza di Finanza, Bandi e Controllo Modifiche, questa pagina **non dipende dal progetto attivo**: lavora su tutti i tuoi progetti.
 
-> **Attenzione:** In questa pagina i pulsanti di eliminazione agiscono **subito, senza chiedere conferma**.
+> **Nota:** Prima di eliminare un programma o una milestone, o di togliere un progetto da un programma, LibrePM chiede conferma.
 
 ---
 
@@ -40,10 +40,9 @@ Sotto l'intestazione trovi tre card:
 La card **Progetti** elenca i progetti che appartengono al programma.
 
 *   Per aggiungerne uno, usa il menu **"Aggiungi progetto..."** nell'intestazione della card e scegli il progetto: verrà aggiunto subito. Il menu mostra solo i progetti non ancora presenti e sparisce quando li hai aggiunti tutti.
+*   Per togliere un progetto, usa la **X** nel suo riquadro e conferma: il progetto resta, sparisce solo dal programma.
 *   Lo stesso progetto può far parte di più programmi.
 *   Se il programma è vuoto vedrai *"Nessun progetto in questo programma"*.
-
-> **Nota:** Per ora, dall'interfaccia, un progetto non si può togliere da un programma.
 
 ---
 

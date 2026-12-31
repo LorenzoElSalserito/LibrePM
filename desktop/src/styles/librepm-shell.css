@@ -298,15 +298,7 @@ html, body, #root {
    Responsive
    ======================================== */
 
-@media (max-width: 992px) {
-    .jl-rightpanel {
-        width: 15rem;
-        min-width: 15rem;
-        max-width: 15rem;
-    }
-}
-
-@media (max-width: 768px) {
+@media (max-width: 1023.98px) {
     .jl-rightpanel {
         position: fixed;
         right: 0;
@@ -367,7 +359,7 @@ html, body, #root {
 
 .planner-info,
 .planner-footer {
-    font-size: 0.8rem;
+    font-size: var(--font-size-xs);
     flex-shrink: 0;
 }
 
@@ -398,7 +390,16 @@ html, body, #root {
    ======================================== */
 
 .badge {
+    font-size: var(--font-size-xs);
     font-weight: 500;
+    line-height: 1.3;
+}
+
+/* Nothing that informs goes below 13 px (suite contract §2.4): Bootstrap's relative sizes would. */
+.small,
+small,
+.form-text {
+    font-size: var(--font-size-xs);
 }
 
 /* ========================================
@@ -421,7 +422,7 @@ kbd {
     border-radius: var(--radius-sm);
     padding: 0.1em 0.4em;
     font-family: monospace;
-    font-size: 0.85em;
+    font-size: var(--font-size-xs);
 }
 
 /* ========================================
@@ -511,6 +512,13 @@ kbd {
     min-width: 0;
 }
 
+/* The title keeps its room: chips go under it, the notes button never breaks. */
+.planner-page > .list-group { container: planner / inline-size; }
+.planner-task { flex: 1 1 0; min-width: 0; }
+.planner-task-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.planner-notes { display: inline-flex; flex: none; align-items: center; gap: var(--space-1); white-space: nowrap; }
+@container planner (max-width: 34rem) { .planner-notes > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
 /* ========================================
    Kanban Styles
    ======================================== */
@@ -572,7 +580,6 @@ kbd {
 
 .kanban-card:active {
     cursor: grabbing;
-    transform: rotate(2deg);
 }
 
 /* ========================================
@@ -596,19 +603,23 @@ kbd {
     color: var(--jl-text-primary);
 }
 
-.rbc-header {
+/* The library's own sheet loads later, with the page: these rules outweigh it. */
+.rbc-calendar .rbc-header {
     padding: var(--space-2);
+    font-size: var(--font-size-xs);
     font-weight: 600;
 }
 
-.rbc-header,
-.rbc-month-view,
-.rbc-time-view,
-.rbc-day-bg,
-.rbc-month-row,
-.rbc-time-content,
-.rbc-timeslot-group {
+.rbc-calendar.rbc-calendar :is(
+    .rbc-header, .rbc-month-view, .rbc-month-row, .rbc-day-bg, .rbc-time-view, .rbc-time-header,
+    .rbc-time-header > .rbc-row:first-child, .rbc-time-header-content, .rbc-time-content, .rbc-time-content > * + * > *,
+    .rbc-timeslot-group, .rbc-allday-cell, .rbc-agenda-table, .rbc-agenda-table :is(tr, th, td)
+) {
     border-color: var(--jl-border-color);
+}
+
+.rbc-calendar .rbc-day-slot .rbc-time-slot {
+    border-color: color-mix(in srgb, var(--jl-border-color) 40%, transparent);
 }
 
 .rbc-calendar .rbc-off-range-bg {
@@ -628,6 +639,11 @@ kbd {
     padding: 2px 0.3125rem;
 }
 
+.rbc-date-cell .rbc-button-link {
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+}
+
 .rbc-event:focus-visible,
 .rbc-button-link:focus-visible,
 .rbc-show-more:focus-visible {
@@ -635,9 +651,23 @@ kbd {
     outline-offset: 2px;
 }
 
-.rbc-show-more {
+.rbc-time-content:focus-visible {
+    outline: var(--focus-width) solid var(--primary-color);
+    outline-offset: calc(var(--focus-width) * -1);
+}
+
+.rbc-calendar.rbc-calendar .rbc-show-more {
     color: var(--primary-color);
     background: transparent;
+}
+
+.rbc-calendar.rbc-calendar .rbc-current-time-indicator {
+    background-color: var(--primary-color);
+}
+
+.rbc-calendar .rbc-toolbar {
+    gap: var(--space-2);
+    font-size: var(--font-size-sm);
 }
 
 .rbc-calendar .rbc-toolbar button {
@@ -760,7 +790,7 @@ kbd {
 }
 
 .profile-dropdown-subtitle {
-    font-size: 0.75rem;
+    font-size: var(--font-size-xs);
     color: var(--text-muted);
 }
 
@@ -782,8 +812,13 @@ kbd {
     transition: background-color var(--motion-press) var(--ease-enter);
 }
 
-.profile-dropdown-item:hover {
+.profile-dropdown-item:hover,
+.profile-dropdown-item:focus-visible {
     background: var(--surface-muted);
+}
+
+.profile-dropdown-item:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
 }
 
 .dropdown-divider {
@@ -795,7 +830,7 @@ kbd {
 .jl-skip-link:focus { transform: translateY(0); }
 
 /* Domain state chips (suite contract §4): tinted background, accent border, text and icon. */
-.lp-state-chip { --chip-tone: var(--text-muted); display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border: 1px solid color-mix(in srgb, var(--chip-tone) 45%, transparent); border-radius: var(--radius-full); background: color-mix(in srgb, var(--chip-tone) 12%, transparent); color: var(--chip-tone); font-size: .75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.lp-state-chip { --chip-tone: var(--text-muted); display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border: 1px solid color-mix(in srgb, var(--chip-tone) 45%, transparent); border-radius: var(--radius-full); background: color-mix(in srgb, var(--chip-tone) 12%, transparent); color: var(--chip-tone); font-size: var(--font-size-xs); font-weight: 600; line-height: 1.4; white-space: nowrap; }
 .lp-state-chip[data-tone="success"] { --chip-tone: var(--success-color); }
 .lp-state-chip[data-tone="warning"] { --chip-tone: var(--warning-color); }
 .lp-state-chip[data-tone="danger"] { --chip-tone: var(--danger-color); }
@@ -806,5 +841,5 @@ kbd {
 .project-card-subproject { --subproject-accent: color-mix(in srgb, var(--primary-color) 55%, transparent); border-left: 3px solid var(--subproject-accent); }
 /* Health colours the other three sides; Bootstrap's !important border colour must not hide the accent. */
 .project-card-subproject.border-danger, .project-card-subproject.border-warning { border-left-color: var(--subproject-accent) !important; }
-.project-card-parent { display: flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--text-muted); font-size: .75rem; }
+.project-card-parent { display: flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--text-muted); font-size: var(--font-size-xs); }
 .project-card-parent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

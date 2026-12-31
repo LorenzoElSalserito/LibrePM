@@ -10,7 +10,7 @@ Klik in de zijbalk op **"Galerij"** (de titel van de pagina is **"Sjabloongaleri
 
 ### Filters
 Boven het raster vind je twee keuzelijsten en een teller:
-*   **"Alle categorieën"**: filter op categorie (bijv. PLANNING, PROJECT MANAGEMENT, NONPROFIT, GRANTS...).
+*   **"Alle categorieën"**: filter op categorie (bijv. Planning, Projectmanagement, Non-profit, Subsidies...).
 *   **"Alle complexiteitsniveaus"**: filter op complexiteit: **Eenvoudig**, **Gemiddeld** of **Geavanceerd**.
 *   Het aantal sjablonen dat aan de filters voldoet (bijv. "11 sjablonen").
 

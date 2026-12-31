@@ -23,7 +23,7 @@ Une seule fois suffit ; après une mise à jour, l’avertissement peut appara�
 **Linux**
 - AppImage : rendez le fichier exécutable (`chmod +x librepm_v<version>.AppImage`) et ouvrez-le.
 - Debian et Ubuntu : `sudo apt install ./librepm_v<version>.deb`.
-- Fedora : `sudo dnf install ./librepm_v<version>.rpm` ; openSUSE : `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (le paquet n’est pas signé : sans cette option, zypper s’arrête pour poser la question).
+- Fedora jusqu’à la version 44 : `sudo dnf install ./librepm_v<version>.rpm` ; openSUSE : `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (le paquet n’est pas signé : sans cette option, zypper s’arrête pour poser la question). À partir de Fedora 45, le système refuse un paquet non signé : installez LibrePM depuis le [dépôt signé](https://lorenzoelsalserito.github.io/AppRelease/), qui apporte aussi les mises à jour.
 
 **Mise à jour.** Installez la nouvelle version par-dessus l’existante : vos données et vos paramètres sont conservés.
 
@@ -148,7 +148,7 @@ La zone principale affiche la page sélectionnée, par exemple les cartes de pro
 ### 4. Le panneau de droite (côté droit)
 **Soutenir LibrePM** reste en haut du panneau de droite et ouvre la fenêtre de soutien interne. Les informations contextuelles défilent sous le bouton sans le recouvrir. Lorsque le panneau est masqué, la commande reste disponible en bas de la barre latérale gauche.
 
-Sur le côté droit de l’écran se trouve un **panneau d’informations** qui s’adapte à la page affichée. Il peut présenter les détails de l’élément sélectionné, des statistiques et des conseils. Lorsque la page ne l’utilise pas, il affiche la version de LibrePM, le **Projet actif** et l’utilisateur avec lequel vous êtes connecté.
+Sur le côté droit de l’écran se trouve un **panneau d’informations** qui s’adapte à la page affichée. Il peut présenter les détails de l’élément sélectionné, des statistiques et des conseils. En bas, il indique si la base de données, le service et le réseau sont disponibles. Dans une fenêtre étroite, il est d’abord fermé et s’ouvre par-dessus la page.
 
 Vous pouvez l’afficher ou le masquer à tout moment avec le bouton **« Panneau »** de la barre supérieure, ou le fermer avec **Esc**.
 

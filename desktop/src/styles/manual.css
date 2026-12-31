@@ -22,10 +22,10 @@
 /* Prose: the renderer ships GitHub styles; the manual takes the app's own type and colours. */
 .lp-manual-body .wmde-markdown { background: transparent; color: var(--text-color); font-family: var(--font-family-sans); font-size: 1rem; line-height: 1.65; }
 .lp-manual-body .wmde-markdown > :first-child { margin-top: 0; }
-.lp-manual-body .wmde-markdown h1 { margin: 0 0 var(--space-6); padding: 0; border: 0; font-size: 1.875rem; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; color: var(--text-color); }
-.lp-manual-body .wmde-markdown h2 { margin: var(--space-8) 0 var(--space-3); padding: 0 0 var(--space-2); border-bottom: var(--border-width) solid var(--border-color);
+.lp-manual-body .wmde-markdown h2 { margin: 0 0 var(--space-6); padding: 0; border: 0; font-size: 1.875rem; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; color: var(--text-color); }
+.lp-manual-body .wmde-markdown h3 { margin: var(--space-8) 0 var(--space-3); padding: 0 0 var(--space-2); border-bottom: var(--border-width) solid var(--border-color);
   font-size: 1.3125rem; font-weight: 600; line-height: 1.3; color: var(--text-color); }
-.lp-manual-body .wmde-markdown h3 { margin: var(--space-6) 0 var(--space-2); font-size: 1.0625rem; font-weight: 600; color: var(--text-color); }
+.lp-manual-body .wmde-markdown h4 { margin: var(--space-6) 0 var(--space-2); font-size: 1.0625rem; font-weight: 600; color: var(--text-color); }
 .lp-manual-body .wmde-markdown :is(p, ul, ol, blockquote, table) { margin: 0 0 var(--space-4); }
 .lp-manual-body .wmde-markdown :is(ul, ol) { padding-left: 1.4rem; }
 .lp-manual-body .wmde-markdown li + li { margin-top: var(--space-1); }

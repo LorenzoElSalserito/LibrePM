@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { localeTag } from "../utils/format.js";
 import { notificationTarget, notificationText, notificationTitle, openLabel, reasonOf } from "../utils/notifications.js";
 import { openTarget } from "../utils/navigation.js";
+import { loadFailed } from "../utils/load-failed.js";
 
 export default function NotificationBell({ shell = null }) {
     const { t } = useTranslation();
@@ -73,6 +74,7 @@ export default function NotificationBell({ shell = null }) {
             setNotifications(list);
         } catch (e) {
             console.error("Error loading notification list:", e);
+            loadFailed();
         } finally {
             setLoading(false);
         }
@@ -125,7 +127,7 @@ export default function NotificationBell({ shell = null }) {
             >
                 <i className="bi bi-bell" aria-hidden="true"></i>
                 {unreadCount > 0 && (
-                    <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger notification-badge">
+                    <span className="position-absolute badge rounded-pill bg-danger notification-badge">
                         {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                 )}

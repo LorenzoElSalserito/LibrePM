@@ -60,7 +60,7 @@ export default function RemoteStorageSettings() {
 
     return (
         <div className="card mb-4" data-testid="remote-storage-settings">
-            <div className="card-header"><i className="bi bi-cloud-arrow-up me-2" aria-hidden="true"></i>{t("Remote storage")}</div>
+            <div className="card-header"><h2><i className="bi bi-cloud-arrow-up me-2" aria-hidden="true"></i>{t("Remote storage")}</h2></div>
             <div className="card-body remote-storage">
                 <p className="text-muted small">{t("A copy of approved project documents can go to a server or cloud of your own. The documents stay on this computer too.")}</p>
                 <div className="form-check form-switch mb-3">
@@ -156,7 +156,7 @@ export default function RemoteStorageSettings() {
                         {busy === "test" ? <span className="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> : <i className="bi bi-plug me-1" aria-hidden="true"></i>}
                         {t("Test connection")}
                     </button>
-                    <button type="button" className="btn btn-sm btn-primary" onClick={() => run("save")} disabled={busy !== null}>{t("Save")}</button>
+                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => run("save")} disabled={busy !== null}>{t("Save")}</button>
                 </div>
 
                 <div aria-live="polite" className="mt-3">

@@ -4,7 +4,7 @@ import FocusHeatmapWidget from '../components/FocusHeatmapWidget';
 import EstimatesWidget from '../components/EstimatesWidget';
 import EffortVarianceWidget from '../components/EffortVarianceWidget';
 import { useTranslation } from 'react-i18next';
-import { localeTag, labelled } from "../utils/format.js";
+import { localeTag, labelled, oneDecimal } from "../utils/format.js";
 import { toast } from "react-toastify";
 import { formatMinutes } from "../utils/time-tracking.js";
 import ReportsPanel from "../components/ReportsPanel.jsx";
@@ -113,11 +113,8 @@ const AnalyticsPage = ({ shell }) => {
     return (
         <div className="container-fluid p-4 fade-in">
             {/* Header */}
-            <div className="d-flex justify-content-between align-items-center mb-4">
-                <div>
-                    <h2 className="mb-1">{t("Analytics Hub")}</h2>
-                    <p className="text-muted mb-0">{t("Productivity and estimate accuracy analysis")}</p>
-                </div>
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                <p className="text-muted mb-0">{t("Productivity and estimate accuracy analysis")}</p>
                 {tab === "overview" && <div className="d-flex gap-2">
                     <select aria-label={t("Project")}
                         className="form-select"
@@ -176,7 +173,7 @@ const AnalyticsPage = ({ shell }) => {
                         <div className="card border-0 shadow-sm text-center">
                             <div className="card-body">
                                 <div className="fs-2 fw-bold text-info">
-                                    {timeStats ? (timeStats.totalMinutes / 60).toFixed(1) : 0}h
+                                    {oneDecimal((timeStats?.totalMinutes || 0) / 60)} h
                                 </div>
                                 <div className="small text-muted">{t("Total Hours Logged")}</div>
                             </div>
@@ -190,7 +187,7 @@ const AnalyticsPage = ({ shell }) => {
                 <div className="col-12">
                     <div className="card shadow-sm border-0 h-100">
                         <div className="card-header bg-transparent border-0 pt-3 pb-0">
-                            <h5 className="card-title mb-0">{t("Focus Heatmap")}</h5>
+                            <h2 className="h5 card-title mb-0">{t("Focus Heatmap")}</h2>
                         </div>
                         <div className="card-body">
                             <FocusHeatmapWidget projectId={selectedProjectId} range={365} />
@@ -202,7 +199,7 @@ const AnalyticsPage = ({ shell }) => {
                 <div className="col-md-6">
                     <div className="card shadow-sm border-0 h-100">
                         <div className="card-header bg-transparent border-0 pt-3 pb-0">
-                            <h5 className="card-title mb-0">{t("Estimate Accuracy")}</h5>
+                            <h2 className="h5 card-title mb-0">{t("Estimate Accuracy")}</h2>
                         </div>
                         <div className="card-body">
                             <EstimatesWidget projectId={selectedProjectId} />
@@ -219,7 +216,7 @@ const AnalyticsPage = ({ shell }) => {
                     <div className="col-12">
                         <div className="card shadow-sm border-0">
                             <div className="card-header bg-transparent border-0 pt-3 pb-0">
-                                <h5 className="card-title mb-0">{t("Recent Time Distribution")}</h5>
+                                <h2 className="h5 card-title mb-0">{t("Recent Time Distribution")}</h2>
                             </div>
                             <div className="card-body">
                                 <div className="d-flex align-items-end gap-2" style={{ height: "9.375rem" }}>
@@ -234,10 +231,10 @@ const AnalyticsPage = ({ shell }) => {
                                                     style={{ height: `${Math.max(pct, 5)}%`, maxWidth: "2.5rem", minHeight: "0.25rem" }}
                                                     title={formatMinutes(mins, t)}
                                                 ></div>
-                                                <div className="small text-muted mt-1" style={{ fontSize: '0.75rem' }}>
+                                                <div className="small text-muted mt-1" style={{ fontSize: 'var(--font-size-xs)' }}>
                                                     {new Date(day + "T00:00:00").toLocaleDateString(localeTag(), { weekday: 'short' })}
                                                 </div>
-                                                <div className="small fw-bold" style={{ fontSize: '0.75rem' }}>
+                                                <div className="small fw-bold" style={{ fontSize: 'var(--font-size-xs)' }}>
                                                     {Math.round(mins / 60 * 10) / 10}h
                                                 </div>
                                             </div>
@@ -254,7 +251,7 @@ const AnalyticsPage = ({ shell }) => {
                     <div className="col-md-6">
                         <div className="card shadow-sm border-0">
                             <div className="card-header bg-transparent border-0 pt-3 pb-0">
-                                <h5 className="card-title mb-0">{t("Tasks by Type")}</h5>
+                                <h2 className="h5 card-title mb-0">{t("Tasks by Type")}</h2>
                             </div>
                             <div className="card-body">
                                 {Object.entries(taskStats.byType).map(([type, count]) => (
@@ -279,7 +276,7 @@ const AnalyticsPage = ({ shell }) => {
                     <div className="col-md-6">
                         <div className="card shadow-sm border-0">
                             <div className="card-header bg-transparent border-0 pt-3 pb-0">
-                                <h5 className="card-title mb-0">{t("Completion Rate")}</h5>
+                                <h2 className="h5 card-title mb-0">{t("Completion Rate")}</h2>
                             </div>
                             <div className="card-body text-center">
                                 <div className="position-relative d-inline-block" style={{ width: "9.375rem", height: "9.375rem" }}>

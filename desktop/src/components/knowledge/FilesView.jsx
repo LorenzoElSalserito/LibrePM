@@ -2,17 +2,12 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
+import NoAccess from "../NoAccess.jsx";
 import StatusChip from "../StatusChip.jsx";
-import { dayLabel, labelOnly, labelled } from "../../utils/format.js";
+import { dayLabel, fileSize, labelOnly, labelled } from "../../utils/format.js";
+import { loadFailed } from "../../utils/load-failed.js";
 
 const INTEGRITY_TONES = { INTACT: "success", CHANGED: "danger", MISSING: "warning", UNVERIFIED: "neutral" };
-
-function sizeLabel(bytes) {
-    if (bytes == null) return "—";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 /**
  * The project's file vault: every attachment of the project and its tasks, with versions, size and a check of the
@@ -79,7 +74,8 @@ export default function FilesView({ projectId, can }) {
             setChecks((current) => ({ ...current, ...Object.fromEntries(list.map((a, i) => [a.id, results[i]]).filter(([, r]) => r)) }));
             const changed = results.filter((r) => r?.status === "CHANGED").length;
             if (changed) toast.error(t("Files changed since upload: {{number}}", { number: changed }));
-            else toast.success(t("Check completed"));
+            if (results.includes(null)) loadFailed();
+            else if (!changed) toast.success(t("Check completed"));
         } finally {
             setChecking(false);
         }
@@ -116,12 +112,7 @@ export default function FilesView({ projectId, can }) {
     };
 
     if (refused) {
-        return (
-            <div className="text-center py-5 text-muted">
-                <i className="bi bi-lock fs-1 d-block mb-3" aria-hidden="true"></i>
-                <p className="mb-0">{t("Your role in this project does not include its files.")}</p>
-            </div>
-        );
+        return <NoAccess>{t("Your role in this project does not include its files.")}</NoAccess>;
     }
 
     return (
@@ -164,7 +155,7 @@ export default function FilesView({ projectId, can }) {
                                             {asset.fileName}
                                             {asset.taskId && <span className="vault-origin">{t("Task attachment")}</span>}
                                         </th>
-                                        <td className="text-nowrap">{sizeLabel(asset.sizeBytes)}</td>
+                                        <td className="text-nowrap">{fileSize(asset.sizeBytes)}</td>
                                         <td>{asset.ownerName || "—"}</td>
                                         <td className="text-nowrap">{asset.createdAt ? dayLabel(asset.createdAt) : "—"}</td>
                                         <td>
@@ -198,7 +189,7 @@ export default function FilesView({ projectId, can }) {
                                                             <span className="wiki-version-name">{t("Version {{number}}", { number: v.versionNumber })}</span>
                                                             {v.current && <StatusChip tone="primary">{t("Current")}</StatusChip>}
                                                             <span className="grant-meta">
-                                                                {[sizeLabel(v.fileSize), v.uploadedBy, v.uploadedAt ? dayLabel(v.uploadedAt) : "", v.comment].filter(Boolean).join(" · ")}
+                                                                {[fileSize(v.fileSize), v.uploadedBy, v.uploadedAt ? dayLabel(v.uploadedAt) : "", v.comment].filter(Boolean).join(" · ")}
                                                             </span>
                                                             {v.availableHere ? (
                                                                 <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => download(asset, v)}

@@ -3,17 +3,23 @@ import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import MDEditor from "@uiw/react-md-editor";
 import { SAFE_MARKDOWN } from "../utils/markdown.js";
-import { markdownCommands, markdownExtraCommands } from "../components/markdownToolbar.js";
+import PortalModal from "../components/PortalModal.jsx";
+import { useMarkdownToolbar } from "../components/markdownToolbar.js";
 import { useTranslation } from 'react-i18next';
 import { useModal } from "../hooks/useModal.js";
 import { localeTag, labelled } from "../utils/format.js";
 import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
+import NoAccess from "../components/NoAccess.jsx";
 import NoteAudience from "../components/knowledge/NoteAudience.jsx";
 import WikiView from "../components/knowledge/WikiView.jsx";
 import FilesView from "../components/knowledge/FilesView.jsx";
 import DocumentsView from "../components/knowledge/DocumentsView.jsx";
 import MentionPicker from "../components/collab/MentionPicker.jsx";
 import { appendMention } from "../utils/mentions.js";
+import { loadFailed, orEmpty, textKept } from "../utils/load-failed.js";
+import { typedTexts } from "../utils/typed-texts.js";
+
+const noteTexts = typedTexts((id, text) => librepm.notesUpdate(id, text));
 
 /**
  * NotesPage - markdown notes (feed and inbox)
@@ -76,12 +82,12 @@ function NoteCard({ note, isActive, onClick, onDelete, currentUserId, t }) {
                     </h6>
                     <div className="d-flex gap-1 align-items-center">
                         {note.evidence && (
-                            <span className="badge bg-warning text-dark" style={{fontSize: '0.75rem'}} title={t("Evidence")}>
+                            <span className="badge bg-warning text-dark" style={{fontSize: 'var(--font-size-xs)'}} title={t("Evidence")}>
                                 <i className="bi bi-shield-check"></i>
                             </span>
                         )}
                         {note.frozen && (
-                            <span className="badge bg-info text-white" style={{fontSize: '0.75rem'}} title={t("Frozen")}>
+                            <span className="badge bg-info text-white" style={{fontSize: 'var(--font-size-xs)'}} title={t("Frozen")}>
                                 <i className="bi bi-lock-fill"></i>
                             </span>
                         )}
@@ -119,22 +125,22 @@ function NoteCard({ note, isActive, onClick, onDelete, currentUserId, t }) {
 
                 <div className="d-flex justify-content-between align-items-center mt-2">
                     {updatedAt && (
-                        <small className="text-muted" style={{fontSize: '0.75rem'}}>
+                        <small className="text-muted" style={{fontSize: 'var(--font-size-xs)'}}>
                             {updatedAt}
                         </small>
                     )}
 
                     <div className="d-flex gap-1">
                         {note.noteType && note.noteType !== "MEMO" && (
-                            <span className="badge bg-primary bg-opacity-10 text-primary border" style={{fontSize: '0.75rem'}}>
+                            <span className="badge bg-primary bg-opacity-10 text-primary border" style={{fontSize: 'var(--font-size-xs)'}}>
                                 {t(`noteType.${note.noteType}`)}
                             </span>
                         )}
-                        <span className="badge bg-light text-dark border" style={{fontSize: '0.75rem'}}>
-                            {note.parentType === "TASK" ? "TASK" : "PROJ"}
+                        <span className="badge bg-light text-dark border" style={{fontSize: 'var(--font-size-xs)'}}>
+                            {note.parentType === "TASK" ? t("Task") : t("Project")}
                         </span>
                         {note.parentTitle && (
-                            <span className="badge bg-light text-secondary border text-truncate" style={{fontSize: '0.75rem', maxWidth: '5rem'}} title={note.parentTitle}>
+                            <span className="badge bg-light text-secondary border text-truncate" style={{fontSize: 'var(--font-size-xs)', maxWidth: '5rem'}} title={note.parentTitle}>
                                 {note.parentTitle}
                             </span>
                         )}
@@ -159,6 +165,7 @@ export default function NotesPage({ shell }) {
     useEffect(() => {
         if (KNOWLEDGE_MODES.includes(navContext?.mode)) setMode(navContext.mode);
     }, [navContext]);
+    useEffect(() => { shell?.setTitle?.(t("Notes & Feed")); }, [shell, t]);
     const projectId = shell?.currentProject?.id;
     const can = useProjectPermissions(projectId, shell?.currentUser?.id);
     if (!projectId) return <NotesView shell={shell} />;
@@ -174,10 +181,12 @@ export default function NotesPage({ shell }) {
                     ))}
                 </div>
             </div>
-            {mode === "notes" && <NotesView shell={shell} />}
+            {mode === "notes" && (shell.currentProject.readable === false
+                ? <NoAccess>{t("Your role in this project does not include this page.")}</NoAccess>
+                : <NotesView shell={shell} />)}
             {mode !== "notes" && (
                 <div className="project-tab-body knowledge-body">
-                    {mode === "wiki" && <WikiView projectId={projectId} can={can} theme={shell.currentTheme} openId={navContext?.pageId} />}
+                    {mode === "wiki" && <WikiView key={projectId} projectId={projectId} can={can} theme={shell.currentTheme} openId={navContext?.pageId} />}
                     {mode === "documents" && <DocumentsView projectId={projectId} projectName={shell.currentProject.name} can={can} focusId={navContext?.documentId} />}
                     {mode === "files" && <FilesView projectId={projectId} can={can} />}
                 </div>
@@ -188,6 +197,7 @@ export default function NotesPage({ shell }) {
 
 function NotesView({ shell }) {
     const { t } = useTranslation();
+    const markdownToolbar = useMarkdownToolbar();
     const modal = useModal();
     const [notes, setNotes] = useState([]);
     const [activeNote, setActiveNote] = useState(null);
@@ -204,10 +214,10 @@ function NotesView({ shell }) {
     const context = shell?.navContext;
     const currentUserId = librepm.getCurrentUser();
 
+    const [editedNote, setEditedNote] = useState(null);
     const [editTitle, setEditTitle] = useState("");
     const [editContent, setEditContent] = useState("");
     const [editorMode, setEditorMode] = useState("edit");
-    const [hasChanges, setHasChanges] = useState(false);
     const [showRevisions, setShowRevisions] = useState(false);
     const [revisions, setRevisions] = useState([]);
     const [loadingRevisions, setLoadingRevisions] = useState(false);
@@ -246,7 +256,7 @@ function NotesView({ shell }) {
         if (shell?.currentProject) {
             librepm.tasksList(shell.currentProject.id)
                 .then(tasks => setAvailableTasks(tasks))
-                .catch(err => console.error("Error loading tasks", err));
+                .catch(orEmpty());
         }
     }, [shell?.currentProject]);
 
@@ -277,8 +287,6 @@ function NotesView({ shell }) {
     }, [contextFilter, contextId, shell?.currentProject, t]);
 
     useEffect(() => {
-        shell?.setTitle?.(t("Notes & Feed"));
-
         const headerActions = (
             <div className="d-flex gap-2 align-items-center">
                 <div className="input-group input-group-sm" style={{ width: "15.625rem" }}>
@@ -321,6 +329,7 @@ function NotesView({ shell }) {
 
         try {
             setLoading(true);
+            await noteTexts.sent();
             let fetchedNotes = [];
 
             // Loading logic based on filters
@@ -367,7 +376,7 @@ function NotesView({ shell }) {
                         // Optional: add it to the list if consistent
                         setNotes(prev => [singleNote, ...prev]);
                     } catch (e) {
-                        console.warn("Deep-link note not found", e);
+                        toast.error(labelled(t("Error loading notes"), e.message));
                     }
                 }
             } else {
@@ -384,21 +393,34 @@ function NotesView({ shell }) {
         loadNotes();
     }, [loadNotes]);
 
-    useEffect(() => {
-        if (activeNote) {
-            setEditTitle(activeNote.title || "");
-            setEditContent(activeNote.content || "");
-            setHasChanges(false);
-            setShowRevisions(false);
-            setRevisions([]);
-        } else {
-            setEditTitle("");
-            setEditContent("");
-            setHasChanges(false);
-            setShowRevisions(false);
-            setRevisions([]);
-        }
-    }, [activeNote]);
+    /** Puts a saved note in the list and, if it is still the open one, in the editor. */
+    const showSaved = useCallback((saved) => {
+        setNotes((prev) => prev.map((n) => n.id === saved.id ? saved : n));
+        setActiveNote((shown) => shown?.id === saved.id ? saved : shown);
+    }, []);
+
+    const saveText = useCallback(async (id) => {
+        const saved = await noteTexts.save(id);
+        if (saved) showSaved(saved);
+    }, [showSaved]);
+
+    // A new type or audience of the open note leaves what is being typed. Another note changes the fields, and so does
+    // freezing or unfreezing this one: an old version looked at while it was frozen must not become its text.
+    const activeId = activeNote?.id ?? null;
+    const shownNote = activeNote ? `${activeId}/${Boolean(activeNote.frozen)}` : null;
+    if (editedNote !== shownNote) {
+        setEditedNote(shownNote);
+        const shown = noteTexts.get(activeId) ?? activeNote;
+        setEditTitle(shown?.title || "");
+        setEditContent(shown?.content || "");
+        setShowRevisions(false);
+        setRevisions([]);
+    }
+
+    const hasChanges = Boolean(noteTexts.get(activeId));
+
+    // The text of a note left with another note, a filter or another page is saved.
+    useEffect(() => () => { saveText(activeId).catch(textKept); }, [activeId, saveText]);
 
     const loadRevisions = useCallback(async () => {
         if (!activeNote) return;
@@ -408,6 +430,7 @@ function NotesView({ shell }) {
             setRevisions(revs || []);
         } catch (e) {
             console.error("Error loading revisions", e);
+            loadFailed();
         } finally {
             setLoadingRevisions(false);
         }
@@ -464,13 +487,7 @@ function NotesView({ shell }) {
         if (!activeNote) return;
         try {
             setSaving(true);
-            const updatedNote = await librepm.notesUpdate(activeNote.id, {
-                title: editTitle,
-                content: editContent,
-            });
-            setActiveNote(updatedNote);
-            setNotes((prev) => prev.map((n) => n.id === activeNote.id ? updatedNote : n));
-            setHasChanges(false);
+            await saveText(activeNote.id);
             toast.success(t("Note saved"));
         } catch (e) {
             toast.error(labelled(t("Error saving note"), e.message));
@@ -480,10 +497,11 @@ function NotesView({ shell }) {
     };
 
     const handleDelete = async (note) => {
-        const confirmed = await modal.confirm({ title: t("Are you sure you want to delete") + ` "${note.title}"?` });
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name: note.title }), danger: true, confirmLabel: t("Delete") });
         if (!confirmed) return;
         try {
             await librepm.notesDelete(note.id);
+            noteTexts.drop(note.id);
             setNotes((prev) => prev.filter((n) => n.id !== note.id));
             if (activeNote?.id === note.id) setActiveNote(null);
             toast.success(t("Note deleted"));
@@ -492,41 +510,57 @@ function NotesView({ shell }) {
         }
     };
 
-    const handleTitleChange = (value) => {
-        setEditTitle(value);
-        setHasChanges(true);
+    const type = (change) => {
+        const text = { title: editTitle, content: editContent, ...noteTexts.get(activeNote.id), ...change };
+        noteTexts.set(activeNote.id, text);
+        setEditTitle(text.title);
+        setEditContent(text.content);
     };
+    const handleTitleChange = (title) => type({ title });
+    const handleContentChange = (content) => type({ content: content || "" });
 
-    const handleContentChange = (value) => {
-        setEditContent(value || "");
-        setHasChanges(true);
+    /** Changes one property of the note. What is typed goes first: a frozen note takes no text until it is unfrozen. */
+    const updateNote = async (change) => {
+        if (!activeNote.frozen) await saveText(activeNote.id);
+        showSaved(await librepm.notesUpdate(activeNote.id, change));
     };
 
     const isOwner = activeNote?.owner?.id === currentUserId;
+
+    /** Who can write in the note takes the old text back, to be saved; the others only look at it. */
+    const showRevision = ({ title, content }) => {
+        const text = { title: title || "", content: content || "" };
+        if (isOwner && !activeNote.frozen) {
+            type(text);
+        } else {
+            setEditTitle(text.title);
+            setEditContent(text.content);
+        }
+    };
 
     if (loading && notes.length === 0) return <div className="d-flex justify-content-center align-items-center py-5"><div className="spinner-border text-primary"></div></div>;
     if (!shell?.currentProject) return <div className="text-center py-5"><i className="bi bi-folder2-open fs-1 text-muted d-block mb-3"></i><h5 className="text-muted">{t("notes.no_project_selected")}</h5><p className="text-muted small">{t("Select or create a project to manage notes.")}</p></div>;
 
     return (
-        <div className="notes-page d-flex h-100" style={{ minHeight: "calc(100vh - 9.375rem)" }}>
-            <div className="notes-sidebar border-end bg-light d-flex flex-column" style={{ width: "20rem", minWidth: "17.5rem" }}>
+        <div className="notes-page">
+            <div className="notes-sidebar">
                 {/* Scope filters (inbox, sent, all) */}
                 <div className="p-2 border-bottom bg-white">
-                    <div className="d-flex gap-1 justify-content-center mb-2">
-                        <button 
-                            className={`btn btn-sm flex-grow-1 ${scope === 'ALL' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    <div className="jl-mode-switch is-full mb-2" role="group" aria-label={t("Show")}>
+                        <button type="button"
+                            className="btn btn-sm" aria-pressed={scope === 'ALL'}
                             onClick={() => { setScope('ALL'); setContextFilter('ALL'); }}
                         >
                             {t("All")}
                         </button>
-                        <button 
-                            className={`btn btn-sm flex-grow-1 ${scope === 'INBOX' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                        <button type="button"
+                            className="btn btn-sm" aria-pressed={scope === 'INBOX'}
                             onClick={() => { setScope('INBOX'); setContextFilter('ALL'); }}
                         >
                             {t("Inbox")}
                         </button>
-                        <button 
-                            className={`btn btn-sm flex-grow-1 ${scope === 'SENT' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                        <button type="button"
+                            className="btn btn-sm" aria-pressed={scope === 'SENT'}
                             onClick={() => { setScope('SENT'); setContextFilter('ALL'); }}
                         >
                             {t("Sent")}
@@ -592,7 +626,7 @@ function NotesView({ shell }) {
                             <i className="bi bi-journal-text fs-1 d-block mb-2"></i>
                             <small>{t("No notes found")}</small>
                             <br />
-                            <button className="btn btn-sm btn-primary mt-2" onClick={openCreateModal}>{t("Create the first note")}</button>
+                            <button type="button" className="btn btn-sm btn-outline-primary mt-2" onClick={openCreateModal}>{t("Create the first note")}</button>
                         </div>
                     ) : (
                         notes.map((note) => (
@@ -613,126 +647,111 @@ function NotesView({ shell }) {
             <div className="notes-editor flex-grow-1 d-flex flex-column">
                 {activeNote ? (
                     <>
-                        <div className="editor-toolbar border-bottom p-2 bg-white d-flex justify-content-between align-items-center">
-                            <div className="d-flex align-items-center gap-2 flex-grow-1">
-                                {!isOwner && (
-                                    <span className="badge bg-secondary me-2">
-                                        <i className="bi bi-lock-fill me-1"></i>
-                                        {t("Read Only")}
-                                    </span>
-                                )}
-                                {activeNote?.frozen && (
-                                    <span className="badge bg-info me-1">
-                                        <i className="bi bi-lock-fill me-1"></i>
-                                        {t("Frozen")}
-                                    </span>
-                                )}
-                                {activeNote?.evidence && (
-                                    <span className="badge bg-warning text-dark me-1">
-                                        <i className="bi bi-shield-check me-1"></i>
-                                        {t("Evidence")}
-                                    </span>
-                                )}
-                                <input aria-label={t("Title")}
-                                    type="text"
-                                    className="form-control form-control-sm border-0 fs-5 fw-bold"
-                                    value={editTitle}
-                                    onChange={(e) => handleTitleChange(e.target.value)}
-                                    placeholder={t("Title")}
-                                    style={{ maxWidth: "18.75rem" }}
-                                    disabled={!isOwner || activeNote?.frozen}
-                                />
-                                {isOwner && (
-                                    <select aria-label={t("Type")}
-                                        className="form-select form-select-sm"
-                                        style={{ width: "8.75rem" }}
-                                        value={activeNote?.noteType || "MEMO"}
-                                        onChange={async (e) => {
+                        <div className="notes-toolbar">
+                            {!isOwner && (
+                                <span className="badge bg-secondary me-2">
+                                    <i className="bi bi-lock-fill me-1"></i>
+                                    {t("Read Only")}
+                                </span>
+                            )}
+                            {activeNote?.frozen && (
+                                <span className="badge bg-info me-1">
+                                    <i className="bi bi-lock-fill me-1"></i>
+                                    {t("Frozen")}
+                                </span>
+                            )}
+                            {activeNote?.evidence && (
+                                <span className="badge bg-warning text-dark me-1">
+                                    <i className="bi bi-shield-check me-1"></i>
+                                    {t("Evidence")}
+                                </span>
+                            )}
+                            <input aria-label={t("Title")}
+                                type="text"
+                                className="notes-toolbar-title form-control form-control-sm border-0 fs-5 fw-bold"
+                                value={editTitle}
+                                onChange={(e) => handleTitleChange(e.target.value)}
+                                placeholder={t("Title")}
+                                disabled={!isOwner || activeNote?.frozen}
+                            />
+                            {isOwner && (
+                                <select aria-label={t("Type")}
+                                    className="form-select form-select-sm"
+                                    style={{ width: "8.75rem" }}
+                                    value={activeNote?.noteType || "MEMO"}
+                                    onChange={async (e) => {
+                                        if (activeNote?.frozen) { toast.warn(t("Cannot edit frozen note")); return; }
+                                        try {
+                                            await updateNote({ noteType: e.target.value });
+                                        } catch (err) { toast.error(err.message); }
+                                    }}
+                                >
+                                    {NOTE_TYPES.map(nt => (
+                                        <option key={nt} value={nt}>{t(`noteType.${nt}`)}</option>
+                                    ))}
+                                </select>
+                            )}
+                            <NoteAudience note={activeNote} editable={isOwner} onChanged={showSaved} />
+                            <div className="jl-mode-switch" role="group" aria-label={t("View")}>
+                                <button type="button" className="btn btn-sm" aria-pressed={editorMode === "edit"} onClick={() => setEditorMode("edit")} title={t("Editor")} aria-label={t("Editor")}><i aria-hidden="true" className="bi bi-pencil"></i></button>
+                                <button type="button" className="btn btn-sm" aria-pressed={editorMode === "live"} onClick={() => setEditorMode("live")} title={t("Editor + Preview")} aria-label={t("Editor + Preview")}><i aria-hidden="true" className="bi bi-layout-split"></i></button>
+                                <button type="button" className="btn btn-sm" aria-pressed={editorMode === "preview"} onClick={() => setEditorMode("preview")} title={t("Preview")} aria-label={t("Preview")}><i aria-hidden="true" className="bi bi-eye"></i></button>
+                            </div>
+                            <button
+                                className={`btn btn-sm ${showRevisions ? "btn-secondary" : "btn-outline-secondary"}`}
+                                onClick={() => {
+                                    const next = !showRevisions;
+                                    setShowRevisions(next);
+                                    if (next) loadRevisions();
+                                }}
+                                title={t("Revisions")}
+                            >
+                                <i className="bi bi-clock-history"></i>
+                            </button>
+                            {isOwner && (
+                                <>
+                                    <button
+                                        className={`btn btn-sm ${activeNote?.evidence ? "btn-warning" : "btn-outline-warning"}`}
+                                        title={activeNote?.evidence ? t("Remove Evidence") : t("Mark as Evidence")}
+                                        onClick={async () => {
                                             if (activeNote?.frozen) { toast.warn(t("Cannot edit frozen note")); return; }
                                             try {
-                                                const updated = await librepm.notesUpdate(activeNote.id, { noteType: e.target.value });
-                                                setActiveNote(updated);
-                                                setNotes(prev => prev.map(n => n.id === activeNote.id ? updated : n));
+                                                await updateNote({ evidence: !activeNote.evidence });
                                             } catch (err) { toast.error(err.message); }
                                         }}
                                     >
-                                        {NOTE_TYPES.map(nt => (
-                                            <option key={nt} value={nt}>{t(`noteType.${nt}`)}</option>
-                                        ))}
-                                    </select>
-                                )}
-                                <NoteAudience note={activeNote} editable={isOwner} onChanged={(updated) => {
-                                    setActiveNote(updated);
-                                    setNotes(prev => prev.map(n => n.id === updated.id ? updated : n));
-                                }} />
-                            </div>
-                            <div className="d-flex gap-2 align-items-center">
-                                <div className="btn-group btn-group-sm">
-                                    <button className={`btn ${editorMode === "edit" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setEditorMode("edit")} title={t("Editor")}><i className="bi bi-pencil"></i></button>
-                                    <button className={`btn ${editorMode === "live" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setEditorMode("live")} title={t("Editor + Preview")}><i className="bi bi-layout-split"></i></button>
-                                    <button className={`btn ${editorMode === "preview" ? "btn-primary" : "btn-outline-secondary"}`} onClick={() => setEditorMode("preview")} title={t("Preview")}><i className="bi bi-eye"></i></button>
-                                </div>
-                                <button
-                                    className={`btn btn-sm ${showRevisions ? "btn-secondary" : "btn-outline-secondary"}`}
-                                    onClick={() => {
-                                        const next = !showRevisions;
-                                        setShowRevisions(next);
-                                        if (next) loadRevisions();
-                                    }}
-                                    title={t("Revisions")}
-                                >
-                                    <i className="bi bi-clock-history"></i>
-                                </button>
-                                {isOwner && (
-                                    <>
-                                        <button
-                                            className={`btn btn-sm ${activeNote?.evidence ? "btn-warning" : "btn-outline-warning"}`}
-                                            title={activeNote?.evidence ? t("Remove Evidence") : t("Mark as Evidence")}
-                                            onClick={async () => {
-                                                if (activeNote?.frozen) { toast.warn(t("Cannot edit frozen note")); return; }
-                                                try {
-                                                    const updated = await librepm.notesUpdate(activeNote.id, { evidence: !activeNote.evidence });
-                                                    setActiveNote(updated);
-                                                    setNotes(prev => prev.map(n => n.id === activeNote.id ? updated : n));
-                                                } catch (err) { toast.error(err.message); }
-                                            }}
-                                        >
-                                            <i className="bi bi-shield-check"></i>
-                                        </button>
-                                        <button
-                                            className={`btn btn-sm ${activeNote?.frozen ? "btn-info" : "btn-outline-info"}`}
-                                            title={activeNote?.frozen ? t("Unfreeze Note") : t("Freeze Note")}
-                                            onClick={async () => {
-                                                try {
-                                                    const updated = await librepm.notesUpdate(activeNote.id, { frozen: !activeNote.frozen });
-                                                    setActiveNote(updated);
-                                                    setNotes(prev => prev.map(n => n.id === activeNote.id ? updated : n));
-                                                    toast.success(activeNote?.frozen ? t("Note unfrozen") : t("Note frozen"));
-                                                } catch (err) { toast.error(err.message); }
-                                            }}
-                                        >
-                                            <i className={`bi ${activeNote?.frozen ? "bi-unlock" : "bi-lock"}`}></i>
-                                        </button>
-                                        {shell.currentProject && ["TASK", "PROJECT"].includes(activeNote?.parentType) && !activeNote?.frozen && (
-                                            <MentionPicker projectId={shell.currentProject.id} onPick={(mention) => handleContentChange(appendMention(editContent, mention))} />
-                                        )}
-                                        <button
-                                            className={`btn btn-sm ${hasChanges ? "btn-success" : "btn-outline-secondary"}`}
-                                            onClick={handleSave}
-                                            disabled={!hasChanges || saving || activeNote?.frozen}
-                                        >
-                                            {saving ? <span className="spinner-border spinner-border-sm me-1"></span> : <i className="bi bi-check-lg me-1"></i>}
-                                            {hasChanges ? t("Save") : t("Saved")}
-                                        </button>
-                                    </>
-                                )}
-                            </div>
+                                        <i className="bi bi-shield-check"></i>
+                                    </button>
+                                    <button
+                                        className={`btn btn-sm ${activeNote?.frozen ? "btn-info" : "btn-outline-info"}`}
+                                        title={activeNote?.frozen ? t("Unfreeze Note") : t("Freeze Note")}
+                                        onClick={async () => {
+                                            try {
+                                                await updateNote({ frozen: !activeNote.frozen });
+                                                toast.success(activeNote?.frozen ? t("Note unfrozen") : t("Note frozen"));
+                                            } catch (err) { toast.error(err.message); }
+                                        }}
+                                    >
+                                        <i className={`bi ${activeNote?.frozen ? "bi-unlock" : "bi-lock"}`}></i>
+                                    </button>
+                                    {shell.currentProject && ["TASK", "PROJECT"].includes(activeNote?.parentType) && !activeNote?.frozen && (
+                                        <MentionPicker projectId={shell.currentProject.id} onPick={(mention) => handleContentChange(appendMention(editContent, mention))} />
+                                    )}
+                                    <button
+                                        className={`btn btn-sm ${hasChanges ? "btn-primary" : "btn-outline-secondary"}`}
+                                        onClick={handleSave}
+                                        disabled={!hasChanges || saving || activeNote?.frozen}
+                                    >
+                                        {saving ? <span className="spinner-border spinner-border-sm me-1"></span> : <i className="bi bi-check-lg me-1"></i>}
+                                        {hasChanges ? t("Save") : t("Saved")}
+                                    </button>
+                                </>
+                            )}
                         </div>
                         <div className="d-flex flex-grow-1 overflow-hidden">
                             <div className="editor-content flex-grow-1" data-color-mode={shell.currentTheme === 'dark' ? 'dark' : 'light'}>
                                 <MDEditor defaultTabEnable
-                                    commands={markdownCommands}
-                                    extraCommands={markdownExtraCommands}
+                                    {...markdownToolbar}
                                     value={editContent}
                                     onChange={handleContentChange}
                                     preview={(!isOwner || activeNote?.frozen) ? "preview" : editorMode}
@@ -748,7 +767,7 @@ function NotesView({ shell }) {
                                 />
                             </div>
                             {showRevisions && (
-                                <div className="revisions-panel border-start bg-light overflow-auto" style={{ width: "17.5rem", minWidth: "15rem" }}>
+                                <div className="revisions-panel">
                                     <div className="p-2 border-bottom bg-white">
                                         <h6 className="mb-0"><i className="bi bi-clock-history me-1"></i>{t("Revisions")}</h6>
                                     </div>
@@ -763,17 +782,13 @@ function NotesView({ shell }) {
                                                     key={rev.id}
                                                     className="card mb-2 cursor-pointer"
                                                     style={{ cursor: "pointer" }}
-                                                    onClick={() => {
-                                                        setEditTitle(rev.title || "");
-                                                        setEditContent(rev.content || "");
-                                                        setHasChanges(true);
-                                                    }}
+                                                    onClick={() => showRevision(rev)}
                                                     title={t("Click to restore this revision")}
                                                 >
                                                     <div className="card-body p-2">
                                                         <div className="d-flex justify-content-between">
                                                             <small className="fw-bold">#{rev.revisionNumber}</small>
-                                                            <small className="text-muted" style={{fontSize: '0.75rem'}}>
+                                                            <small className="text-muted" style={{fontSize: 'var(--font-size-xs)'}}>
                                                                 {rev.createdAt ? new Date(rev.createdAt).toLocaleDateString(localeTag(), {
                                                                     day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
                                                                 }) : ""}
@@ -800,19 +815,17 @@ function NotesView({ shell }) {
                 )}
             </div>
 
-            {/* Modal Creazione Nota */}
+            {/* New note */}
             {showCreateModal && (
-                <div className="modal show d-block" style={{ backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1050 }}>
-                    <div className="modal-dialog">
-                        <div className="modal-content">
+                <PortalModal onClick={() => setShowCreateModal(false)} labelledBy="new-note-title">
                             <div className="modal-header">
-                                <h5 className="modal-title">{t("New Note")}</h5>
+                                <h2 className="modal-title h5" id="new-note-title">{t("New Note")}</h2>
                                 <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowCreateModal(false)}></button>
                             </div>
                             <div className="modal-body">
                                 <div className="mb-3">
-                                    <label className="form-label">{t("Title")}</label>
-                                    <input aria-label={t("Title")} 
+                                    <label className="form-label" htmlFor="new-note-name">{t("Title")}</label>
+                                    <input id="new-note-name" 
                                         type="text" 
                                         className="form-control" 
                                         value={newNoteTitle}
@@ -822,8 +835,8 @@ function NotesView({ shell }) {
                                     />
                                 </div>
                                 <div className="mb-3">
-                                    <label className="form-label">{t("Note Type")}</label>
-                                    <select aria-label={t("Note Type")}
+                                    <label className="form-label" htmlFor="new-note-type">{t("Note Type")}</label>
+                                    <select id="new-note-type"
                                         className="form-select"
                                         value={newNoteType}
                                         onChange={(e) => setNewNoteType(e.target.value)}
@@ -834,8 +847,8 @@ function NotesView({ shell }) {
                                     </select>
                                 </div>
                                 <div className="mb-3">
-                                    <label className="form-label">{t("Associate to")}</label>
-                                    <select aria-label={t("Associate to")} 
+                                    <label className="form-label" htmlFor="new-note-target">{t("Associate to")}</label>
+                                    <select id="new-note-target" 
                                         className="form-select mb-2"
                                         value={newNoteParentType}
                                         onChange={(e) => {
@@ -889,41 +902,8 @@ function NotesView({ shell }) {
                                     {t("Create Note")}
                                 </button>
                             </div>
-                        </div>
-                    </div>
-                </div>
+                </PortalModal>
             )}
-
-            <style>{`
-                .notes-page .wmde-markdown-var { --color-canvas-default: white; }
-                [data-theme="dark"] .notes-page .wmde-markdown-var { --color-canvas-default: #1e1e1e; }
-                .note-card:hover { background-color: #f8f9fa; }
-                [data-theme="dark"] .note-card:hover { background-color: rgba(255,255,255,0.05); }
-                .note-card.border-primary { background-color: rgba(13, 110, 253, 0.05); }
-                .editor-content .w-md-editor { height: 100% !important; }
-                .editor-content .w-md-editor-content { height: calc(100% - 29px) !important; }
-
-                /* Dark mode overrides for sidebar */
-                [data-theme="dark"] .notes-sidebar {
-                    background-color: var(--jl-bg-secondary) !important;
-                    border-color: var(--jl-border-color) !important;
-                }
-                [data-theme="dark"] .notes-sidebar .bg-white {
-                    background-color: var(--jl-bg-secondary) !important;
-                    color: var(--jl-text-primary);
-                }
-                [data-theme="dark"] .notes-sidebar .bg-light {
-                    background-color: var(--jl-bg-secondary) !important;
-                }
-                [data-theme="dark"] .editor-toolbar {
-                    background-color: var(--jl-bg-secondary) !important;
-                    border-color: var(--jl-border-color) !important;
-                }
-                [data-theme="dark"] .editor-toolbar input {
-                    background-color: transparent;
-                    color: var(--jl-text-primary);
-                }
-            `}</style>
         </div>
     );
 }

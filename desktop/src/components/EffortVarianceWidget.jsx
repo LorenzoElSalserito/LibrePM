@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { librepm } from "@api/librepm.js";
-import { textOn } from "../utils/contrast.js";
+import StatusChip from "./StatusChip.jsx";
 import { useTranslation } from "react-i18next";
 import { formatMinutes } from "../utils/time-tracking.js";
 
@@ -66,20 +66,23 @@ export default function EffortVarianceWidget({ projectId }) {
                 {variance.map(v => {
                     const estPct = maxMinutes > 0 ? ((v.estimatedMinutes || 0) / maxMinutes) * 100 : 0;
                     const actPct = maxMinutes > 0 ? ((v.actualMinutes || 0) / maxMinutes) * 100 : 0;
-                    const devColor = v.deviationPercentage > 20 ? "#dc3545"
-                        : v.deviationPercentage > 0 ? "#ffc107"
-                        : v.deviationPercentage < -10 ? "#198754"
-                        : "#6c757d";
+                    const tone = !v.actualMinutes ? "neutral"
+                        : v.deviationPercentage > 20 ? "danger"
+                        : v.deviationPercentage > 0 ? "warning"
+                        : v.deviationPercentage < -10 ? "success"
+                        : "neutral";
+
+                    const devColor = tone === "neutral" ? "var(--text-muted)" : `var(--${tone}-color)`;
 
                     return (
                         <div key={v.taskId} className="mb-3">
                             <div className="d-flex justify-content-between align-items-center mb-1">
-                                <span className="small text-truncate" style={{ maxWidth: "60%" }}>
+                                <span className="small text-truncate" style={{ maxWidth: "60%" }} title={v.taskTitle}>
                                     {v.taskTitle}
                                 </span>
-                                <span className="badge" style={{ backgroundColor: devColor, color: textOn(devColor), fontSize: "0.75rem" }}>
-                                    {v.deviationPercentage > 0 ? "+" : ""}{v.deviationPercentage}%
-                                </span>
+                                <StatusChip tone={tone}>
+                                    {v.actualMinutes ? `${v.deviationPercentage > 0 ? "+" : ""}${v.deviationPercentage}%` : t("No hours yet")}
+                                </StatusChip>
                             </div>
                             <div className="d-flex gap-1 align-items-center">
                                 <div className="flex-grow-1">

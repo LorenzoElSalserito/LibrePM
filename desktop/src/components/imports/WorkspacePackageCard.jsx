@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
 import { importError } from "../../utils/user-import.js";
 import { labelOnly } from "../../utils/format.js";
+import { orEmpty } from "../../utils/load-failed.js";
 
 const LONG_FIELDS = new Set(["description", "notes"]);
 
@@ -34,6 +35,7 @@ export default function WorkspacePackageCard() {
             setIndex(0);
         } catch (e) {
             console.error("[ImportRecovery] cases not loaded", e);
+            orEmpty()(e);
         }
     }, []);
 
@@ -111,7 +113,7 @@ export default function WorkspacePackageCard() {
                     <div className="user-import-field">
                         <span className="form-label">{t("workspacePackage.exportLabel")}</span>
                         <div>
-                            <button type="button" className="btn btn-sm btn-primary" onClick={exportPackage} disabled={!!busy}
+                            <button type="button" className="btn btn-sm btn-outline-primary" onClick={exportPackage} disabled={!!busy}
                                 data-testid="workspace-package-export">
                                 {busy === "export" ? spinner : <i className="bi bi-box-arrow-down me-1" aria-hidden="true"></i>}
                                 {t("workspacePackage.export")}

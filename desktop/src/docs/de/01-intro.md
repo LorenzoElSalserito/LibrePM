@@ -23,7 +23,7 @@ Ein einziges Mal genügt; nach einer Aktualisierung kann die Warnung noch einmal
 **Linux**
 - AppImage: Machen Sie die Datei ausführbar (`chmod +x librepm_v<version>.AppImage`) und öffnen Sie sie.
 - Debian und Ubuntu: `sudo apt install ./librepm_v<version>.deb`.
-- Fedora: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (das Paket ist nicht signiert, daher hält zypper ohne diese Option an und fragt nach).
+- Fedora bis 44: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (das Paket ist nicht signiert, daher hält zypper ohne diese Option an und fragt nach). Ab Fedora 45 lehnt das System ein nicht signiertes Paket ab: Installieren Sie LibrePM aus dem [signierten Repository](https://lorenzoelsalserito.github.io/AppRelease/), das auch die Aktualisierungen liefert.
 
 **Aktualisierung.** Installieren Sie die neue Version über die vorhandene: Ihre Daten und Einstellungen bleiben erhalten.
 
@@ -148,7 +148,7 @@ Der Hauptbereich zeigt die ausgewählte Seite an, etwa die Projektkarten oder di
 ### 4. Der rechte Bereich (rechte Seite)
 **LibrePM unterstützen** steht oben im rechten Bereich und öffnet das interne Unterstützungsfenster. Die Kontextinformationen laufen unterhalb der Schaltfläche durch, ohne sie zu verdecken. Ist der Bereich ausgeblendet, bleibt der Befehl unten in der linken Seitenleiste verfügbar.
 
-Auf der rechten Seite des Bildschirms befindet sich ein **Informationsbereich**, der sich an die jeweils geöffnete Seite anpasst. Er kann Details zum ausgewählten Element, Statistiken und Tipps anzeigen. Verwendet die Seite ihn nicht, zeigt er die LibrePM-Version, das **Aktive Projekt** und den angemeldeten Benutzer.
+Auf der rechten Seite des Bildschirms befindet sich ein **Informationsbereich**, der sich an die jeweils geöffnete Seite anpasst. Er kann Details zum ausgewählten Element, Statistiken und Tipps anzeigen. Unten steht, ob Datenbank, Dienst und Netzwerk verfügbar sind. In einem schmalen Fenster ist er zunächst geschlossen und öffnet sich über der Seite.
 
 Sie können ihn jederzeit mit der Schaltfläche **„Bereich“** in der oberen Leiste ein- oder ausblenden oder mit **Esc** schließen.
 

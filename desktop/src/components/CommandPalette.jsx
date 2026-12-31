@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
+import { orEmpty } from "../utils/load-failed.js";
 import { openTarget } from "../utils/navigation.js";
 import { matches, readRecent, rememberRecent, searchItems } from "../utils/palette.js";
 import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
@@ -84,8 +85,8 @@ export default function CommandPalette({ shell, pages = [] }) {
             try {
                 const data = await librepm.globalSearch(text, null, null, 8);
                 if (current) setFound(searchItems(data, t));
-            } catch {
-                if (current) setFound([]);
+            } catch (error) {
+                if (current) orEmpty()(error);
             } finally {
                 if (current) setSearching(false);
             }

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { REPOSITORY_KINDS } from "../../utils/code.js";
 
@@ -50,15 +50,15 @@ export default function RepositoryForm({ repository = null, busy, onSubmit, onCa
             {!editing && (
                 <fieldset className="code-form-kinds">
                     <legend className="form-label">{t("code.kindLabel")}</legend>
-                    <div className="btn-group" role="group">
+                    <div className="jl-mode-switch">
                         {Object.entries(REPOSITORY_KINDS).map(([key, meta]) => (
-                            <span key={key}>
+                            <Fragment key={key}>
                                 <input type="radio" className="btn-check" name={`${id}-kind`} id={`${id}-${key}`} value={key}
                                     checked={kind === key} onChange={() => setKind(key)} />
-                                <label className="btn btn-outline-primary btn-sm" htmlFor={`${id}-${key}`}>
-                                    <i className={`bi ${meta.icon} me-1`} aria-hidden="true"></i>{t(meta.label)}
+                                <label className="btn" htmlFor={`${id}-${key}`}>
+                                    <i className={`bi ${meta.icon}`} aria-hidden="true"></i>{t(meta.label)}
                                 </label>
-                            </span>
+                            </Fragment>
                         ))}
                     </div>
                 </fieldset>

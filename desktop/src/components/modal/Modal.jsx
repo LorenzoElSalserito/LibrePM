@@ -12,6 +12,12 @@ function Modal({ children, title, onClose }) {
       if (event.key === 'Escape') {
         event.stopPropagation();
         onClose();
+      } else if (event.key === 'Tab') {
+        const controls = [...modalRef.current.querySelectorAll('button:not(:disabled), [href], input, select, textarea')];
+        const edge = event.shiftKey ? controls[0] : controls.at(-1);
+        if (document.activeElement !== edge && modalRef.current.contains(document.activeElement)) return;
+        event.preventDefault();
+        (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
       }
     };
     document.addEventListener('keydown', handleKeyDown, true);
@@ -27,7 +33,7 @@ function Modal({ children, title, onClose }) {
   }, []);
 
   return (
-    <div className="modal-backdrop lp-confirm-layer" onMouseDown={onClose}>
+    <div className="modal-backdrop lp-confirm-layer" data-portal-modal="true" onMouseDown={onClose}>
       <div
         ref={modalRef}
         className="modal-container"

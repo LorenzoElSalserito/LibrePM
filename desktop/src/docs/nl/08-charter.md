@@ -82,7 +82,7 @@ Elke OKR kan meerdere kernresultaten hebben:
 
 ### Verwijderen
 *   Klik op het **prullenbakpictogram** naast een OKR om die te verwijderen (met bevestiging).
-*   Klik op het pictogram **ⓧ** naast een kernresultaat om het te verwijderen (zonder bevestiging).
+*   Klik op het pictogram **ⓧ** naast een kernresultaat om het na bevestiging te verwijderen.
 
 ---
 

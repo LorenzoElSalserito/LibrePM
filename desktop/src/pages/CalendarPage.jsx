@@ -1,12 +1,12 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { cloneElement, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import StatusChip from "../components/StatusChip.jsx";
 import { Calendar, dateFnsLocalizer } from "react-big-calendar";
 import { format, parse, parseISO, startOfWeek, getDay, setMonth, setYear, addDays } from "date-fns";
-import { it, enGB, de, es, fr, nl, pl, pt } from "date-fns/locale";
 import { languageCode } from "../languages.js";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
+import NoAccess from "../components/NoAccess.jsx";
 import TaskEditorModal from "../components/TaskEditorModal.jsx";
 import { useTranslation } from 'react-i18next';
 import { priorityLabel, statusLabel } from "../utils/status-labels.js";
@@ -16,6 +16,8 @@ import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
 import MeetingsView, { NEW_MEETING } from "../components/meetings/MeetingsView.jsx";
 import { meetingEvents, meetingWhen } from "../utils/meetings.js";
 import { localeTag, labelled } from "../utils/format.js";
+import { DATE_LOCALES } from "../utils/date-locales.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 /**
  * Calendar, roadmap and meetings of the current project, or calendar and roadmap of every project the person reads.
@@ -28,20 +30,27 @@ import { localeTag, labelled } from "../utils/format.js";
 // Configurazione Localizer date-fns
 // ========================================
 
-// One date-fns locale per interface language (English in its European form, like the rest of the app).
-const locales = { it, en: enGB, de, es, fr, nl, pl, pt };
-
 const localizer = dateFnsLocalizer({
     format,
     parse,
     startOfWeek: () => startOfWeek(new Date(), { weekStartsOn: 1 }), // Monday
     getDay,
-    locales,
+    locales: DATE_LOCALES,
 });
 
 // ========================================
 // CalendarPage Component
 // ========================================
+
+// The library writes the month before the day in every language: here dates follow the reader's own order.
+const written = (options) => (date) => date.toLocaleDateString(localeTag(), options);
+const longDate = written({ day: "numeric", month: "long", year: "numeric" });
+const CALENDAR_FORMATS = {
+    dayFormat: written({ weekday: "short", day: "numeric" }),
+    dayHeaderFormat: written({ weekday: "long", day: "numeric", month: "long" }),
+    dayRangeHeaderFormat: ({ start, end }) => `${longDate(start)} – ${longDate(end)}`,
+    agendaDateFormat: written({ weekday: "short", day: "numeric", month: "short" }),
+};
 
 // Tasks expose their workflow state as statusName/priorityName (TaskResponse).
 const STATUS_TONES = {
@@ -49,6 +58,39 @@ const STATUS_TONES = {
     DONE: "success", CANCELLED: "neutral",
 };
 const PRIORITY_TONES = { MEDIUM: "warning", HIGH: "danger", CRITICAL: "danger" };
+
+/**
+ * An event as a button. The library leaves those of the month out of the keyboard's reach, and Enter without effect on
+ * those of the week and of the day.
+ */
+function EventButton({ children }) {
+    const press = (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.currentTarget.click();
+    };
+    return cloneElement(children, { role: "button", tabIndex: 0, onKeyDown: press });
+}
+
+/** In the agenda an event is a cell of a table, which takes the click of the button inside it. */
+function AgendaEventButton({ title }) {
+    return <button type="button" className="btn btn-link calendar-agenda-event">{title}</button>;
+}
+
+/** The events of a week in the month: the library puts them straight in a table row, which holds cells only. */
+function WeekCell({ children }) {
+    return <div role="cell">{children}</div>;
+}
+
+/** A day of the week view, inside its button: the library calls it a column heading, which only a table row can hold. */
+function WeekDay({ label }) {
+    return <span>{label}</span>;
+}
+
+const CALENDAR_PARTS = { eventWrapper: EventButton, weekWrapper: WeekCell, week: { header: WeekDay }, agenda: { event: AgendaEventButton } };
+
+/** Where the hours of a day start to be shown: midnight is the first one, and seldom of use. */
+const MORNING = new Date(1970, 0, 1, 7);
 
 /** The meeting the navigation asks for: one by id, a new one, or none. */
 function requestedMeeting(navContext) {
@@ -65,6 +107,8 @@ export default function CalendarPage({ shell }) {
     const [meetings, setMeetings] = useState([]);
     const [scope, setScope] = useState("project");
     const allProjects = scope === "all" || !projectId;
+    // The project's tasks and versions; its meetings ask the role on their own.
+    const closed = shell?.currentProject?.readable === false && !allProjects;
     const [tasks, setTasks] = useState([]);
     const [roadmapItems, setRoadmapItems] = useState([]);
     const [versions, setVersions] = useState([]);
@@ -95,7 +139,7 @@ export default function CalendarPage({ shell }) {
     const MONTHS = useMemo(() => {
         const months = [];
         for (let i = 0; i < 12; i++) {
-            months.push(format(new Date(2023, i, 1), 'MMMM', { locale: locales[languageCode(i18n.language)] }));
+            months.push(format(new Date(2023, i, 1), 'MMMM', { locale: DATE_LOCALES[languageCode(i18n.language)] }));
         }
         return months;
     }, [i18n.language]);
@@ -122,14 +166,16 @@ export default function CalendarPage({ shell }) {
 
     // Setup shell
     const projects = shell?.projects;
+    const readableProjects = shell?.readableProjects;
     const loadTasks = useCallback(async () => {
+        if (closed) { setTasks([]); setRoadmapItems([]); setVersions([]); setLoading(false); return; }
         try {
-            const scopeIds = allProjects ? (projects || []).map((p) => p.id) : [projectId];
+            const scopeIds = allProjects ? (readableProjects || []).map((p) => p.id) : [projectId];
             const [lists, items, versionList] = await Promise.all([
                 // A project the person can no longer read simply adds nothing.
-                Promise.all(scopeIds.map((id) => librepm.tasksList(id).catch(() => []))),
-                librepm.roadmap(allProjects ? null : projectId).catch(() => []),
-                allProjects ? Promise.resolve([]) : librepm.versionsList(projectId).catch(() => []),
+                Promise.all(scopeIds.map((id) => librepm.tasksList(id).catch(orEmpty([])))),
+                librepm.roadmap(allProjects ? null : projectId).catch(orEmpty([])),
+                allProjects ? Promise.resolve([]) : librepm.versionsList(projectId).catch(orEmpty([])),
             ]);
             setTasks(lists.flat().filter(Boolean));
             setRoadmapItems(Array.isArray(items) ? items : []);
@@ -139,7 +185,7 @@ export default function CalendarPage({ shell }) {
         } finally {
             setLoading(false);
         }
-    }, [allProjects, projectId, projects, t]);
+    }, [allProjects, closed, projectId, readableProjects, t]);
 
     // Meetings of the weeks around the month shown, from every project the person reads.
     const month = format(currentDate, "yyyy-MM");
@@ -147,7 +193,7 @@ export default function CalendarPage({ shell }) {
         const first = parseISO(`${month}-01`);
         const from = addDays(first, -7);
         const to = addDays(new Date(first.getFullYear(), first.getMonth() + 1, 0), 14);
-        const found = await librepm.meetingsCalendar(format(from, "yyyy-MM-dd"), format(to, "yyyy-MM-dd")).catch(() => []);
+        const found = await librepm.meetingsCalendar(format(from, "yyyy-MM-dd"), format(to, "yyyy-MM-dd")).catch(orEmpty([]));
         setMeetings((found || []).filter((m) => allProjects || m.projectId === projectId));
     }, [month, allProjects, projectId]);
 
@@ -162,7 +208,7 @@ export default function CalendarPage({ shell }) {
 
     useEffect(() => {
         shell?.setTitle?.(t("Calendar"));
-        if (mode === "meetings") {
+        if (mode === "meetings" || closed) {
             shell?.setHeaderActions?.(null);
             return undefined;
         }
@@ -187,8 +233,6 @@ export default function CalendarPage({ shell }) {
                         <option key={year} value={year}>{year}</option>
                     ))}
                 </select>
-
-                <div className="vr d-none d-md-block"></div>
 
                 <button
                     type="button"
@@ -215,7 +259,7 @@ export default function CalendarPage({ shell }) {
         return () => {
             shell?.setHeaderActions?.(null);
         };
-    }, [shell, currentDate, handleMonthChange, handleYearChange, years, t, MONTHS, loadTasks, loadMeetings, mode]);
+    }, [shell, currentDate, handleMonthChange, handleYearChange, years, t, MONTHS, loadTasks, loadMeetings, mode, closed]);
 
     const projectNames = useMemo(() => (allProjects
         ? Object.fromEntries((projects || []).map((p) => [p.id, p.name])) : null), [allProjects, projects]);
@@ -270,7 +314,7 @@ export default function CalendarPage({ shell }) {
                         <div className="fw-bold mb-2">{selectedEvent.title}</div>
                         <div className="small text-muted mb-2">
                             <i className="bi bi-calendar3 me-1"></i>
-                            {format(selectedEvent.start, "dd MMMM yyyy", { locale: locales[languageCode(i18n.language)] })}
+                            {format(selectedEvent.start, "dd MMMM yyyy", { locale: DATE_LOCALES[languageCode(i18n.language)] })}
                         </div>
                         <div className="d-flex gap-2">
                             <StatusChip tone={STATUS_TONES[selectedEvent.resource?.statusName]}>
@@ -316,9 +360,24 @@ export default function CalendarPage({ shell }) {
     }, []);
 
     // Click su evento
+    // The details of an event are in the side panel, which may be closed.
+    const showPanel = shell?.setRightPanelOpen;
     const handleSelectEvent = useCallback((event) => {
         setSelectedEvent(event);
-    }, []);
+        showPanel?.(true);
+    }, [showPanel]);
+
+    // What the library leaves out of the week and of the day: the days and the events of the whole day are rows without
+    // a table around them, and the hours scroll on their own but the keyboard cannot reach them.
+    const calendar = useRef(null);
+    useEffect(() => {
+        const mark = (part, attributes) => calendar.current?.querySelectorAll(part).forEach((node) =>
+            Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value)));
+        mark(".rbc-time-header-content", { role: "table", "aria-label": t("All Day") });
+        mark(".rbc-time-header-cell", { role: "row" });
+        mark(".rbc-time-header-cell > .rbc-header", { role: "columnheader" });
+        mark(".rbc-time-content", { role: "region", "aria-label": t("Time"), tabindex: "0" });
+    }, [currentView, mode, loading, t]);
 
     // A click on an empty day opens the task editor with that day, in the current project.
     const handleSelectSlot = useCallback((slotInfo) => {
@@ -380,11 +439,13 @@ export default function CalendarPage({ shell }) {
                         <p>{t("Select a project")}</p>
                     </div>
                 )
+            ) : closed ? (
+                <NoAccess>{t("Your role in this project does not include this page.")}</NoAccess>
             ) : mode === "roadmap" ? (
                 <RoadmapView items={roadmapItems} allProjects={allProjects} projectId={projectId} versions={versions}
                     canWrite={can("TASK_WRITE")} onChanged={loadTasks} />
             ) : (
-            <div className="calendar-container bg-white rounded shadow-sm p-3">
+            <div className="calendar-container bg-white rounded shadow-sm p-3" ref={calendar}>
                 <Calendar
                     localizer={localizer}
                     events={events}
@@ -392,12 +453,15 @@ export default function CalendarPage({ shell }) {
                     endAccessor="end"
                     style={{ height: "100%" }}
                     messages={messages}
+                    formats={CALENDAR_FORMATS}
                     culture={languageCode(i18n.language)}
                     views={["month", "week", "day", "agenda"]}
                     view={currentView}
                     onView={setCurrentView}
                     date={currentDate}
                     onNavigate={setCurrentDate}
+                    components={CALENDAR_PARTS}
+                    scrollToTime={MORNING}
                     eventPropGetter={eventStyleGetter}
                     onSelectEvent={handleSelectEvent}
                     popup

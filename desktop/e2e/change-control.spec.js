@@ -133,7 +133,7 @@ test('a branch proposes new dates and estimate, shows the impact, and merges onl
     panel = page.getByTestId('branch-merge-panel');
     await expect(panel).toHaveAttribute('data-branch-id', branch.id);
     await panel.getByRole('button', { name: 'Unisci modifiche', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Conferma', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Unisci modifiche', exact: true }).click();
     await expect(page.getByTestId(`branch-card-${branch.id}`).getByText('Unione verificata', { exact: true })).toBeVisible();
 
     const task = await call(request, 'get', `/users/${s.owner.id}/projects/${s.project.id}/tasks/${s.task.id}`, s.owner.id);
@@ -168,7 +168,7 @@ test('a budget figure proposed on a budget in force is merged into a draft revis
     await call(request, 'put', `${s.base}/requests/${proposed.id}`, s.owner.id, { status: 'APPROVED' });
     await panel.getByRole('button', { name: 'Aggiorna anteprima', exact: true }).click();
     await panel.getByRole('button', { name: 'Unisci modifiche', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Conferma', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Unisci modifiche', exact: true }).click();
     await expect(page.getByTestId(`branch-card-${branch.id}`).getByText('Unione verificata', { exact: true })).toBeVisible();
     const budgets = await call(request, 'get', `${s.finance}/budgets`, s.owner.id);
     const revision = budgets.find(budget => budget.id !== s.budget.id);

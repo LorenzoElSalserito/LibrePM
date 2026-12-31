@@ -58,12 +58,12 @@ export default function RepositoryBrowser({ projectId, repository }) {
                         {branches.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
                     </select>
                 </div>
-                <div className="btn-group btn-group-sm" role="group" aria-label={t("code.view")}>
-                    <button type="button" className={`btn ${view === "commits" ? "btn-primary" : "btn-outline-primary"}`}
+                <div className="jl-mode-switch" role="group" aria-label={t("code.view")}>
+                    <button type="button" className="btn btn-sm"
                         aria-pressed={view === "commits"} onClick={() => setView("commits")}>
                         <i className="bi bi-clock-history me-1" aria-hidden="true"></i>{t("code.commits")}
                     </button>
-                    <button type="button" className={`btn ${view === "files" ? "btn-primary" : "btn-outline-primary"}`}
+                    <button type="button" className="btn btn-sm"
                         aria-pressed={view === "files"} onClick={() => { setView("files"); setFile(null); }}>
                         <i className="bi bi-folder2 me-1" aria-hidden="true"></i>{t("code.files")}
                     </button>

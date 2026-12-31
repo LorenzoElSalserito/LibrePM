@@ -38,7 +38,7 @@ export default function CalendarFeedCard() {
     const regenerate = async () => {
         if (!feed?.revoked) {
             const ok = await modal.confirm({ title: t("Make a new link?"),
-                message: t("The current link stops working: calendars subscribed to it must use the new one.") });
+                message: t("The current link stops working: calendars subscribed to it must use the new one."), danger: true, confirmLabel: t("Regenerate Token") });
             if (!ok) return;
         }
         run(() => librepm.regenerateCalendarToken(), feed?.revoked ? t("Calendar feed turned on") : t("Token regenerated"));
@@ -62,8 +62,7 @@ export default function CalendarFeedCard() {
     return (
         <div className="card mb-4" data-testid="calendar-feed">
             <div className="card-header">
-                <i className="bi bi-calendar-check me-2" aria-hidden="true"></i>
-                {t("External Calendar (iCal)")}
+                <h2><i className="bi bi-calendar-check me-2" aria-hidden="true"></i>{t("External Calendar (iCal)")}</h2>
             </div>
             <div className="card-body">
                 <p className="small text-muted">

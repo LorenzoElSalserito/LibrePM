@@ -6,6 +6,7 @@ const path = require("path");
 const zlib = require("zlib");
 const { spawnSync } = require("child_process");
 const meta = require("./lib/release-meta.cjs");
+const { copyright } = require("./linux-files.cjs");
 
 const PKG_NAME = "librepm";
 const SECTION = "misc";
@@ -21,25 +22,12 @@ function run(command, args, options = {}) {
   return result.stdout;
 }
 
-function copyright() {
-  return [
-    "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/",
-    "Upstream-Name: LibrePM",
-    `Upstream-Contact: ${pkg.author.name} <${pkg.author.email}>`,
-    `Source: ${pkg.repository.url}`,
-    "",
-    "Files: *",
-    `Copyright: 2026 ${pkg.author.name} <${pkg.author.email}>`,
-    "License: AGPL-3+",
-    "",
-    "License: AGPL-3+",
-    " This program is free software: you can redistribute it and/or modify it",
-    " under the terms of the GNU Affero General Public License version 3 or later.",
-    " .",
-    " On Debian systems, the complete license text is available in",
-    " /usr/share/common-licenses/AGPL-3.",
-    ""
-  ].join("\n");
+/** A paragraph of the long description: lines of at most 79 columns, each one starting with a space (Policy 5.6.13). */
+function paragraph(text) {
+  return text.split(" ").reduce((lines, word) => {
+    const line = `${lines.at(-1)} ${word}`;
+    return line.length <= 79 ? [...lines.slice(0, -1), line] : [...lines, ` ${word}`];
+  }, [""]).join("\n");
 }
 
 function control(raw) {
@@ -59,7 +47,9 @@ function control(raw) {
   fields.set("Conflicts", LEGACY_PKG_NAME);
   fields.set("Replaces", LEGACY_PKG_NAME);
   fields.set("Provides", LEGACY_PKG_NAME);
-  fields.set("Description", "LibrePM project governance platform\n LibrePM manages projects, grants, finance, planning and team collaboration.\n .\n Data remains local by default; an external MariaDB profile is available for collaborative deployments.");
+  const { synopsis, description } = pkg.build.linux;
+  fields.set("Description", [synopsis, paragraph(`${description}.`), " .",
+    paragraph("Data stays on this computer by default; an external MariaDB database is available for teams that work together.")].join("\n"));
   const order = ["Package", "Version", "Section", "Priority", "Architecture", "Depends", "Recommends", "Suggests", "Conflicts", "Replaces", "Provides", "Maintainer", "Homepage", "Installed-Size", "Description"];
   return `${order.filter((name) => fields.has(name)).map((name) => `${name}: ${fields.get(name)}`).join("\n")}\n`;
 }

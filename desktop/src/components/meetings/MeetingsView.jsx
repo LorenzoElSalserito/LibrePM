@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
+import NoAccess from "../NoAccess.jsx";
 import StatusChip from "../StatusChip.jsx";
 import MeetingDetail from "./MeetingDetail.jsx";
 import NewMeeting from "./NewMeeting.jsx";
@@ -55,12 +56,7 @@ export default function MeetingsView({ projectId, can, openId, onOpened }) {
     }, [openId, onOpened]);
 
     if (refused || !can("MEETING_READ")) {
-        return (
-            <div className="text-center py-5 text-muted">
-                <i className="bi bi-lock fs-1 d-block mb-3" aria-hidden="true"></i>
-                <p>{t("Your role in this project does not include meetings.")}</p>
-            </div>
-        );
+        return <NoAccess>{t("Your role in this project does not include meetings.")}</NoAccess>;
     }
 
     const { upcoming, past } = meetingGroups(meetings);

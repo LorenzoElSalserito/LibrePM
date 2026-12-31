@@ -30,6 +30,7 @@ try {
   run("staging self-contained", process.execPath, ["scripts/prepare-self-contained.cjs"], desktopDir);
   // Staging empties build-resources, and the SBOM reads the JRE staged there.
   run("SBOM", process.execPath, ["scripts/sbom.cjs"], desktopDir);
+  run("file dei pacchetti Linux", process.execPath, ["scripts/linux-files.cjs"], desktopDir);
   run("verifica packaging", isWindows ? "npm.cmd" : "npm", ["run", "verify:packaging"], desktopDir);
 } catch (error) {
   console.error(`[package-prepare] ${error.message}`);

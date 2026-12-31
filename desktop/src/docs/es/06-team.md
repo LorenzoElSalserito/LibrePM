@@ -49,6 +49,8 @@ Debajo de la tabla del equipo, la sección **Roles y permisos** muestra qué pue
 
 Quien tiene el rol **Lector** ve las tareas, pero no los comandos que las cambian: en el Planner y en el Kanban faltan el botón de nueva tarea, el arrastre y el menú de acciones, y un aviso recuerda que el acceso es de solo lectura.
 
+Si tu rol no incluye un área del proyecto (por ejemplo, Finanzas o Convocatorias), la página te lo dice. Si tu rol no te permite abrir un proyecto, su tarjeta en la página **Proyectos** te lo dice.
+
 ---
 
 ## Añadir miembros al equipo

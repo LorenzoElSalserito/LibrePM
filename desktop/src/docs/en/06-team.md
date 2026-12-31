@@ -49,6 +49,8 @@ Below the team table, the **Roles and permissions** section shows what a project
 
 People with the **Viewer** role see the tasks but not the commands that change them: in the Planner and on the Kanban board the new task button, dragging and the actions menu are missing, and a notice says that access is read-only.
 
+If your role does not include an area of the project (for example Finance or Grants), the page tells you so. If your role does not let you open a project, its card on the **Projects** page tells you so.
+
 ---
 
 ## Adding Team Members

@@ -2,6 +2,7 @@ package com.lorenzodm.librepm.api.dto.response;
 
 import java.time.Instant;
 
+/** @param readable whether the caller's role lets them open the project; a member may hold a role that does not */
 public record ProjectResponse(
         String id,
         String name,
@@ -28,5 +29,6 @@ public record ProjectResponse(
         String status,
         String lifecycleStage,
         String reference,
-        java.util.List<String> enabledTaskTypes
+        java.util.List<String> enabledTaskTypes,
+        boolean readable
 ) {}

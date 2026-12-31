@@ -1,11 +1,12 @@
 import { parseISO } from "date-fns";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import { useTranslation } from 'react-i18next';
 import { useWorkflow } from "../hooks/useWorkflow.js";
 import { priorityLabel, statusLabel } from "../utils/status-labels.js";
-import { textOn } from "../utils/contrast.js";
+import ToneChip from "../components/ToneChip.jsx";
+import ActionMenu from "../components/ActionMenu.jsx";
 import TaskEditorModal from "../components/TaskEditorModal.jsx";
 import ReadOnlyNote from "../components/ReadOnlyNote.jsx";
 import BacklogView from "../components/agile/BacklogView.jsx";
@@ -16,6 +17,7 @@ import {
     BACKLOG, BOARD_FIELDS, LANE_FIELDS, NO_VERSION, TASK_TYPES, UNASSIGNED,
     columnKey, fieldChange, filterBySprint, transitionAllowed, wipState,
 } from "../utils/board.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 /**
  * Kanban: the project's tasks as cards in columns of one field (status by default, or assignee, priority, sprint,
@@ -65,49 +67,38 @@ function KanbanCard({ task, targets, readOnly, canTime, sprintName, onMove, onEd
             <div className="card-body">
                 <div className="d-flex justify-content-between align-items-start gap-2">
                     <h6 className="kanban-card-title card-title mb-0 flex-grow-1">{task.title}</h6>
-                    {!readOnly && <div className="dropdown">
-                        <button aria-label={t("Actions")} title={t("Actions")}
-                            className="btn btn-sm btn-link text-muted p-0"
-                            type="button"
-                            data-bs-toggle="dropdown"
-                            aria-expanded="false"
-                        >
-                            <i className="bi bi-three-dots-vertical"></i>
-                        </button>
-                        <ul className="dropdown-menu dropdown-menu-end">
-                            <li>
-                                <button className="dropdown-item" onClick={() => onEdit(task)}>
-                                    <i className="bi bi-pencil me-2"></i>{t("Edit")}
-                                </button>
-                            </li>
-                            {/* Alternative to dragging (WCAG 2.5.7): move the card from its menu. */}
-                            {targets.length > 0 && <>
-                                <li><hr className="dropdown-divider" /></li>
-                                <li><h6 className="dropdown-header">{t("Move to")}</h6></li>
-                                {targets.map((column) => (
-                                    <li key={column.key}>
-                                        <button className="dropdown-item" data-testid="kanban-move" onClick={() => onMove(task, column.key)}>
-                                            <i className={`bi ${column.icon || "bi-arrow-right"} me-2`} aria-hidden="true"></i>{column.label}
-                                        </button>
-                                    </li>
-                                ))}
-                            </>}
+                    {!readOnly && <ActionMenu trigger={{ className: "btn btn-sm btn-link text-muted p-0", "aria-label": t("Actions"), title: t("Actions"),
+                        children: <i className="bi bi-three-dots-vertical" aria-hidden="true"></i> }}>
+                        <li>
+                            <button className="dropdown-item" onClick={() => onEdit(task)}>
+                                <i className="bi bi-pencil me-2"></i>{t("Edit")}
+                            </button>
+                        </li>
+                        {/* Alternative to dragging (WCAG 2.5.7): move the card from its menu. */}
+                        {targets.length > 0 && <>
                             <li><hr className="dropdown-divider" /></li>
-                            <li>
-                                <button className="dropdown-item text-danger" onClick={() => onDelete(task)}>
-                                    <i className="bi bi-trash me-2"></i>{t("Delete")}
-                                </button>
-                            </li>
-                        </ul>
-                    </div>}
+                            <li><h6 className="dropdown-header">{t("Move to")}</h6></li>
+                            {targets.map((column) => (
+                                <li key={column.key}>
+                                    <button className="dropdown-item" data-testid="kanban-move" onClick={() => onMove(task, column.key)}>
+                                        <i className={`bi ${column.icon || "bi-arrow-right"} me-2`} aria-hidden="true"></i>{column.label}
+                                    </button>
+                                </li>
+                            ))}
+                        </>}
+                        <li><hr className="dropdown-divider" /></li>
+                        <li>
+                            <button className="dropdown-item text-danger" onClick={() => onDelete(task)}>
+                                <i className="bi bi-trash me-2"></i>{t("Delete")}
+                            </button>
+                        </li>
+                    </ActionMenu>}
                 </div>
 
                 {task.description && <p className="kanban-card-text card-text text-muted small">{task.description}</p>}
 
                 <div className="kanban-card-meta">
-                    <span className="badge kanban-priority" style={{ backgroundColor: priorityBg, color: task.priorityColor ? textOn(task.priorityColor) : undefined }}>
-                        {priorityLabel(t, task.priorityName) || "—"}
-                    </span>
+                    {task.priorityName && <ToneChip color={task.priorityColor}>{priorityLabel(t, task.priorityName)}</ToneChip>}
                     {checklistProgress && (
                         <span className="badge kanban-chip"><i className="bi bi-check2-square me-1" aria-hidden="true"></i>{checklistProgress}</span>
                     )}
@@ -140,7 +131,6 @@ function KanbanCard({ task, targets, readOnly, canTime, sprintName, onMove, onEd
 function KanbanColumn({ column, count, empty, limit, readOnly, onDropTask, children, t }) {
     const [isDragOver, setIsDragOver] = useState(false);
     const wip = wipState(count, limit);
-    const colored = Boolean(column.color);
 
     return (
         <div
@@ -153,8 +143,7 @@ function KanbanColumn({ column, count, empty, limit, readOnly, onDropTask, child
                 onDropTask(e.dataTransfer.getData("taskId"));
             }}
         >
-            <div className={`kanban-column-header ${colored ? "" : "is-plain"}`}
-                 style={colored ? { backgroundColor: column.color, color: textOn(column.color) } : undefined}>
+            <div className="kanban-column-header" style={column.color ? { "--tone": column.color } : undefined}>
                 <span className="fw-bold">
                     <i className={`bi ${column.icon} me-2`} aria-hidden="true"></i>
                     {column.label}
@@ -203,7 +192,7 @@ function WipLimitsEditor({ columns, limits, onSave, onCancel, t }) {
                 ))}
             </div>
             <div className="d-flex gap-2 mt-2">
-                <button type="submit" className="btn btn-sm btn-primary">{t("Save limits")}</button>
+                <button type="submit" className="btn btn-sm btn-outline-primary">{t("Save limits")}</button>
                 <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onCancel}>{t("Cancel")}</button>
             </div>
         </form>
@@ -222,7 +211,8 @@ export default function KanbanPage({ shell }) {
     const [tasks, setTasks] = useState([]);
     const [sprints, setSprints] = useState([]);
     const [versions, setVersions] = useState([]);
-    const [wipLimits, setWipLimits] = useState({});
+    // Null until they are read: saving replaces them all, so the editor needs to know the ones in force.
+    const [wipLimits, setWipLimits] = useState(null);
     const [names, setNames] = useState({});
     // Members who do not read the project cannot be given a task: no column to drop on, unless a task already names them.
     const [nonReaders, setNonReaders] = useState(() => new Set());
@@ -241,7 +231,9 @@ export default function KanbanPage({ shell }) {
     // The timer records time: it follows the time-entry permission, not the task one.
     const canTime = can("TIME_ENTRY_WRITE");
 
+    const requestedProject = useRef(null);
     const loadTasks = useCallback(async () => {
+        requestedProject.current = projectId;
         if (!projectId) {
             setTasks([]);
             setLoading(false);
@@ -250,18 +242,20 @@ export default function KanbanPage({ shell }) {
         try {
             const [tasksList, sprintList, limits, versionList] = await Promise.all([
                 librepm.tasksList(projectId),
-                librepm.sprintsList(projectId).catch(() => []),
-                librepm.wipLimitsGet(projectId).catch(() => ({})),
-                librepm.versionsList(projectId).catch(() => []),
+                librepm.sprintsList(projectId).catch(orEmpty([])),
+                librepm.wipLimitsGet(projectId).catch(orEmpty(null)),
+                librepm.versionsList(projectId).catch(orEmpty([])),
             ]);
+            // Another project was chosen meanwhile: its tasks and limits are on their way.
+            if (requestedProject.current !== projectId) return;
             setTasks(tasksList || []);
             setSprints(Array.isArray(sprintList) ? sprintList : []);
             setVersions(Array.isArray(versionList) ? versionList : []);
-            setWipLimits(limits || {});
+            setWipLimits(limits);
         } catch (e) {
-            toast.error(labelled(t("Error loading"), e.message));
+            if (requestedProject.current === projectId) toast.error(labelled(t("Error loading"), e.message));
         } finally {
-            setLoading(false);
+            if (requestedProject.current === projectId) setLoading(false);
         }
     }, [projectId, t]);
 
@@ -269,6 +263,7 @@ export default function KanbanPage({ shell }) {
         setLoading(true);
         setSprintFilter("all");
         setEditingWip(false);
+        setWipLimits(null);
         loadTasks();
     }, [loadTasks]);
 
@@ -284,7 +279,10 @@ export default function KanbanPage({ shell }) {
                 setNames(byId);
                 setNonReaders(new Set((members || []).filter((member) => member.user && member.readsProject === false).map((member) => member.user.id)));
             })
-            .catch(() => { if (alive) setNames(me ? { [me.id]: me.displayName || me.username } : {}); });
+            .catch((error) => {
+                orEmpty()(error);
+                if (alive) setNames(me ? { [me.id]: me.displayName || me.username } : {});
+            });
         return () => { alive = false; };
     }, [projectId, shell?.currentUser]);
 
@@ -299,13 +297,13 @@ export default function KanbanPage({ shell }) {
                         if (e.target.value === "__SELECT__") {
                             shell?.navigate?.("menu");
                         } else {
-                            const project = shell?.projects?.find(p => p.id === e.target.value);
+                            const project = shell?.readableProjects?.find(p => p.id === e.target.value);
                             shell?.setCurrentProject?.(project);
                         }
                     }}
                 >
                     <option value="__SELECT__">{t("Select project...")}</option>
-                    {shell?.projects?.map((p) => (
+                    {shell?.readableProjects?.map((p) => (
                         <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                 </select>
@@ -417,7 +415,7 @@ export default function KanbanPage({ shell }) {
             setTasks((prev) => prev.map((item) => (item.id === task.id ? { ...item, ...(updated || change) } : item)));
             if (label) toast.success(t("kanban.movedTo", { label }));
             // The figures of the iterations count their tasks: refresh them when a task in one changes.
-            if (change.sprintId !== undefined || task.sprintId) librepm.sprintsList(projectId).then(setSprints).catch(() => {});
+            if (change.sprintId !== undefined || task.sprintId) librepm.sprintsList(projectId).then(setSprints).catch(orEmpty());
         } catch (e) {
             toast.error(labelled(t("Update error"), e.message));
             loadTasks();
@@ -452,7 +450,7 @@ export default function KanbanPage({ shell }) {
 
     const handleDelete = async (task) => {
         if (!projectId) return;
-        const confirmed = await modal.confirm({ title: `${t("Delete")} "${task.title}"?` });
+        const confirmed = await modal.confirm({ title: t("Delete {{name}}?", { name: task.title }), danger: true, confirmLabel: t("Delete") });
         if (!confirmed) return;
         try {
             await librepm.tasksDelete(projectId, task.id);
@@ -480,7 +478,7 @@ export default function KanbanPage({ shell }) {
         const inColumn = filteredTasks.filter((task) => columnKey(task, boardField) === column.key
             && (lane.key === "all" || columnKey(task, laneField) === lane.key));
         // The limit counts the whole column, across rows.
-        const limit = boardField === "status" ? wipLimits[column.key] : undefined;
+        const limit = boardField === "status" ? wipLimits?.[column.key] : undefined;
         const count = laneField === "none" ? inColumn.length : filteredTasks.filter((task) => columnKey(task, boardField) === column.key).length;
         return (
             <KanbanColumn key={column.key} column={column} count={count} empty={inColumn.length === 0} limit={limit}
@@ -532,7 +530,7 @@ export default function KanbanPage({ shell }) {
                         </select>
                     </label>
                     {canWrite && boardField === "status" && (
-                        <button type="button" className="btn btn-sm btn-outline-secondary" aria-expanded={editingWip}
+                        <button type="button" className="btn btn-sm btn-outline-secondary" aria-expanded={editingWip} disabled={!wipLimits}
                                 onClick={() => setEditingWip((open) => !open)}>
                             <i className="bi bi-speedometer2 me-1" aria-hidden="true"></i>{t("WIP limits")}
                         </button>

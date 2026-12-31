@@ -232,15 +232,25 @@ O AssociaGo vê apenas os projetos que o perfil que emparelhou pode ler. Quando 
 ## API local
 
 Em **Definições → API local** permite que outros programas deste computador, como um script ou um assistente, leiam e alterem os seus dados com um token pessoal. A API local fica desativada até um perfil a ativar: primeiro aparece um aviso, para ler e confirmar com **Compreendo**. O LibrePM só responde aos programas deste computador; os de outros computadores são sempre recusados.
-*   **Tokens pessoais**: em **Novo token** escolha um nome, as permissões (ler projetos, ler tarefas, criar e alterar tarefas, ler métricas e relatórios) e a validade, de 7 a 365 dias. O token só é mostrado uma vez: copie-o logo, porque o LibrePM guarda apenas uma impressão dele.
+*   **Tokens pessoais**: em **Novo token** escolha um nome, as permissões, área a área (projetos, tarefas, métricas e relatórios, reuniões, wiki, registo de documentos, iterações e versões, tempo registado, prazos dos concursos) e a validade, de 7 a 365 dias. O token só é mostrado uma vez: copie-o logo, porque o LibrePM guarda apenas uma impressão dele.
 *   **Permissões**: um token age como o seu perfil, nos projetos que pode abrir e com as permissões que neles tem. Um token só de leitura não altera nada e nenhum token vai além das permissões do perfil.
 *   **Limites**: cada token faz no máximo 120 pedidos por minuto, depois o programa tem de esperar; cada perfil pode ter até 20 tokens.
 *   **Endereço**: a porta muda sempre que o LibrePM arranca. Um programa lê a atual no ficheiro `config/backend.port` da pasta de dados do LibrePM (`.librepm` na sua pasta pessoal); a configuração para assistentes de IA fá-lo sozinha.
-*   **Revogar**: **Revogar** para um token de imediato; um token expirado deixa de funcionar sozinho. Ao eliminar um perfil eliminam-se também os seus tokens.
+*   **Revogar**: **Revogar** pede confirmação e para o token de imediato; um token expirado deixa de funcionar sozinho. Ao eliminar um perfil eliminam-se também os seus tokens.
 
-Enquanto a API está ativa, o cartão mostra o seu endereço e o da descrição das rotas em formato OpenAPI (`openapi.json`), que um programa lê com o seu token. Se a desativar, nenhum token é aceite até a voltar a ativar.
+Enquanto a API está ativa, o cartão mostra o seu endereço e o da descrição das rotas em formato OpenAPI (`openapi.json`, e `openapi-areas.json` para reuniões, wiki, documentos, iterações, tempo e subvenções), que um programa lê com o seu token. Se a desativar, nenhum token é aceite até a voltar a ativar.
 
-**Assistentes de IA (MCP)**: com a API ativa, o cartão mostra a configuração a copiar para um assistente de IA deste computador que suporte MCP. O assistente inicia o LibrePM como servidor MCP com um dos seus tokens e só vê as ferramentas que as permissões do token permitem: por exemplo, com um token só de leitura não pode criar nem alterar tarefas. O LibrePM nunca inicia sozinho o assistente nem o servidor; revogar o token retira de imediato o acesso ao assistente.
+**Assistentes de IA (MCP)**: com a API ativa, o cartão mostra a configuração a copiar para um assistente de IA deste computador que suporte MCP. O assistente inicia o LibrePM como servidor MCP com um dos seus tokens e só vê as ferramentas que as permissões do token permitem: por exemplo, com um token só de leitura não pode criar nem alterar tarefas. O LibrePM nunca inicia sozinho o assistente nem o servidor; revogar o token retira de imediato o acesso ao assistente. O que um assistente lê é enviado à empresa que o gere. Dê-lhe apenas as permissões de que precisa.
+
+Para ligar um assistente, crie um token, escolha o assistente no cartão, prima **Copiar** e cole onde o cartão indica. Abra o LibrePM antes do assistente e deixe-o aberto enquanto o usa: se o assistente arrancou primeiro, reinicie-o. Com a AppImage, a configuração contém o caminho do ficheiro: depois de uma atualização, dê ao novo ficheiro o nome e o local do antigo, ou substitua o caminho na configuração do assistente. Para alterar uma configuração já adicionada, por exemplo com um novo token, substitua a antiga em vez de adicionar outra; com o Claude Code, execute antes `claude mcp remove --scope user librepm`. Para encontrar um projeto, o assistente precisa também da permissão **Ler projetos**. Um exemplo para cada um:
+
+*   **Claude Desktop**: cole a configuração no ficheiro que se abre em **Settings → Developer → Edit Config**, reinicie o Claude Desktop e pergunte «Que prazos dos concursos terminam nos próximos dois meses?». Permissão: **Ler os prazos dos concursos**.
+*   **Claude Code**: execute o comando num terminal e depois peça «Lê a página da wiki com os passos da instalação e acrescenta o que mudou hoje». Permissões: **Ler a wiki** e **Escrever novas versões das páginas da wiki**; as versões anteriores da página mantêm-se.
+*   **Codex**: adicione as linhas no fim de `~/.codex/config.toml` e depois pergunte «Em que ponto está a iteração ativa e quantas horas registei esta semana?». Permissões: **Ler iterações e versões** e **Ler o tempo registado**.
+*   **Gemini CLI**: adicione a configuração a `~/.gemini/settings.json` e depois peça «Resume a ata da última reunião e adiciona uma ação para cada ponto em aberto». Permissões: **Ler reuniões** e **Adicionar ações às reuniões**; cada ação torna-se uma tarefa do projeto, sem ninguém atribuído.
+*   **Outros assistentes**: adicione a configuração ao ficheiro MCP deles e depois pergunte «Que documentos ainda estão em revisão?». Permissão: **Ler o registo de documentos**.
+
+O LibrePM não diz ao assistente quem participa numa reunião, quem é responsável por um documento nem quem registou tempo: do tempo, o assistente vê os totais e os seus próprios registos. Lê, no entanto, os nomes escritos nos textos, por exemplo numa ata.
 
 ## Plugins
 

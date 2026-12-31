@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
 import { labelled } from "../../utils/format.js";
+import { orEmpty } from "../../utils/load-failed.js";
 
 /**
  * An awarded call starts its own project, from a template when one is chosen: the new project receives the call, its
@@ -21,7 +22,7 @@ export default function StartProject({ shell, projectId, call, onStarted }) {
             // Templates for grants first.
             const sorted = [...(list || [])].sort((a, b) => Number(b.category === "GRANTS") - Number(a.category === "GRANTS"));
             setTemplates(sorted);
-        }).catch(() => setTemplates([]));
+        }).catch((error) => setTemplates(orEmpty([])(error)));
     }, []);
 
     const open = async (id) => {

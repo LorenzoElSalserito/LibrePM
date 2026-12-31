@@ -3,9 +3,9 @@
  *
  * LibrePM looks where AssociaGo's installers put it, and only a program that is still on disk counts: a registered
  * associago:// link proves nothing, because uninstallers leave it behind. Those places follow from AssociaGo's
- * package.json (productName "AssociaGo", appId "com.lorenzodm.associago.desktop", executableName "associago-desktop", NSIS perMachine with a changeable
+ * package.json (productName "AssociaGo", appId "com.lorenzodm.associago.desktop", executableName "associago", "associago-desktop" until 0.2.27, NSIS perMachine with a changeable
  * folder and menuCategory "AssociaGo") through electron-builder's rules:
- * - Windows: the program is <productName>.exe; the folder chosen at install time is in HKLM|HKCU\Software\<guid>
+ * - Windows: the program is AssociaGo.exe in any case, associago-desktop.exe until 0.2.27; the folder chosen at install time is in HKLM|HKCU\Software\<guid>
  *   InstallLocation (64-bit view), the guid being UUID v5 of the appId; then the Start menu shortcut
  *   Programs\<menuCategory>\<shortcutName>.lnk; then the default folders.
  * - macOS: <productName>.app in /Applications or ~/Applications.
@@ -16,23 +16,24 @@
 const path = require("node:path");
 
 const PRODUCT = "AssociaGo";
-const EXECUTABLE = "associago-desktop";
+const EXECUTABLES = ["associago", "associago-desktop"];
+/** Windows ignores the case: this is also associago.exe. */
+const WINDOWS_NAMES = [PRODUCT, "associago-desktop"];
 /** electron-builder's NSIS key for appId com.lorenzodm.associago.desktop (checked in test/suite-peer.test.mjs). */
 const WINDOWS_GUID = "d11466d0-94fc-535e-9d95-6a0e64bea99e";
 
 function windowsCandidates(env, registry) {
     const join = path.win32.join;
-    const exe = `${PRODUCT}.exe`;
     const chosen = ["HKLM", "HKCU"]
         .map((hive) => { try { return registry(`${hive}\\Software\\${WINDOWS_GUID}`, "InstallLocation"); } catch { return null; } })
         .filter(Boolean)
-        .map((folder) => join(folder, exe));
+        .flatMap((folder) => WINDOWS_NAMES.map((name) => join(folder, `${name}.exe`)));
     const shortcuts = [env.ProgramData, env.APPDATA]
         .filter(Boolean)
         .map((root) => join(root, "Microsoft", "Windows", "Start Menu", "Programs", PRODUCT, `${PRODUCT}.lnk`));
     const defaults = [env.ProgramW6432, env.ProgramFiles, env.LOCALAPPDATA && join(env.LOCALAPPDATA, "Programs")]
         .filter(Boolean)
-        .map((root) => join(root, PRODUCT, exe));
+        .flatMap((root) => WINDOWS_NAMES.map((name) => join(root, name, `${name}.exe`)));
     return [
         ...chosen.map((command) => ({ how: "run", command, args: [] })),
         ...shortcuts.map((target) => ({ how: "open", target })),
@@ -109,7 +110,7 @@ function locatePeer(system) {
     if (platform === "win32") candidates = windowsCandidates(env, registry);
     else if (platform === "darwin") candidates = macCandidates(home);
     else if (platform === "linux") {
-        candidates = [...linuxDesktopEntries(env, home, fs), { how: "run", command: `/opt/${PRODUCT}/${EXECUTABLE}`, args: [] }];
+        candidates = [...linuxDesktopEntries(env, home, fs), ...EXECUTABLES.map((name) => ({ how: "run", command: `/opt/${PRODUCT}/${name}`, args: [] }))];
     }
     return candidates.find((candidate) => {
         if (candidate.how !== "run") return fs.exists(candidate.target);

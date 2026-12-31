@@ -3,6 +3,7 @@ import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import { localeTag, labelled } from "../utils/format.js";
+import { loadFailed } from "../utils/load-failed.js";
 
 export default function PendingApprovalsWidget() {
     const { t } = useTranslation();
@@ -20,6 +21,7 @@ export default function PendingApprovalsWidget() {
             setApprovals(data);
         } catch (e) {
             console.error('Error loading approvals:', e);
+            loadFailed();
         } finally {
             setLoading(false);
         }
@@ -61,10 +63,10 @@ export default function PendingApprovalsWidget() {
                             <div className="fw-bold small">
                                 {t(`approvalType.${a.entityType}`, a.entityType.replace(/_/g, ' '))}
                             </div>
-                            <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                            <div className="text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>
                                 {t("Requested by")} {a.requestedByName}
                             </div>
-                            <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                            <div className="text-muted" style={{ fontSize: 'var(--font-size-xs)' }}>
                                 {new Date(a.requestedAt).toLocaleDateString(localeTag())}
                             </div>
                         </div>

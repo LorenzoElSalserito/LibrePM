@@ -4,10 +4,12 @@
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card { background: var(--card-bg); color: var(--text-color); border: 0; border-radius: var(--radius-md); box-shadow: var(--card-shadow); }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card.border-primary { border: 1px solid var(--primary-color); }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card-header { background: transparent; padding: var(--space-4) var(--space-6); font-weight: 600; }
-:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card-header h2 { font-size: 1rem; margin: 0; font-weight: 600; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card-header :is(h2, h3, h5) { font-size: 1rem; margin: 0; font-weight: 600; }
+/* The browser makes the title of a group of fields larger than the title of the card around it. */
+legend:where(.form-label) { font-size: 1rem; }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .card-body { padding: var(--space-6); }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-primary { --bs-btn-color: var(--text-on-brand); --bs-btn-bg: var(--brand-primary); --bs-btn-border-color: var(--brand-primary); --bs-btn-hover-color: var(--text-on-brand); --bs-btn-hover-bg: var(--brand-hover); --bs-btn-hover-border-color: var(--brand-hover); --bs-btn-active-bg: var(--brand-hover); --bs-btn-disabled-bg: var(--brand-primary); --bs-btn-disabled-border-color: var(--brand-primary); }
-:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-primary { --bs-btn-color: var(--primary-color); --bs-btn-border-color: var(--primary-color); --bs-btn-hover-color: var(--text-on-brand); --bs-btn-hover-bg: var(--brand-primary); --bs-btn-hover-border-color: var(--brand-primary); }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-primary { --bs-btn-color: var(--primary-color); --bs-btn-border-color: var(--primary-color); --bs-btn-hover-color: var(--text-on-brand); --bs-btn-hover-bg: var(--brand-primary); --bs-btn-hover-border-color: var(--brand-primary); --bs-btn-disabled-color: var(--primary-color); --bs-btn-disabled-border-color: var(--primary-color); }
 /* Outline text and its filled states use paired colors in each theme. */
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-secondary { --outline-color: var(--text-muted); }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-outline-success { --outline-color: var(--success-color); }
@@ -25,6 +27,9 @@
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .btn-lg { min-height: 2.75rem; padding: .75rem 1.25rem; font-size: 1rem; }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-control, :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-select, :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .input-group-text { background-color: var(--input-bg); color: var(--text-color); border-color: var(--control-border); border-radius: var(--radius-sm); padding: .6rem .8rem; font-size: .9375rem; }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-control-sm, :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-select-sm { padding: .35rem .65rem; font-size: .8125rem; }
+/* The text of a menu stops before its arrow. */
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-select { padding-inline-end: 2.25rem; text-overflow: ellipsis; }
+:is(.jl-root, [data-portal-modal="true"], .privacy-notice) .form-select-sm { padding-inline-end: 1.875rem; }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) :is(.form-control, .form-select)::placeholder { color: var(--text-muted); opacity: 1; }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .table { --bs-table-color: var(--text-color); --bs-table-bg: var(--card-bg); --bs-table-border-color: var(--border-color); --bs-table-striped-bg: var(--table-stripe); }
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) .table thead th { font-size: .8125rem; font-weight: 600; padding: .85rem 1rem; color: var(--text-muted); background: var(--surface-muted); }
@@ -50,8 +55,19 @@
 }
 @media (prefers-reduced-motion: reduce) {
     :root { --motion-distance: 0px; }
-    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    /* No transition at all, not a very short one: that one still starts, on every property, and what is measured meanwhile has its old size. */
+    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition: none !important; }
 }
+
+/* What the framework still paints in its own blue: ticks, chosen rows, bars and menus take the blue of LibrePM. */
+/* The empty box is as visible as the edge of a field: Bootstrap draws it with the colour of a separator. */
+.form-check-input { background-color: var(--input-bg); border-color: var(--control-border); }
+.form-switch .form-check-input:not(:checked) { background-image: radial-gradient(circle at .5em 50%, var(--control-border) .28em, transparent .32em); }
+.form-check-input:is(:checked, [type="checkbox"]:indeterminate) { background-color: var(--brand-primary); border-color: var(--brand-primary); }
+.form-check-input:focus { border-color: var(--primary-color); box-shadow: 0 0 0 .25rem rgba(var(--brand-primary-rgb), .25); }
+.list-group { --bs-list-group-active-bg: var(--brand-primary); --bs-list-group-active-border-color: var(--brand-primary); }
+.dropdown-menu { --bs-dropdown-link-active-bg: var(--brand-primary); }
+.progress { --bs-progress-bar-bg: var(--primary-color); }
 
 /* Warning/info fills stay bright in both themes; their small labels need dark text. */
 :is(.jl-root, [data-portal-modal="true"], .privacy-notice) :is(.badge.bg-warning, .badge.bg-info) { color: var(--brand-navy) !important; }

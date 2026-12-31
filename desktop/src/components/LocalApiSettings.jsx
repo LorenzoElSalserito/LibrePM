@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
+import { useModal } from "../hooks/useModal.js";
 import { localeTag, labelOnly } from "../utils/format.js";
 import McpSetup from "./McpSetup.jsx";
 
@@ -9,6 +10,14 @@ const SCOPES = {
     "workitems:read": "Read tasks",
     "workitems:write": "Create and change tasks",
     "reports:read": "Read metrics and reports",
+    "meetings:read": "Read meetings",
+    "meetings:write": "Add actions to meetings",
+    "wiki:read": "Read the wiki",
+    "wiki:write": "Write new versions of wiki pages",
+    "documents:read": "Read the document register",
+    "iterations:read": "Read iterations and versions",
+    "time:read": "Read logged time",
+    "grants:read": "Read grant deadlines",
 };
 const EMPTY = { name: "", scopes: ["projects:read", "workitems:read"], expiresInDays: 30 };
 
@@ -19,6 +28,7 @@ const EMPTY = { name: "", scopes: ["projects:read", "workitems:read"], expiresIn
  */
 export default function LocalApiSettings() {
     const { t } = useTranslation();
+    const modal = useModal();
     const id = useId();
     const [status, setStatus] = useState(null);
     const [confirming, setConfirming] = useState(false);
@@ -28,6 +38,7 @@ export default function LocalApiSettings() {
     const [copied, setCopied] = useState(false);
     const [busy, setBusy] = useState(null);
     const [message, setMessage] = useState(null);
+    const tokensHeading = useRef(null);
 
     const load = useCallback(() => librepm.localApiStatus().then(setStatus).catch(() => setStatus(false)), []);
     useEffect(() => { load(); }, [load]);
@@ -77,16 +88,23 @@ export default function LocalApiSettings() {
             setCopied(false);
         }
     };
-    const revoke = (token) => run(`revoke-${token.id}`, async () => {
-        await librepm.localApiRevokeToken(token.id);
-        if (created?.id === token.id) setCreated(null);
-        setMessage({ ok: true, text: t("Token “{{name}}” revoked: programs that use it are refused from now on.", { name: token.name }) });
-        await load();
-    }, () => "The token could not be revoked.");
+    const revoke = async (token) => {
+        // An expired token no longer opens anything, so nothing stops working.
+        if (!token.expired && !await modal.confirm({ title: t("Revoke this token?"), name: token.name,
+            message: t("Programs that use it are refused at once, and it cannot be turned on again."), danger: true, confirmLabel: t("Revoke") })) return;
+        await run(`revoke-${token.id}`, async () => {
+            await librepm.localApiRevokeToken(token.id);
+            if (created?.id === token.id) setCreated(null);
+            setMessage({ ok: true, text: t("Token “{{name}}” revoked: programs that use it are refused from now on.", { name: token.name }) });
+            await load();
+        }, () => "The token could not be revoked.");
+        // Its button is gone: the keyboard goes on from the list.
+        tokensHeading.current?.focus();
+    };
 
     return (
         <div className="card mb-4" data-testid="local-api-settings">
-            <div className="card-header"><i className="bi bi-plug me-2" aria-hidden="true"></i>{t("Local API")}</div>
+            <div className="card-header"><h2><i className="bi bi-plug me-2" aria-hidden="true"></i>{t("Local API")}</h2></div>
             <div className="card-body local-api-settings">
                 <p className="text-body-secondary small">{t("Other programs on this computer, such as scripts or an assistant, can read and change your data through personal tokens. LibrePM answers them only on this computer.")}</p>
                 {status === false && <p className="text-danger small" role="alert">{t("The local API settings could not be read.")}</p>}
@@ -100,7 +118,7 @@ export default function LocalApiSettings() {
                                 : t("Turned on on {{date}}", { date: date(status.enabledAt) })}
                         </p>
                         <p className="text-body-secondary small mb-1">{labelOnly(t("Address"))} <span className="font-monospace" data-testid="local-api-address">{status.baseUrl}</span></p>
-                        <p className="text-body-secondary small mb-2">{labelOnly(t("Description of the routes (OpenAPI)"))} <span className="font-monospace">{status.baseUrl}/openapi.json</span></p>
+                        <p className="text-body-secondary small mb-2">{labelOnly(t("Description of the routes (OpenAPI)"))} <span className="font-monospace">{status.baseUrl}/openapi.json, openapi-areas.json</span></p>
                         <p className="text-body-secondary small mb-2" data-testid="local-api-port-hint">{t("The port changes each time LibrePM starts: programs read the current one in config/backend.port, in LibrePM's data folder. The configuration for AI assistants below already does.")}</p>
                         <button type="button" className="btn btn-outline-danger btn-sm" onClick={turnOff} disabled={busy !== null}>{t("Turn off the local API")}</button>
                     </section>
@@ -134,7 +152,7 @@ export default function LocalApiSettings() {
 
                 {status && (
                     <section aria-labelledby={`${id}-tokens`}>
-                        <h3 className="h6" id={`${id}-tokens`}>{t("Your personal tokens")}</h3>
+                        <h3 className="h6" id={`${id}-tokens`} ref={tokensHeading} tabIndex={-1}>{t("Your personal tokens")}</h3>
                         {!status.enabled && <p className="text-body-secondary small">{t("Tokens work only while the local API is on.")}</p>}
 
                         {created && (
@@ -165,18 +183,20 @@ export default function LocalApiSettings() {
                                 </div>
                                 <fieldset className="grant-field-wide">
                                     <legend className="form-label fs-6">{t("Permissions")}</legend>
-                                    {status.scopes.map((scope) => (
-                                        <div className="form-check" key={scope}>
-                                            <input className="form-check-input" type="checkbox" id={`${id}-${scope}`} checked={form.scopes.includes(scope)}
-                                                onChange={() => toggleScope(scope)} />
-                                            <label className="form-check-label" htmlFor={`${id}-${scope}`}>
-                                                {t(SCOPES[scope] ?? scope)} <span className="text-body-secondary small font-monospace">{scope}</span>
-                                            </label>
-                                        </div>
-                                    ))}
+                                    <div className="local-api-scopes">
+                                        {status.scopes.map((scope) => (
+                                            <div className="form-check" key={scope}>
+                                                <input className="form-check-input" type="checkbox" id={`${id}-${scope}`} checked={form.scopes.includes(scope)}
+                                                    onChange={() => toggleScope(scope)} />
+                                                <label className="form-check-label" htmlFor={`${id}-${scope}`}>
+                                                    {t(SCOPES[scope] ?? scope)} <span className="text-body-secondary small font-monospace">{scope}</span>
+                                                </label>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </fieldset>
                             </div>
-                            <button type="submit" className="btn btn-primary btn-sm mt-2" disabled={busy !== null || !form.name.trim() || form.scopes.length === 0}>
+                            <button type="submit" className="btn btn-outline-primary btn-sm mt-2" disabled={busy !== null || !form.name.trim() || form.scopes.length === 0}>
                                 {busy === "create" ? t("Creating…") : t("Create token")}
                             </button>
                         </form>

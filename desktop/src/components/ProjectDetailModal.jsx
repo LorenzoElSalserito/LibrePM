@@ -12,6 +12,7 @@ import { useModal } from "../hooks/useModal.js";
 import { LIFECYCLE_STAGES, PROJECT_STATUSES, descendantIds } from "../utils/project-states.js";
 import { TASK_TYPES } from "../utils/board.js";
 import { labelled } from "../utils/format.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 // Types a project can switch off; plain tasks and summary tasks are always offered.
 const OPTIONAL_TYPES = TASK_TYPES.filter((type) => type !== "TASK" && type !== "SUMMARY_TASK");
@@ -22,7 +23,7 @@ export default function ProjectDetailModal({ project, projects = [], onClose, on
     const [pluginChoices, setPluginChoices] = useState(null);
     useEffect(() => {
         let live = true;
-        librepm.projectPlugins(project.id).then((choices) => { if (live) setPluginChoices(choices); }).catch(() => {});
+        librepm.projectPlugins(project.id).then((choices) => { if (live) setPluginChoices(choices); }).catch(orEmpty());
         return () => { live = false; };
     }, [project.id]);
     const listPlugins = (pluginChoices?.plugins ?? []).filter((entry) => entry.enabled && entry.plugin.views.length > 0).map((entry) => entry.plugin);
@@ -34,10 +35,10 @@ export default function ProjectDetailModal({ project, projects = [], onClose, on
         setEditValues({ ...project });
     }, [project]);
 
-    // A project cannot move under itself or one of its own subprojects.
+    // A project cannot move under itself or one of its own subprojects, nor under one the person cannot open.
     const parentOptions = useMemo(() => {
         const excluded = descendantIds(projects, project.id);
-        return projects.filter(p => !excluded.has(p.id) && (!p.archived || p.id === project.parentProjectId));
+        return projects.filter(p => !excluded.has(p.id) && (p.id === project.parentProjectId || (!p.archived && p.readable !== false)));
     }, [projects, project.id, project.parentProjectId]);
 
     const handleSave = async () => {
@@ -59,7 +60,7 @@ export default function ProjectDetailModal({ project, projects = [], onClose, on
 
     const handleDelete = async () => {
         const confirmed = await modal.confirm({
-            title: t("Delete project?"),
+            title: t("Delete project?"), name: project.name,
             message: t("The project and its tasks are deleted. Its subprojects stay and move to the top level."),
             confirmLabel: t("Delete project"),
             danger: true,
@@ -294,7 +295,7 @@ export default function ProjectDetailModal({ project, projects = [], onClose, on
                                 {project.archived ? t("Reopen") : t("Archive")}
                             </button>
                         </div>
-                        <button className="btn btn-success" onClick={() => onNavigateToPlanner(project)}>
+                        <button className="btn btn-outline-primary" onClick={() => onNavigateToPlanner(project)}>
                             {t("Go to Planner")} <i className="bi bi-arrow-right ms-1" aria-hidden="true"></i>
                         </button>
                     </div>

@@ -232,15 +232,25 @@ AssociaGo sees only the projects the profile that paired can read. When you crea
 ## Local API
 
 In **Settings → Local API** you let other programs on this computer, such as a script or an assistant, read and change your data with a personal token. The local API stays off until a profile turns it on: a warning comes first, to read and confirm with **I understand**. LibrePM answers only programs on this computer; programs on other computers are always refused.
-*   **Personal tokens**: in **New token** choose a name, the permissions (read projects, read tasks, create and change tasks, read metrics and reports) and the expiry, from 7 to 365 days. The token is shown only once: copy it straight away, because LibrePM keeps only a fingerprint of it.
+*   **Personal tokens**: in **New token** choose a name, the permissions, area by area (projects, tasks, metrics and reports, meetings, wiki, document register, iterations and versions, logged time, grant deadlines) and the expiry, from 7 to 365 days. The token is shown only once: copy it straight away, because LibrePM keeps only a fingerprint of it.
 *   **Permissions**: a token acts as your profile, in the projects you can open and with the permissions you have there. A read-only token changes nothing, and no token goes beyond the permissions of the profile.
 *   **Limits**: each token makes at most 120 requests a minute, after which the program has to wait; each profile keeps up to 20 tokens.
 *   **Address**: the port changes each time LibrePM starts. A program reads the current one in the file `config/backend.port` of LibrePM's data folder (`.librepm` in your home folder); the configuration for AI assistants does it by itself.
-*   **Revoking**: **Revoke** stops a token at once; an expired token stops working by itself. Removing a profile also removes its tokens.
+*   **Revoking**: **Revoke** asks first, then stops the token at once; an expired token stops working by itself. Removing a profile also removes its tokens.
 
-While the API is on, the card shows its address and that of the description of the routes in OpenAPI format (`openapi.json`), which a program reads with its token. When you turn it off, no token is accepted until you turn it on again.
+While the API is on, the card shows its address and that of the description of the routes in OpenAPI format (`openapi.json`, and `openapi-areas.json` for meetings, wiki, documents, iterations, time and grants), which a program reads with its token. When you turn it off, no token is accepted until you turn it on again.
 
-**AI assistants (MCP)**: while the API is on, the card shows the configuration to copy into an AI assistant on this computer that supports MCP. The assistant starts LibrePM as an MCP server with one of your tokens and sees only the tools the token's permissions allow: for example, with a read-only token it cannot create or change tasks. LibrePM never starts the assistant or the server by itself; revoking the token takes the assistant's access away at once.
+**AI assistants (MCP)**: while the API is on, the card shows the configuration to copy into an AI assistant on this computer that supports MCP. The assistant starts LibrePM as an MCP server with one of your tokens and sees only the tools the token's permissions allow: for example, with a read-only token it cannot create or change tasks. LibrePM never starts the assistant or the server by itself; revoking the token takes the assistant's access away at once. What an assistant reads is sent to the company that runs it. Give it only the permissions it needs.
+
+To connect an assistant, create a token, choose the assistant in the card, press **Copy** and paste where the card says. Open LibrePM before the assistant and leave it open while you use it: if the assistant started first, restart it. With the AppImage, the configuration contains the path of the file: after an update, give the new file the name and place of the old one, or replace the path in the assistant's configuration. To change a configuration already added, for example with a new token, replace the old one instead of adding another; with Claude Code, run `claude mcp remove --scope user librepm` first. To find a project the assistant also needs the permission **Read projects**. An example for each one:
+
+*   **Claude Desktop**: paste the configuration in the file that opens from **Settings → Developer → Edit Config**, restart Claude Desktop and ask “Which grant deadlines fall in the next two months?”. Permission: **Read grant deadlines**.
+*   **Claude Code**: run the command in a terminal, then ask “Read the wiki page with the installation steps and add what changed today”. Permissions: **Read the wiki** and **Write new versions of wiki pages**; the earlier versions of the page stay.
+*   **Codex**: add the lines at the end of `~/.codex/config.toml`, then ask “How far along is the active iteration, and how many hours did I log this week?”. Permissions: **Read iterations and versions** and **Read logged time**.
+*   **Gemini CLI**: add the configuration to `~/.gemini/settings.json`, then ask “Summarise the minutes of the last meeting and add an action for each open point”. Permissions: **Read meetings** and **Add actions to meetings**; each action becomes a task of the project, assigned to nobody.
+*   **Other assistants**: add the configuration to their MCP file, then ask “Which documents are still in review?”. Permission: **Read the document register**.
+
+LibrePM does not tell the assistant who takes part in a meeting, who is responsible for a document or who logged time: of the time, the assistant sees the totals and your own entries. It does read names written in texts, such as minutes.
 
 ## Plugins
 

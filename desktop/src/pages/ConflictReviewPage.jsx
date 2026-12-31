@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { librepm } from '@api/librepm.js';
 import { toast } from 'react-toastify';
+import StatusChip from '../components/StatusChip.jsx';
 import { dayLabel, localeTag } from '../utils/format.js';
 import { labelled } from "../utils/format.js";
 
@@ -83,11 +84,7 @@ export default function ConflictReviewPage({ shell }) {
     const remote = parse(selected?.remoteState);
     const fields = local && remote ? [...new Set([...Object.keys(local), ...Object.keys(remote)])].sort() : [];
     return <div className="container-fluid p-4">
-        <h2 className="h4 mb-4">
-            <i className="bi bi-arrow-left-right me-2" aria-hidden="true"></i>
-            {t("Conflict Review")}
-            {conflicts.length > 0 && <span className="badge bg-warning text-dark ms-2">{conflicts.length}</span>}
-        </h2>
+        {conflicts.length > 0 && <p className="mb-4"><StatusChip tone="warning">{t("conflicts.pending", { count: conflicts.length })}</StatusChip></p>}
         {error && <div className="alert alert-danger" role="alert">{error}
             <button type="button" className="btn btn-outline-danger btn-sm ms-3" onClick={loadConflicts}>{t('Retry')}</button></div>}
 

@@ -9,4 +9,8 @@ import java.util.List;
 @Repository
 public interface ProgrammeMembershipRepository extends JpaRepository<ProgrammeMembership, String> {
     List<ProgrammeMembership> findByProgrammeIdOrderBySortOrderAsc(String programmeId);
+
+    void deleteByProgrammeId(String programmeId);
+
+    void deleteByProjectId(String projectId);
 }

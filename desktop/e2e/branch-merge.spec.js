@@ -94,7 +94,7 @@ test('branch merge applies the reviewed title and description only after confirm
     });
     try {
         await panel.getByRole('button', { name: 'Unisci modifiche', exact: true }).click();
-        await dialog(page, 'Conferma unione modifiche').getByRole('button', { name: 'Conferma', exact: true }).click();
+        await dialog(page, 'Conferma unione modifiche').getByRole('button', { name: 'Unisci modifiche', exact: true }).click();
         await received;
         await expect(panel.getByRole('button', { name: 'Unione in corso…', exact: true })).toBeDisabled();
         await expect(page.getByTestId(`branch-card-${context.branch.id}`).locator('select')).toHaveValue('ACTIVE');
@@ -155,7 +155,7 @@ test('failed proposal keeps its draft, retries against the real backend and remo
         await dialog(page, 'Rimuovere proposta?').getByRole('button', { name: 'Annulla', exact: true }).click();
         await expect(panel.locator('[data-testid^="branch-change-"]')).toHaveCount(1);
         await panel.getByRole('button', { name: 'Rimuovi proposta', exact: true }).click();
-        await dialog(page, 'Rimuovere proposta?').getByRole('button', { name: 'Conferma', exact: true }).click();
+        await dialog(page, 'Rimuovere proposta?').getByRole('button', { name: 'Rimuovi proposta', exact: true }).click();
         await expect(panel.locator('[data-testid^="branch-change-"]')).toHaveCount(0);
         expect((await readTask(request, context)).title).toBe(context.task.title);
         expect(await call(request, 'get', `${context.base}/branches/${context.branch.id}/modifications`, context.user.id)).toEqual([]);
@@ -183,7 +183,7 @@ test('concurrent task changes reject the whole merge and cross-project or viewer
     const confirm = dialog(page, 'Conferma unione modifiche');
     await expect(confirm).toBeVisible();
     await call(request, 'put', `/users/${context.user.id}/projects/${context.project.id}/tasks/${second.id}`, context.user.id, { description: 'Description changed by another writer' });
-    await confirm.getByRole('button', { name: 'Conferma', exact: true }).click();
+    await confirm.getByRole('button', { name: 'Unisci modifiche', exact: true }).click();
     await expect(panel.getByRole('alert')).toContainText('Task changed since proposal');
     await expect(panel.getByTestId(`branch-change-${conflicting.id}`).getByText('Conflitto da risolvere', { exact: true })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Unisci modifiche', exact: true })).toBeDisabled();

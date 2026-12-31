@@ -49,6 +49,8 @@ Unter der Teamtabelle zeigt der Abschnitt **Rollen und Berechtigungen**, was ein
 
 Wer die Rolle **Betrachter** hat, sieht die Aufgaben, aber nicht die Befehle, die sie ändern: Im Planer und auf dem Kanban-Board fehlen die Schaltfläche für eine neue Aufgabe, das Ziehen und das Aktionsmenü, und ein Hinweis erinnert daran, dass der Zugriff nur lesend ist.
 
+Wenn Ihre Rolle einen Bereich des Projekts nicht umfasst (zum Beispiel Finanzen oder Förderaufrufe), sagt Ihnen das die Seite. Wenn Sie ein Projekt mit Ihrer Rolle nicht öffnen können, steht das auf seiner Karte auf der Seite **Projekte**.
+
 ---
 
 ## Teammitglieder hinzufügen

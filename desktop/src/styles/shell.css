@@ -26,7 +26,7 @@ html, body, #root { overflow: auto; }
 
 .jl-rail-context { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3);
   border: var(--border-width) solid var(--rail-border); border-radius: var(--radius-md); min-width: 0; }
-.jl-rail-context-label { font-size: .6875rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--rail-muted); }
+.jl-rail-context-label { font-size: var(--font-size-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--rail-muted); }
 .jl-rail-context-name { font-weight: 600; color: var(--rail-text); overflow-wrap: anywhere; line-height: 1.3; }
 .jl-rail-context-user { font-size: var(--font-size-xs); color: var(--rail-muted); overflow-wrap: anywhere; }
 .jl-rail-context-switch { align-self: flex-start; min-height: 1.5rem; margin-top: 2px; padding: 2px 0; border: 0; background: none;
@@ -46,7 +46,7 @@ html, body, #root { overflow: auto; }
 .jl-nav-scroll::-webkit-scrollbar-track { background: var(--rail-bg); }
 .jl-nav-scroll::-webkit-scrollbar-thumb { background: var(--rail-scroll); border-radius: var(--radius-full); border: 2px solid var(--rail-bg); }
 .jl-nav-group + .jl-nav-group { margin-top: var(--space-1); }
-.jl-nav-group-label { margin: var(--space-4) var(--space-3) var(--space-1); font-size: .75rem; font-weight: 600; letter-spacing: .04em; color: var(--rail-muted); }
+.jl-nav-group-label { margin: var(--space-4) var(--space-3) var(--space-1); font-size: var(--font-size-xs); font-weight: 600; letter-spacing: .04em; color: var(--rail-muted); }
 .jl-sidebar.collapsed .jl-nav-group + .jl-nav-group { margin-top: var(--space-2); padding-top: var(--space-2); border-top: var(--border-width) solid var(--rail-border); }
 .jl-nav-list { margin: 0; padding: 0; list-style: none; }
 .jl-nav-link { position: relative; display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 2.25rem; margin: 1px 0;
@@ -90,7 +90,7 @@ html, body, #root { overflow: auto; }
 .jl-header-title h1 { margin: 0; font-size: var(--font-size-xl); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; color: var(--text-color);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jl-breadcrumb ol { display: flex; align-items: center; gap: var(--space-1); margin: 0; padding: 0; list-style: none;
-  font-size: .75rem; line-height: 1.3; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+  font-size: var(--font-size-xs); line-height: 1.3; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
 .jl-breadcrumb li { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .jl-breadcrumb li + li::before { content: "/"; margin-inline-end: var(--space-1); color: var(--control-border); }
 /* Register code of the active project (the «Registro di progetto» signature): a quiet chip beside the title. */
@@ -118,6 +118,9 @@ html, body, #root { overflow: auto; }
   padding: var(--space-3); background: var(--card-bg); color: var(--text-color);
   border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md); box-shadow: var(--shadow-2); }
 .jl-action-popover-item > :is(.btn, select, .form-select, input) { width: 100%; }
+/* A button that is only an icon in the row says its name here, where there is room for it. */
+.jl-action-popover-item > .btn[aria-label] { justify-content: flex-start; gap: var(--space-2); }
+.jl-action-popover-item > .btn[aria-label]::after { content: attr(aria-label); }
 .jl-header-global { display: flex; flex: none; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
 /* Command bar buttons, shared with AssociaGo: filled light surface, 40 px high, name in aria-label or text. */
 .jl-cmd-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 2.75rem; height: 2.5rem;
@@ -127,16 +130,17 @@ html, body, #root { overflow: auto; }
 .jl-cmd-btn:active { background: var(--border-color); border-color: var(--control-border); color: var(--text-color); }
 .jl-cmd-btn .bi { font-size: 1.05rem; }
 .jl-search-kbd { padding: .1875rem .375rem; border: 0; border-radius: var(--radius-xs); background: var(--surface-muted);
-  color: var(--text-muted); font-family: var(--bs-font-monospace); font-size: .6875rem; font-weight: 500; box-shadow: none; }
+  color: var(--text-muted); font-family: var(--bs-font-monospace); font-size: var(--font-size-xs); font-weight: 500; box-shadow: none; }
 /* Small windows: compact 36 px buttons; the palette stays on Ctrl/⌘ K and in the rail-less layouts the title keeps its room. */
 @media (max-width: 599.98px) {
   .jl-cmd-btn { min-width: 2.25rem; height: 2.25rem; padding: 0; }
   .jl-search-btn { display: none; }
 }
+/* The hint of the keys gives its room to the page title first. */
+@media (max-width: 1199.98px) { .jl-search-kbd { display: none; } }
 /* Label from 1024 px (both apps); icon only below, name kept for assistive technology. */
 @media (max-width: 1023.98px) {
   .jl-search-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .jl-search-kbd { display: none; }
 }
 
 /* Page actions share the height of the command bar buttons; secondary ones use the same filled surface. */
@@ -154,15 +158,24 @@ html, body, #root { overflow: auto; }
 .jl-status-danger { --tone: var(--danger-color); }
 .jl-status-info { --tone: var(--info-color); }
 .jl-status-primary { --tone: var(--primary-color); }
+/* Status and priority of the catalogue: their colour is a dot and a tint, the text keeps the colour of the theme. */
+.jl-tone-chip { --tone: var(--text-muted); display: inline-flex; align-items: center; gap: var(--space-1); padding: 1px var(--space-2);
+  border: var(--border-width) solid color-mix(in srgb, var(--tone) 45%, transparent); border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--tone) 12%, var(--card-bg)); color: var(--text-color); font-size: var(--font-size-xs);
+  font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.jl-tone-chip::before { content: ""; flex: none; width: .5rem; height: .5rem; border-radius: var(--radius-full); background: var(--tone); }
 
 /* Reorder buttons beside a draggable row: 24 px targets (WCAG 2.5.8), the single-pointer alternative to dragging. */
 .jl-reorder { display: inline-flex; flex-direction: column; flex: none; }
-.jl-reorder-btn { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: 0;
+.jl-reorder-btn { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 1.5rem; padding: 0;
   border: 0; color: var(--text-muted); line-height: 1; }
 .jl-reorder-btn:hover:not(:disabled) { background: var(--surface-muted); color: var(--text-color); }
 
-/* Icon-only link buttons (row actions: delete, kebab menus) keep a 24 px target (WCAG 2.5.8) without changing the markup. */
-.btn.btn-link.p-0:has(> .bi:only-child) { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; min-height: 1.5rem; }
+/* Icon-only link buttons (row actions: delete, kebab menus) are 32 px like every icon button, without changing the markup. */
+.btn.btn-link.p-0:has(> .bi:only-child) { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; }
+
+/* Text buttons that open a section of a form. */
+.jl-disclosure { min-height: 2rem; }
 
 /* Density (shared with AssociaGo): compact is the default; targets stay at least 24 px in compact, 32 px in comfortable. */
 [data-density="compact"] .table > :not(caption) > * > * { padding-block: var(--space-1); font-size: var(--font-size-sm); }
@@ -211,7 +224,7 @@ html, body, #root { overflow: auto; }
 }
 
 /* Icon-only buttons in the command bar: square, 36 px target, name from aria-label or visually hidden text. */
-.jl-header .jl-icon-btn, .jl-icon-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; min-height: 2.25rem; padding: 0; }
+.jl-header .jl-icon-btn, .btn.jl-icon-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 2.25rem; min-height: 2.25rem; padding: 0; }
 
 /* In-app transition screen (sign-out, reload): the desktop splash, drawn with the same tokens. */
 .lp-transition { position: fixed; inset: 0; z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -282,3 +295,39 @@ html, body, #root { overflow: auto; }
     .jl-lang-list { animation: none; }
     .jl-lang-item { transition: none; }
 }
+
+/* Commands of a card or a row, in the browser's top layer: ActionMenu.jsx gives the place. */
+.jl-action-menu { position: fixed; inset: auto; margin: 0; overflow-y: auto; border-radius: var(--radius-md); box-shadow: var(--overlay-shadow); }
+.jl-action-menu:popover-open { display: block; animation: jl-lang-enter var(--motion-menu) var(--ease-enter); }
+@media (prefers-reduced-motion: reduce) { .jl-action-menu:popover-open { animation: none; } }
+
+/* The number of the items in a card: neutral, because a count is not an alarm. */
+.jl-count { min-width: 1.5rem; padding: 1px var(--space-2); border-radius: var(--radius-full); background: var(--surface-muted); color: var(--text-color);
+  font-size: var(--font-size-xs); font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+
+/* A hidden caption or label inside a scrolled table stays inside it, instead of widening the whole page. */
+.table-responsive { position: relative; }
+
+/* Checkbox and radio: the mark keeps its size, the area to press is 24 px (WCAG 2.5.8). */
+.form-check-input { position: relative; }
+.form-check-input::before { content: ""; position: absolute; inset: calc((100% - 1.5rem) / 2); }
+.form-switch .form-check-input::before { inset: 0; }
+
+/* A button with an icon alone is as wide as it is high. */
+.btn-sm { min-width: 2rem; }
+
+/* Columns follow the width of the page, not of the window: with the menu and the side panel open a wide window can
+   leave little room. Columns that ask for a share at every width (col-6, col-4…) keep it. */
+/* The toolbar stays out: a container is a layer of its own, and its menus would open under the page.
+   Buttons too: the width of a container never comes from its text. */
+.jl-page > :not(.jl-page-toolbar, .btn) { container-type: inline-size; }
+@container (max-width: 46rem) {
+  .row > :is([class*="col-md-"], [class*="col-lg-"]):not(.col-3, .col-4, .col-5, .col-6, .col-7, .col-8, .col-9) { flex: 0 0 auto; width: 100%; }
+  .row > .col-6:is([class*="col-md-"], [class*="col-lg-"]) { flex: 0 0 auto; width: 50%; }
+}
+.row > .col-12.col-sm { min-width: 9rem; }
+
+/* A header is never broken inside a word or at its hyphen: the table scrolls in its box. */
+.table-responsive thead th { white-space: nowrap; }
+.btn-close { min-width: 2rem; min-height: 2rem; }
+.jl-page a.text-end { display: inline-block; padding-block: 2px; }

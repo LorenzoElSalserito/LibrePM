@@ -42,7 +42,7 @@ Il riquadro **Accuratezza stime** confronta l'effort stimato dei task con quello
 *   Con **Tutti i progetti**, il grafico mostra la deviazione media (%) per progetto (fino a 5 progetti).
 *   Con un **progetto specifico**, il grafico mostra i 5 task più sottostimati, con minuti stimati e reali a confronto.
 
-Vengono considerati solo i task con un effort stimato, nei progetti di cui sei **proprietario**. Se non ci sono dati leggi "Nessun dato sulle stime disponibile."
+Vengono considerati solo i task con un effort stimato e ore registrate, nei progetti che puoi vedere. Se non ci sono dati leggi "Nessun dato sulle stime disponibile."
 
 ---
 
@@ -52,7 +52,7 @@ Il riquadro **Varianza effort** elenca, per ogni task stimato del progetto, le o
 *    rosso: oltre +20%.
 *    giallo: da 0 a +20%.
 *    verde: almeno 10% sotto la stima.
-*   ⬜ grigio: in linea.
+*   ⬜ grigio: in linea, oppure **Nessuna ora** se sul task non c'è ancora tempo registrato.
 
 Se il progetto non ha task stimati leggi "Nessun task stimato". Questo riquadro richiede un progetto selezionato.
 

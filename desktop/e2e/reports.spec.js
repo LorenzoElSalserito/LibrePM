@@ -146,7 +146,9 @@ test('saved reports keep their choices, favourites come first, and they can be r
     expect(pdf.bytes.subarray(0, 4).toString()).toBe('%PDF');
 
     await list.getByRole('button', { name: 'Elimina Andamento generale' }).click();
+    await page.getByRole('dialog', { name: 'Eliminare questo report salvato?' }).getByRole('button', { name: 'Elimina', exact: true }).click();
     await expect(list.locator('.dash-row-title')).toHaveText(['Semestre per il direttivo']);
+    await expect(list.getByRole('heading')).toBeFocused();
 
     // The server checks a saved report as well: unknown fields or a reversed period are refused.
     const bad = await request.post(`${api}/users/${s.owner.id}/views`, { headers: s.headers,
@@ -203,12 +205,12 @@ test('overload colours on the resources page are shown only to who manages the t
         // The legend appears with the project's members; for a reader it must never appear.
         const overloaded = main(page).locator('td.bg-danger-subtle');
         if (manages) {
-            await expect(main(page).getByText('Overload (> 8h)')).toBeVisible();
+            await expect(main(page).getByText('Sovraccarico (> 8h)')).toBeVisible();
             await expect(overloaded).toHaveCount(1);
         } else {
-            await expect(main(page).getByText('Overload (> 8h)')).toHaveCount(0);
+            await expect(main(page).getByText('Sovraccarico (> 8h)')).toHaveCount(0);
             await expect(main(page).locator('td.bg-success-subtle, td.bg-warning-subtle, td.bg-danger-subtle')).toHaveCount(0);
-            await expect(main(page).locator('td.bg-light').filter({ hasText: '10.0h' })).toHaveCount(1);
+            await expect(main(page).locator('td.bg-light').filter({ hasText: '10 h' })).toHaveCount(1);
         }
         await page.close();
     }

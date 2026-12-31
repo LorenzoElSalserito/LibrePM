@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
+import { useModal } from "../hooks/useModal.js";
 import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
 import { languageCode } from "../languages.js";
 import { localDay } from "../utils/time-tracking.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 /**
  * The Reports page of Analytics: choose a report, its project and period, a format, and download it; a choice can be
@@ -27,6 +29,8 @@ const parse = (view) => {
 export default function ReportsPanel({ shell, projects }) {
     const { t, i18n } = useTranslation();
     const ids = useId();
+    const modal = useModal();
+    const savedHeading = useRef(null);
     const [kind, setKind] = useState("budget");
     const [projectId, setProjectId] = useState(shell?.currentProject?.id || projects[0]?.id || "");
     const [from, setFrom] = useState(startOfYear());
@@ -50,7 +54,7 @@ export default function ReportsPanel({ shell, projects }) {
         librepm.savedViewsList()
             .then((views) => setSaved(views.filter((v) => v.viewType === "REPORT")
                 .sort((a, b) => Number(Boolean(parse(b).favorite)) - Number(Boolean(parse(a).favorite)) || a.name.localeCompare(b.name))))
-            .catch(() => setSaved([]));
+            .catch((error) => setSaved(orEmpty([])(error)));
     }, []);
     useEffect(loadSaved, [loadSaved]);
 
@@ -106,6 +110,9 @@ export default function ReportsPanel({ shell, projects }) {
     };
 
     const remove = async (view) => {
+        const ok = await modal.confirm({ title: t("reports.deleteTitle"), name: view.name, message: t("reports.deleteHelp"),
+            danger: true, confirmLabel: t("Delete") });
+        if (!ok) return;
         try {
             await librepm.savedViewsDelete(view.id);
             setMessage(t("reports.removed", { name: view.name }));
@@ -113,6 +120,8 @@ export default function ReportsPanel({ shell, projects }) {
         } catch (e) {
             saveFailed(e);
         }
+        // Its button is gone: the keyboard goes on from the list.
+        savedHeading.current?.focus();
     };
 
     const use = (view) => {
@@ -204,7 +213,7 @@ export default function ReportsPanel({ shell, projects }) {
             </section>
 
             <section className="time-panel" aria-labelledby={`${ids}-saved`} data-testid="saved-reports">
-                <h2 className="time-panel-title" id={`${ids}-saved`}><i className="bi bi-star" aria-hidden="true"></i>{t("reports.savedTitle")}</h2>
+                <h2 className="time-panel-title" id={`${ids}-saved`} ref={savedHeading} tabIndex={-1}><i className="bi bi-star" aria-hidden="true"></i>{t("reports.savedTitle")}</h2>
                 {saved.length === 0 ? <p className="dash-empty">{t("reports.noneSaved")}</p> : (
                     <ul className="dash-list">
                         {saved.map((view) => {

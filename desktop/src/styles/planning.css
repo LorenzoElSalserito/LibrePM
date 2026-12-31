@@ -16,6 +16,8 @@
 .calendar-overdue { --state: var(--danger-color); }
 .rbc-event.calendar-milestone { font-weight: 600; border: var(--border-width) solid var(--state); border-left-width: var(--space-1); }
 .rbc-event.calendar-version { --state: var(--info-color); border: var(--border-width) dashed var(--state); border-left: var(--space-1) double var(--state); }
+.btn.calendar-agenda-event { padding: 0; color: inherit; font-size: inherit; text-align: start; }
+.btn.calendar-agenda-event:hover { color: var(--primary-color); text-decoration: underline; }
 /* Meetings sit at their hours: a full frame in the primary colour; a cancelled one is struck through. */
 .rbc-event.calendar-meeting { --state: var(--primary-color); border: var(--border-width) solid var(--state); }
 .rbc-event.calendar-meeting.calendar-cancelled { --state: var(--text-muted); text-decoration: line-through; }
@@ -34,8 +36,9 @@
 .roadmap-timeline, .roadmap-versions { background: var(--card-bg); border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-md); padding: var(--space-3); }
 .roadmap-month + .roadmap-month { margin-top: var(--space-3); }
-.roadmap-month-title { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-muted); text-transform: capitalize;
+.roadmap-month-title { font-size: var(--font-size-sm); font-weight: 600; color: var(--text-muted);
   margin: 0 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: var(--border-width) solid var(--border-color); }
+.roadmap-month-title::first-letter { text-transform: uppercase; }
 .roadmap-items, .roadmap-version-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .roadmap-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
   padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface-muted); }
@@ -46,3 +49,39 @@
 .roadmap-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .roadmap-version-list > li { display: grid; gap: var(--space-1); padding: var(--space-2); border: var(--border-width) solid var(--border-color); border-radius: var(--radius-sm); }
 .roadmap-version-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+
+/* The names of the days open that day: easy to press, like the days of the month. */
+.rbc-header .rbc-button-link { min-block-size: 1.5rem; padding-inline: var(--space-2); }
+/* In the week the row of those names shrank to make room for the events of the whole day, which covered it. */
+.rbc-time-header-cell { flex-shrink: 0; }
+
+/* The calendar of a date field (DateField.jsx): the library's own colours are fixed and light. Its style sheet loads
+   with the page and lists the hours with long selectors, hence the class before each part and two !important. */
+.react-datepicker-popper { z-index: 5; }
+.react-datepicker__input-container .react-datepicker__aria-live { display: none; }
+.react-datepicker-popper .react-datepicker { background: var(--card-bg); color: var(--text-color); border-color: var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--overlay-shadow); font-family: inherit; font-size: var(--font-size-xs); }
+.react-datepicker-popper .react-datepicker__header { background: var(--surface-muted); border-color: var(--border-color); }
+.react-datepicker-popper .react-datepicker__header:not(.react-datepicker__header--has-time-select) { border-top-right-radius: var(--radius-md); }
+.react-datepicker-popper :is(.react-datepicker__current-month, .react-datepicker-time__header) { color: var(--text-color); font-size: var(--font-size-sm); }
+.react-datepicker-popper :is(.react-datepicker__day-name, .react-datepicker__day) { color: var(--text-color); inline-size: 1.875rem; line-height: 1.875rem; }
+.react-datepicker-popper .react-datepicker__day-name { color: var(--text-muted); }
+.react-datepicker-popper .react-datepicker__day--outside-month { color: var(--text-muted); }
+.react-datepicker-popper .react-datepicker__day:not([aria-disabled="true"]):hover { background: var(--primary-subtle); color: var(--text-color); }
+.react-datepicker-popper .react-datepicker__day--keyboard-selected { background: var(--primary-subtle); color: var(--text-color); }
+.react-datepicker-popper :is(.react-datepicker__day--selected, .react-datepicker__day--selected:not([aria-disabled="true"]):hover) {
+  background: var(--brand-primary); color: var(--text-on-brand); }
+.react-datepicker-popper .react-datepicker__day--disabled { color: var(--text-muted); opacity: .6; }
+.react-datepicker-popper .react-datepicker__day:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: calc(-1 * var(--focus-width)); }
+.react-datepicker-popper .react-datepicker__day--selected:focus-visible { outline-color: var(--text-on-brand); outline-offset: calc(-2 * var(--focus-width)); }
+.react-datepicker-popper .react-datepicker__navigation-icon::before { border-color: var(--text-muted); }
+.react-datepicker-popper .react-datepicker__navigation:hover *::before { border-color: var(--text-color); }
+.react-datepicker-popper .react-datepicker__time-container { border-color: var(--border-color); }
+.react-datepicker-popper .react-datepicker__time-container .react-datepicker__time { background: var(--card-bg); }
+.react-datepicker-popper .react-datepicker__time-list-item:not(.react-datepicker__time-list-item--selected):hover { background: var(--primary-subtle) !important; }
+.react-datepicker-popper .react-datepicker__time-list-item--selected { background: var(--brand-primary) !important; }
+/* The cross that clears the field: the library's own is a small bright blue disc. */
+.react-datepicker__input-container .react-datepicker__close-icon { inline-size: 2rem; padding: 0; }
+.react-datepicker__input-container .react-datepicker__close-icon::after { display: grid; place-items: center; inline-size: 1.25rem; block-size: 1.25rem; margin-inline: auto;
+  background: transparent; color: var(--text-muted); font-size: var(--font-size-md); padding: 0; }
+.react-datepicker__input-container .react-datepicker__close-icon:hover::after { background: var(--primary-subtle); color: var(--text-color); }

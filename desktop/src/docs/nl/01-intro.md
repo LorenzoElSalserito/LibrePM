@@ -23,7 +23,7 @@ Eén keer is genoeg; na een update kan de waarschuwing nog één keer verschijne
 **Linux**
 - AppImage: maak het bestand uitvoerbaar (`chmod +x librepm_v<version>.AppImage`) en open het.
 - Debian en Ubuntu: `sudo apt install ./librepm_v<version>.deb`.
-- Fedora: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (het pakket is niet ondertekend, dus zonder deze optie stopt zypper om het te vragen).
+- Fedora tot en met 44: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (het pakket is niet ondertekend, dus zonder deze optie stopt zypper om het te vragen). Vanaf Fedora 45 weigert het systeem een niet-ondertekend pakket: installeer LibrePM uit de [ondertekende pakketbron](https://lorenzoelsalserito.github.io/AppRelease/), die ook de updates levert.
 
 **Bijwerken.** Installeer de nieuwe versie over de bestaande heen: je gegevens en instellingen blijven behouden.
 
@@ -127,7 +127,7 @@ Links zie je de titel van de huidige pagina. Rechts staan:
     *   **Vermelding**: iemand noemde je met **@** en je gebruikersnaam in een notitie, een opmerking bij een taak of een wikipagina.
     *   **Toewijzing**, **Herinnering**, **Nieuw bestand**, **Nieuwe opmerking**, **Reviews en goedkeuringen**, **Contacten**: de overige meldingen van het teamwerk.
     *   **Gevolgd item**: iemand anders wijzigde een taak, wikipagina, document, budget of subsidieoproep die je volgt.
-    *   **U bent verantwoordelijk**: de uitgaven van een project waarvoor u verantwoordelijk bent hebben de waarschuwingsdrempel van het budget, of het hele plan, bereikt.
+    *   **Je bent verantwoordelijk**: de uitgaven van een project waarvoor je verantwoordelijk bent hebben de waarschuwingsdrempel van het budget, of het hele plan, bereikt.
     *   **Openen** brengt je naar waar de melding over gaat, in het eigen project (voor bestanden: **Bestanden openen**). **Als gelezen markeren** en **Alles als gelezen markeren** halen haar uit de lijst; **Alle meldingen** opent het meldingencentrum.
 *   **Meldingencentrum**: verzamelt al je meldingen, ook de gelezen, de nieuwste eerst. Je kunt filteren op **reden**, op **project** en op **alleen ongelezen**, meldingen weer als ongelezen markeren of ze verwijderen (na bevestiging). Meldingen van projecten die je niet meer mag lezen verschijnen niet.
 *   **Volgen**: de knop met het oog bij taken, wikipagina’s, documenten, budgetten en subsidieoproepen. Wie een item volgt, krijgt een melding wanneer anderen het wijzigen, zolang die het mag lezen; het getal ernaast zegt hoeveel mensen het volgen.
@@ -148,7 +148,7 @@ Het hoofdgebied toont de geselecteerde pagina, zoals de projectkaarten of de lij
 ### 4. Het rechterpaneel (rechterkant)
 **LibrePM steunen** staat bovenaan het rechterpaneel en opent het interne steunvenster. De contextinformatie schuift onder de knop door zonder hem te bedekken. Als het paneel verborgen is, blijft de opdracht beschikbaar onderaan de linkerzijbalk.
 
-Aan de rechterkant van het scherm staat een **informatiepaneel** dat zich aanpast aan de pagina waarop je bent. Het kan details over het geselecteerde item, statistieken en tips tonen. Als de pagina het niet gebruikt, toont het de versie van LibrePM, het **Actief project** en de gebruiker waarmee je bent ingelogd.
+Aan de rechterkant van het scherm staat een **informatiepaneel** dat zich aanpast aan de pagina waarop je bent. Het kan details over het geselecteerde item, statistieken en tips tonen. Onderaan staat of de database, de dienst en het netwerk beschikbaar zijn. In een smal venster begint het gesloten en opent het over de pagina.
 
 Je kunt het op elk moment tonen of verbergen met de knop **"Paneel"** in de bovenbalk, of sluiten met **Esc**.
 
@@ -164,7 +164,7 @@ Druk op **Ctrl+K** (of **Cmd+K** op de Mac). Druk nogmaals op **Ctrl+K** of op *
 ### Wat je kunt doen:
 *   **Met een leeg veld** zie je de **Acties** (**Nieuw project**, **Nieuwe vergadering** in het actieve project, **Tijd registreren**, **Gegevens exporteren**), de **recente** items die je vanuit het palet opende en **Naar …** voor elke pagina die je hebt, ook **Meldingen** (pagina’s van uitgeschakelde modules staan er niet bij).
 *   **Tijdens het typen** filter je acties en pagina’s; de eerste actie wordt **Taak ‘tekst’ aanmaken**: met **Enter** ontstaat de taak in het actieve project en opent die in de Planner. Vanaf 2 tekens zoekt LibrePM ook in **taken, notities, wikipagina’s, documenten, vergaderingen, subsidieoproepen en stakeholders**, alleen waar je rol ze mag lezen; kies een resultaat om het in zijn project te openen.
-*   Als de zoekopdracht taken vindt, verschijnen de eerste drie ook bij de acties als **Aan mij toewijzen: …**: kies het om de taak op te pakken (als uw rol die mag wijzigen).
+*   Als de zoekopdracht taken vindt, verschijnen de eerste drie ook bij de acties als **Aan mij toewijzen: …**: kies het om de taak op te pakken (als je rol die mag wijzigen).
 *   Gebruik de **pijltjes** om door de lijst te gaan en **Enter** om te kiezen; **Tab** wisselt tussen het veld en de resultatenlijst, **Esc** sluit en zet de focus terug waar die was.
 
 ---

@@ -201,11 +201,7 @@ public class LocalApiController {
 
     /** The body with only the writable fields, as the request of the app, validated the same way. */
     private <T> T request(Map<String, Object> body, Class<T> type) {
-        Set<String> unknown = new TreeSet<>(body.keySet());
-        unknown.removeAll(WRITABLE);
-        if (!unknown.isEmpty()) {
-            throw new BadRequestException("Fields not accepted: " + String.join(", ", unknown) + ". Accepted: " + String.join(", ", new TreeSet<>(WRITABLE)));
-        }
+        requireKnown(body, WRITABLE);
         T request;
         try {
             request = json.convertValue(body, type);
@@ -218,6 +214,15 @@ public class LocalApiController {
                     .sorted().collect(Collectors.joining("; ")));
         }
         return request;
+    }
+
+    /** Refuses a body with any field but the accepted ones. */
+    static void requireKnown(Map<String, Object> body, Set<String> accepted) {
+        Set<String> unknown = new TreeSet<>(body.keySet());
+        unknown.removeAll(accepted);
+        if (!unknown.isEmpty()) {
+            throw new BadRequestException("Fields not accepted: " + String.join(", ", unknown) + ". Accepted: " + String.join(", ", new TreeSet<>(accepted)));
+        }
     }
 
     private static Map<String, Object> projectView(Project project) {

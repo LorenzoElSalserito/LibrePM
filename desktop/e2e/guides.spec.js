@@ -19,14 +19,16 @@ test('all 42 guide chapters load, keep professional headings and document suppor
     const language = page.getByLabel('Lingua della guida');
     const chapter = page.getByLabel('Capitolo della guida');
     const content = page.getByTestId('guide-content');
+    await expect(chapter.locator('option')).toHaveCount(21);
     const chapters = await chapter.locator('option').evaluateAll(options => options.map(option => option.value));
     expect(chapters).toHaveLength(21);
     for (const lang of ['it', 'en']) {
         await language.selectOption(lang);
         for (const [index, value] of chapters.entries()) {
             await chapter.selectOption(value);
-            await expect(content.getByRole('heading', { level: 1 })).toHaveText(new RegExp(`^${lang === 'it' ? 'Capitolo' : 'Chapter'} ${index + 1}:`));
-            await expect(content.locator('h2').first()).toBeVisible();
+            await expect(content.getByRole('heading', { level: 2 })).toHaveText(new RegExp(`^${lang === 'it' ? 'Capitolo' : 'Chapter'} ${index + 1}:`));
+            await expect(content.locator('h3').first()).toBeVisible();
+            await expect(page.locator('h1')).toHaveCount(1);
             const text = await content.innerText();
             expect(text).not.toMatch(/[\u{1F000}-\u{1FAFF}\u2139\u2600-\u27bf]|\ufe0f/u);
             if (index === 11) {
@@ -54,7 +56,7 @@ test('all 42 guide chapters load, keep professional headings and document suppor
     await chapter.selectOption(chapters[1]);
     await language.selectOption('en');
     await chapter.selectOption(chapters[20]);
-    await expect(content.getByRole('heading', { level: 1 })).toHaveText(/^Chapter 21:/);
+    await expect(content.getByRole('heading', { level: 2 })).toHaveText(/^Chapter 21:/);
     await page.waitForTimeout(300);
-    await expect(content.getByRole('heading', { level: 1 })).toHaveText(/^Chapter 21:/);
+    await expect(content.getByRole('heading', { level: 2 })).toHaveText(/^Chapter 21:/);
 });

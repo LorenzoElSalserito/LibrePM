@@ -154,7 +154,7 @@ jobs:
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update && sudo apt-get install -y fakeroot dpkg-dev findutils rpm
+          sudo apt-get update && sudo apt-get install -y fakeroot dpkg-dev findutils rpm cpio desktop-file-utils appstream lintian xvfb
           sudo gem install --no-document fpm
           fpm --version
 
@@ -186,8 +186,17 @@ jobs:
         timeout-minutes: 15
         run: node scripts/installed-smoke.cjs
 
+      # Ubuntu lets only programs with an AppArmor profile isolate their processes: the limit stays on here.
+      - name: Install and start the deb
+        if: runner.os == 'Linux'
+        working-directory: ./desktop
+        timeout-minutes: 15
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          xvfb-run -a node scripts/installed-smoke.cjs
+
       - name: Upload package start evidence
-        if: always() && runner.os != 'Linux'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: package-start-${{ matrix.target }}

@@ -13,5 +13,5 @@ const TABS = [
 
 /** The people and organisations around the project: who matters and how much, sponsors, donors and partners. */
 export default function StakeholderPage({ shell }) {
-    return <ProjectTabsPage shell={shell} title="Stakeholders" permission="STAKEHOLDER_WRITE" tabs={TABS} />;
+    return <ProjectTabsPage shell={shell} title="Stakeholders" reads="STAKEHOLDER_READ" permission="STAKEHOLDER_WRITE" tabs={TABS} />;
 }

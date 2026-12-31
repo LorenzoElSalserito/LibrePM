@@ -28,6 +28,9 @@ const guides = [
     {"id": "21-collaborazione", "labelKey": "21. Shared Database & Sync", "en": "21-collaboration"},
 ];
 
+// The page has its own main heading: those of the chapter start one level below.
+const HEADINGS = { h1: "h2", h2: "h3", h3: "h4", h4: "h5", h5: "h6" };
+
 /** Chapter title without its two-digit prefix: the index shows the number on its own. */
 const chapterTitle = (label) => label.replace(/^\d+\.\s*/, "");
 
@@ -113,7 +116,7 @@ export default function GuidesPage({ shell }) {
                 <div className="lp-manual-body" data-color-mode={shell?.currentTheme === "dark" ? "dark" : "light"} data-testid="guide-content">
                     {chapterText.key !== key ? <p role="status">{t("guides.loading")}</p>
                         : chapterText.error ? <p role="alert">{t("guides.error")}</p>
-                            : <MDEditor.Markdown source={chapterText.markdown} />}
+                            : <MDEditor.Markdown source={chapterText.markdown} components={HEADINGS} />}
                 </div>
                 <nav className="lp-manual-pager" aria-label={t("Chapters")}>
                     {previous ? (

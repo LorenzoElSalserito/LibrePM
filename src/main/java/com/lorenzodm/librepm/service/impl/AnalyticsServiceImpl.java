@@ -48,10 +48,11 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
         List<Task> allTasks = new ArrayList<>();
         
-        // Collect all relevant tasks (estimate > 0)
+        // A task without recorded time says nothing about its estimate: counted as done in no time, it would pull every average to -100%.
         for (Project p : projects) {
             allTasks.addAll(taskRepository.findByProjectId(p.getId()).stream()
                     .filter(t -> t.getEstimatedEffort() != null && t.getEstimatedEffort() > 0)
+                    .filter(t -> t.getActualEffort() != null && t.getActualEffort() > 0)
                     .toList());
         }
 
@@ -115,7 +116,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     private TaskDeviationResponse calculateDeviation(Task t) {
         int estimated = t.getEstimatedEffort();
-        int actual = t.getActualEffort() != null ? t.getActualEffort() : 0;
+        int actual = t.getActualEffort();
         
         // Formula: (actual - estimated) / estimated * 100
         // If actual > estimated: positive (underestimated, it took longer)

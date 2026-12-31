@@ -4,7 +4,7 @@ A página **Carteira** agrupa projetos em **programas** e dá acesso aos respeti
 
 Ao contrário das páginas Finanças, Subvenções e Controlo de alterações, esta página **não depende do projeto ativo**: trabalha sobre todos os seus projetos.
 
-> **Atenção:** nesta página, os botões de eliminação atuam **de imediato, sem pedir confirmação**.
+> **Nota:** antes de eliminar um programa ou um marco, ou de remover um projeto de um programa, o LibrePM pede confirmação.
 
 ---
 
@@ -40,10 +40,9 @@ Por baixo do cabeçalho encontra três cartões:
 O cartão **Projetos** lista os projetos que pertencem ao programa.
 
 *   Para adicionar um, utilize a lista pendente **«Adicionar projeto...»** no cabeçalho do cartão e escolha o projeto: é adicionado de imediato. A lista pendente mostra apenas os projetos ainda não incluídos e desaparece depois de os ter adicionado todos.
+*   Para remover um projeto, use o **X** no respetivo cartão e confirme: o projeto mantém-se, apenas sai do programa.
 *   O mesmo projeto pode pertencer a vários programas.
 *   Se o programa estiver vazio, verá *«Não há projetos neste programa»*.
-
-> **Nota:** por agora, não é possível remover um projeto de um programa através da interface.
 
 ---
 

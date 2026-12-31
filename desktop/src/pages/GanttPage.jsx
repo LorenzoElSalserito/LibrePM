@@ -6,10 +6,11 @@ import GanttChart from '../components/gantt/GanttChart.jsx';
 import TaskEditorModal from '../components/TaskEditorModal.jsx';
 import ReadOnlyNote from '../components/ReadOnlyNote.jsx';
 import { useProjectPermissions } from '../hooks/useProjectPermissions.js';
-import { baselineDates, draggedDates } from '../utils/gantt-dates.js';
+import { baselineDates, dayRanges, draggedDates } from '../utils/gantt-dates.js';
 import { canvasBlob, downloadBlob, exportFileName, pdfWithImage, svgToCanvas } from '../utils/chart-export.js';
 import { displayProgress } from "../utils/time-tracking.js";
 import { labelled } from "../utils/format.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 /**
  * GanttPage - Advanced planning view using a Gantt chart (PRD-10).
@@ -147,7 +148,7 @@ export default function GanttPage({ shell }) {
         setBaselines([]);
         if (projectId) librepm.baselinesList(projectId).then((list) => {
             if (activeProject.current === projectId) setBaselines(Array.isArray(list) ? list : []);
-        }).catch(() => {});
+        }).catch(orEmpty());
         setShowTaskModal(false);
         setSelectedTask(null);
         setTasks([]);
@@ -170,14 +171,14 @@ export default function GanttPage({ shell }) {
                         if (e.target.value === "__SELECT__") {
                             shell?.navigate?.("menu");
                         } else {
-                            const project = shell?.projects?.find(p => p.id === e.target.value);
+                            const project = shell?.readableProjects?.find(p => p.id === e.target.value);
                             shell?.setCurrentProject?.(project);
                         }
                     }}
                     style={{ width: "12.5rem" }}
                 >
                     <option value="__SELECT__">{t("Select project...")}</option>
-                    {shell?.projects?.map((p) => (
+                    {shell?.readableProjects?.map((p) => (
                         <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                 </select>
@@ -187,16 +188,17 @@ export default function GanttPage({ shell }) {
                         onClick={() => { editSequence.current++; setSelectedTask(null); setShowTaskModal(true); }}
                         disabled={!shell?.currentProject}
                     >
-                        <i className="bi bi-plus-lg me-1"></i>
-                        {t("Task")}
+                        <i className="bi bi-plus-lg me-1" aria-hidden="true"></i>
+                        {t("Add Task")}
                     </button>
                 )}
                 <button
                     className="btn btn-sm btn-outline-secondary"
                     onClick={loadGanttData}
                     title={t("Refresh")}
+                    aria-label={t("Refresh")}
                 >
-                    <i className="bi bi-arrow-clockwise"></i>
+                    <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 </button>
             </div>
         );
@@ -206,7 +208,8 @@ export default function GanttPage({ shell }) {
         };
     }, [shell, t, loadGanttData, canWrite]);
 
-    const loadNonWorkingDays = useCallback((from, to) => librepm.tasksGanttNonWorkingDays(projectId, from, to), [projectId]);
+    const loadNonWorkingDays = useCallback(async (from, to) =>
+        (await Promise.all(dayRanges(from, to).map(([first, last]) => librepm.tasksGanttNonWorkingDays(projectId, first, last)))).flat(), [projectId]);
 
     // A bar moved or stretched on the chart: its new days are saved, then the chart is read again, because the
     // server moves the tasks that follow it. A refused change puts the bar back.
@@ -298,11 +301,6 @@ export default function GanttPage({ shell }) {
             {/* Toolbar row */}
             <div className="gantt-toolbar">
                 <div className="gantt-toolbar-title">
-                    <h5 className="mb-0 fw-bold">
-                        {shell.currentProject.name}{' '}
-                        <span className="text-muted fw-light">| {t("Timeline")}</span>
-                    </h5>
-
                     {tasks.length > 0 && (
                         <ul className="gantt-legend" aria-label={t("Legend")}>
                             <li><span className="gantt-swatch is-critical" aria-hidden="true"></span>{t("Critical")}</li>
@@ -327,13 +325,13 @@ export default function GanttPage({ shell }) {
                     </select>
 
                     {/* View mode selector */}
-                    <div className="btn-group btn-group-sm" role="group" aria-label={t("View")}>
+                    <div className="jl-mode-switch" role="group" aria-label={t("View")}>
                         {['Day', 'Week', 'Month'].map(mode => (
                             <button
                                 key={mode}
                                 type="button"
                                 data-view-mode={mode}
-                                className={`btn ${viewMode === mode ? 'btn-primary' : 'btn-outline-secondary'}`}
+                                className="btn btn-sm"
                                 aria-pressed={viewMode === mode}
                                 onClick={() => setViewMode(mode)}
                             >
@@ -352,26 +350,6 @@ export default function GanttPage({ shell }) {
                             <i className="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
                         </button>
                     </div>
-
-                    <button
-                        type="button"
-                        className="btn btn-outline-secondary btn-sm"
-                        onClick={loadGanttData}
-                        title={t("Refresh")}
-                        aria-label={t("Refresh")}
-                    >
-                        <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
-                    </button>
-
-                    {canWrite && (
-                        <button
-                            type="button"
-                            className="btn btn-primary btn-sm d-flex align-items-center gap-2 px-3"
-                            onClick={() => { editSequence.current++; setSelectedTask(null); setShowTaskModal(true); }}
-                        >
-                            <i className="bi bi-plus-lg" aria-hidden="true"></i> {t("Add Task")}
-                        </button>
-                    )}
                 </div>
             </div>
 

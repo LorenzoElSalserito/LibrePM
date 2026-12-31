@@ -158,6 +158,9 @@ async function main() {
   await run(npm, ["run", "check"], "quality");
   await run(wrapper, ["test", "bootJar", "writeQaClasspath", "--console=plain"], "backend");
   await run(npm, ["run", "build"], "renderer", desktop);
+  // As in CI: some tests plan a meeting for today at 15:00 and open it as an upcoming one, so in the
+  // afternoon the backend and the browser run twelve hours behind, in the morning of the same day.
+  if (new Date().getUTCHours() >= 12) env.TZ = "Etc/GMT+12";
   // Own Preview directly: Playwright otherwise starts a separate detached process group.
   const previewLog = fs.openSync(path.join(evidence, "preview.log"), "w");
   const preview = launch(

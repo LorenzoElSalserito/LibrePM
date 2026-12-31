@@ -65,7 +65,7 @@ export default function PluginsSettings() {
     };
     const remove = async (entry) => {
         const ok = await modal.confirm({
-            title: t("Remove the plugin?"),
+            title: t("Remove the plugin?"), name: entry.plugin.name,
             message: t("Its fields, types and lists disappear from every project, and the {{count}} values it keeps are deleted.", { count: entry.usage.values }),
             danger: true, confirmLabel: t("Remove"),
         });
@@ -89,10 +89,7 @@ export default function PluginsSettings() {
 
     return (
         <div className="card mb-4" data-testid="plugins-settings">
-            <div className="card-header">
-                <i className="bi bi-puzzle me-2" aria-hidden="true"></i>
-                {t("Plugins")}
-            </div>
+            <div className="card-header"><h2><i className="bi bi-puzzle me-2" aria-hidden="true"></i>{t("Plugins")}</h2></div>
             <div className="card-body">
                 <p className="small text-body-secondary">
                     {t("A plugin adds fields, task types and saved lists to the projects that turn it on. It is a description only: it runs no code and cannot read or send your data.")}

@@ -92,7 +92,7 @@ export default function WebhooksCard() {
         }
     };
     const remove = async (endpoint) => {
-        const ok = await modal.confirm({ title: t("Remove the destination?"),
+        const ok = await modal.confirm({ title: t("Remove the destination?"), name: endpoint.url,
             message: t("Nothing more is sent to it, and its deliveries are removed too."), danger: true, confirmLabel: t("Remove") });
         if (!ok) return;
         run(`remove-${endpoint.id}`, async () => {
@@ -116,8 +116,7 @@ export default function WebhooksCard() {
     return (
         <div className="card mb-4" data-testid="webhooks-card">
             <div className="card-header">
-                <i className="bi bi-send me-2" aria-hidden="true"></i>
-                {t("Outbound webhooks")}
+                <h2><i className="bi bi-send me-2" aria-hidden="true"></i>{t("Outbound webhooks")}</h2>
             </div>
             <div className="card-body">
                 <p className="small text-body-secondary">
@@ -173,7 +172,7 @@ export default function WebhooksCard() {
                                     </div>
                                 </div>
                             </div>
-                            <button type="submit" className="btn btn-primary btn-sm mt-2"
+                            <button type="submit" className="btn btn-outline-primary btn-sm mt-2"
                                 disabled={busy !== null || !form.name.trim() || !form.url.trim() || form.events.length === 0}>
                                 {busy === "create" ? t("Adding…") : t("Add destination")}
                             </button>

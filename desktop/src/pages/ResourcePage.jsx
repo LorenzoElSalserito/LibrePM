@@ -8,6 +8,9 @@ import { useModal } from '../hooks/useModal.js';
 import { localeTag, labelled } from "../utils/format.js";
 import { useManagesProject } from "../hooks/useManagesProject.js";
 
+/** Minutes as hours in the reader's notation: 10, 7,5. */
+const hoursLabel = (minutes) => ((minutes || 0) / 60).toLocaleString(localeTag(), { maximumFractionDigits: 1 });
+
 // Format date as YYYY-MM-DD using local time (avoids DST/UTC shift bugs)
 const toLocalDateStr = (d) => {
     const year = d.getFullYear();
@@ -89,8 +92,9 @@ const ResourcePage = ({ shell }) => {
                     className="btn btn-sm btn-outline-secondary"
                     onClick={loadAllocations}
                     title={t("Refresh")}
+                    aria-label={t("Refresh")}
                 >
-                    <i className="bi bi-arrow-clockwise"></i>
+                    <i className="bi bi-arrow-clockwise" aria-hidden="true"></i>
                 </button>
             </div>
         );
@@ -157,8 +161,8 @@ const ResourcePage = ({ shell }) => {
         }
     };
 
-    const handleUnassignTask = async (taskId) => {
-        const confirmed = await modal.confirm({ title: t("Confirm") });
+    const handleUnassignTask = async ({ id: taskId, title }) => {
+        const confirmed = await modal.confirm({ title: t("Remove assignment"), message: title, danger: true, confirmLabel: t("Remove") });
         if (!confirmed) return;
         try {
             // Setting assignedToId to null or empty string to unassign
@@ -178,7 +182,7 @@ const ResourcePage = ({ shell }) => {
                 librepm.ghostsList(),
                 librepm.projectMembersList(selectedProjectId)
             ]);
-            const memberIds = new Set(currentMembers.map(m => m.id));
+            const memberIds = new Set(currentMembers.map(m => m.user.id));
             const candidates = [...friends, ...ghosts].filter(u => !memberIds.has(u.id));
             setAvailableMembers(candidates);
             setShowAddMemberModal(true);
@@ -203,7 +207,7 @@ const ResourcePage = ({ shell }) => {
 
     const handleRemoveMember = async () => {
         if (!selectedUser || !selectedProjectId) return;
-        const confirmed = await modal.confirm({ title: `${t("Remove")} ${selectedUser.name}?` });
+        const confirmed = await modal.confirm({ title: `${t("Remove")} ${selectedUser.name}?`, danger: true, confirmLabel: t("Remove") });
         if (!confirmed) return;
 
         try {
@@ -237,30 +241,19 @@ const ResourcePage = ({ shell }) => {
     return (
         <div className="container-fluid p-4 fade-in">
             {/* Toolbar */}
-            <div className="d-flex justify-content-between align-items-center mb-4">
-                <div className="d-flex gap-3 align-items-center">
-                    <select aria-label={t("Project")}
-                        className="form-select"
-                        style={{ maxWidth: "18.75rem" }}
-                        value={selectedProjectId}
-                        onChange={(e) => setSelectedProjectId(e.target.value)}
-                    >
-                        {projects.map(p => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
-                        ))}
-                    </select>
-
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                <div className="d-flex flex-wrap gap-3 align-items-center">
                     <input aria-label={t("Start date")}
                         type="date"
                         className="form-control"
-                        style={{ maxWidth: "11.25rem" }}
+                        style={{ width: "11.25rem" }}
                         value={startDate}
                         onChange={(e) => setStartDate(e.target.value)}
                     />
 
                     <select aria-label={t("Period")}
                         className="form-select"
-                        style={{ maxWidth: "9.375rem" }}
+                        style={{ width: "9.375rem" }}
                         value={rangeDays}
                         onChange={(e) => setRangeDays(parseInt(e.target.value))}
                     >
@@ -324,7 +317,7 @@ const ResourcePage = ({ shell }) => {
                                     {dates.map(d => {
                                         const dateStr = toLocalDateStr(d);
                                         const minutes = user.dailyMinutes[dateStr] || 0;
-                                        const hours = (minutes / 60).toFixed(1);
+                                        const hours = hoursLabel(minutes);
 
                                         return (
                                             <td
@@ -336,10 +329,10 @@ const ResourcePage = ({ shell }) => {
                                                 {minutes > 0 && (
                                                     <>
                                                         <div className="rounded p-1">
-                                                            {hours}h
+                                                            {hours} h
                                                         </div>
                                                         <Tooltip id={`tooltip-${user.userId}-${dateStr}`} place="top">
-                                                            {t("{{count}} estimated hours", { count: hours })}
+                                                            {t("{{count}} estimated hours", { count: minutes / 60 })}
                                                         </Tooltip>
                                                     </>
                                                 )}
@@ -348,9 +341,9 @@ const ResourcePage = ({ shell }) => {
                                     })}
                                     {/* Summary: estimated vs actual */}
                                     <td className="text-center align-middle p-1 bg-white border-start fw-medium small" style={{ minWidth: "5.625rem" }}>
-                                        <div>{((user.totalEstimatedMinutes || 0) / 60).toFixed(1)}h</div>
+                                        <div>{hoursLabel(user.totalEstimatedMinutes)} h</div>
                                         <div className={`small ${(user.totalActualMinutes || 0) > (user.totalEstimatedMinutes || 0) ? 'text-danger' : 'text-success'}`}>
-                                            {((user.totalActualMinutes || 0) / 60).toFixed(1)}h
+                                            {hoursLabel(user.totalActualMinutes)} h
                                         </div>
                                     </td>
                                 </tr>
@@ -379,9 +372,8 @@ const ResourcePage = ({ shell }) => {
             {/* Task Management Modal */}
             {showTaskModal && (
                  <PortalModal labelledBy="resource-tasks-title" onClick={() => setShowTaskModal(false)} className="modal-dialog-centered">
-                    <div className="modal-content">
                         <div className="modal-header">
-                            <h5 id="resource-tasks-title" className="modal-title">{labelled(t("Task"), selectedUser?.name)}</h5>
+                            <h2 id="resource-tasks-title" className="h5 modal-title">{labelled(t("Task"), selectedUser?.name)}</h2>
                             <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowTaskModal(false)}></button>
                         </div>
                         <div className="modal-body">
@@ -403,7 +395,7 @@ const ResourcePage = ({ shell }) => {
                                             </div>
                                             <button
                                                 className="btn btn-sm btn-outline-danger"
-                                                onClick={() => handleUnassignTask(task.id)}
+                                                onClick={() => handleUnassignTask(task)}
                                                 title={t("Remove assignment")}
                                             >
                                                 <i className="bi bi-person-x"></i>
@@ -416,21 +408,19 @@ const ResourcePage = ({ shell }) => {
                         <div className="modal-footer">
                             <button className="btn btn-secondary" onClick={() => setShowTaskModal(false)}>{t("Close")}</button>
                         </div>
-                    </div>
                 </PortalModal>
             )}
 
             {/* Add Member Modal */}
             {showAddMemberModal && (
                 <PortalModal labelledBy="resource-add-title" onClick={() => setShowAddMemberModal(false)} className="modal-dialog-centered">
-                    <div className="modal-content">
                         <div className="modal-header">
-                            <h5 id="resource-add-title" className="modal-title">{t("Add Member")}</h5>
+                            <h2 id="resource-add-title" className="h5 modal-title">{t("Add Member")}</h2>
                             <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowAddMemberModal(false)}></button>
                         </div>
                         <div className="modal-body">
                             {availableMembers.length === 0 ? (
-                                <div className="text-center text-muted py-3">{t("No data available...")}</div>
+                                <div className="text-center text-muted py-3">{t("There is nobody else to add. New people are added from the Contacts page.")}</div>
                             ) : (
                                 <div className="list-group">
                                     {availableMembers.map(user => (
@@ -460,16 +450,14 @@ const ResourcePage = ({ shell }) => {
                         <div className="modal-footer">
                             <button className="btn btn-secondary" onClick={() => setShowAddMemberModal(false)}>{t("Close")}</button>
                         </div>
-                    </div>
                 </PortalModal>
             )}
 
             {/* Member Management Modal */}
             {showMemberModal && (
                  <PortalModal labelledBy="resource-member-title" onClick={() => setShowMemberModal(false)} className="modal-dialog-centered">
-                    <div className="modal-content">
                         <div className="modal-header">
-                            <h5 id="resource-member-title" className="modal-title">{t("Member Management:")} {selectedUser?.name}</h5>
+                            <h2 id="resource-member-title" className="h5 modal-title">{t("Member Management:")} {selectedUser?.name}</h2>
                             <button type="button" className="btn-close" aria-label={t("Close")} onClick={() => setShowMemberModal(false)}></button>
                         </div>
                         <div className="modal-body">
@@ -491,7 +479,6 @@ const ResourcePage = ({ shell }) => {
                         <div className="modal-footer">
                             <button className="btn btn-secondary" onClick={() => setShowMemberModal(false)}>{t("Close")}</button>
                         </div>
-                    </div>
                 </PortalModal>
             )}
         </div>

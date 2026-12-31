@@ -4,7 +4,7 @@ De pagina **Portfolio** groepeert projecten in **programma's** en geeft toegang 
 
 Anders dan Financiën, Subsidies en Wijzigingsbeheer **hangt deze pagina niet af van het actieve project**: ze werkt over al je projecten heen.
 
-> **Let op:** op deze pagina werken de verwijderknoppen **direct, zonder om bevestiging te vragen**.
+> **Opmerking:** voordat een programma of mijlpaal wordt verwijderd, of een project uit een programma wordt gehaald, vraagt LibrePM om bevestiging.
 
 ---
 
@@ -40,10 +40,9 @@ Onder de kop vind je drie kaarten:
 De kaart **Projecten** toont de projecten die bij het programma horen.
 
 *   Om er een toe te voegen, gebruik je de keuzelijst **"Project toevoegen..."** in de kop van de kaart en kies je het project: het wordt direct toegevoegd. De keuzelijst toont alleen projecten die nog niet zijn opgenomen en verdwijnt zodra je ze allemaal hebt toegevoegd.
+*   Klik op de **X** in de kaart van een project en bevestig om het eruit te halen: het project blijft behouden, het verlaat alleen het programma.
 *   Hetzelfde project kan bij meerdere programma's horen.
 *   Als het programma leeg is, zie je *"Geen projecten in dit programma"*.
-
-> **Opmerking:** voorlopig kan een project niet via de interface uit een programma worden verwijderd.
 
 ---
 

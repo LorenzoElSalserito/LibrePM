@@ -1,16 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import MDEditor from "@uiw/react-md-editor";
 import { SAFE_MARKDOWN } from "../../utils/markdown.js";
 import { librepm } from "@api/librepm.js";
-import { markdownCommands, markdownExtraCommands } from "../markdownToolbar.js";
+import NoAccess from "../NoAccess.jsx";
+import { useMarkdownToolbar } from "../markdownToolbar.js";
 import { useModal } from "../../hooks/useModal.js";
 import { dayLabel, localeTag, labelled } from "../../utils/format.js";
 import { renderWiki, wikiLinkTarget, wikiTree } from "../../utils/wiki.js";
 import { appendMention } from "../../utils/mentions.js";
 import MentionPicker from "../collab/MentionPicker.jsx";
 import WatchButton from "../collab/WatchButton.jsx";
+import { orEmpty, textKept } from "../../utils/load-failed.js";
+import { typedTexts } from "../../utils/typed-texts.js";
+
+const pageTexts = typedTexts(async (id, text) => {
+    const { projectId, title, content, baseRevision } = text;
+    const saved = await librepm.wikiUpdate(projectId, id, { title, content, baseRevision });
+    const typedSince = pageTexts.get(id);
+    if (typedSince && typedSince !== text) pageTexts.set(id, { ...typedSince, baseRevision: saved.revision });
+    return saved;
+});
 
 /**
  * The project wiki: pages in a tree, links between pages ([[Title]]) and task lists ({{tasks …}}), every save a
@@ -19,6 +30,7 @@ import WatchButton from "../collab/WatchButton.jsx";
  */
 export default function WikiView({ projectId, can, theme, openId = null }) {
     const { t } = useTranslation();
+    const markdownToolbar = useMarkdownToolbar();
     const modal = useModal();
     const [pages, setPages] = useState([]);
     const [tasks, setTasks] = useState([]);
@@ -28,21 +40,10 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
     const [conflict, setConflict] = useState(false);
     const [history, setHistory] = useState(null);
     const [refused, setRefused] = useState(false);
-    const [shownProject, setShownProject] = useState(projectId);
     // A new page being named: its parent (null at the top level) and its title.
     const [adding, setAdding] = useState(null);
     const canWrite = can("KNOWLEDGE_WRITE");
     const currentUserId = librepm.getCurrentUser();
-
-    if (shownProject !== projectId) {
-        setShownProject(projectId);
-        setPages([]);
-        setSelectedId(null);
-        setPage(null);
-        setDraft(null);
-        setHistory(null);
-        setRefused(false);
-    }
 
     const loadPages = useCallback(async () => {
         try {
@@ -55,22 +56,39 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
 
     useEffect(() => { loadPages(); }, [loadPages]);
     useEffect(() => {
-        librepm.tasksList(projectId).then((list) => setTasks(list || [])).catch(() => setTasks([]));
+        librepm.tasksList(projectId).then((list) => setTasks(list || [])).catch((error) => setTasks(orEmpty([])(error)));
     }, [projectId]);
 
+    const asked = useRef(null);
     const open = useCallback(async (id) => {
+        asked.current = id;
         setSelectedId(id);
         setDraft(null);
         setConflict(false);
         setHistory(null);
         if (!id) { setPage(null); return; }
         try {
-            setPage(await librepm.wikiPage(projectId, id));
+            // A text left here and not saved yet is tried again: if it is refused, it is back in the editor.
+            const refusal = await pageTexts.save(id).then(() => null, (e) => e);
+            const found = await librepm.wikiPage(projectId, id);
+            if (asked.current !== id) return;
+            setPage(found);
+            setDraft(pageTexts.get(id) ?? null);
+            setConflict(refusal?.status === 409);
         } catch (e) {
+            if (asked.current !== id) return;
             setPage(null);
             toast.error(e.message);
         }
     }, [projectId]);
+
+    // The text of a page left with another page, another project or another view is saved.
+    const shownId = page?.id;
+    useEffect(() => () => {
+        pageTexts.save(shownId).then((saved) => {
+            if (saved) setPages((list) => list.map((p) => p.id === saved.id ? { ...p, title: saved.title } : p));
+        }, textKept);
+    }, [shownId]);
 
     // A page asked for by the navigation (a notification, the search) opens on arrival.
     useEffect(() => { if (openId) open(openId); }, [openId, open]);
@@ -81,12 +99,7 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
     }), [draft, page, pages, tasks, currentUserId, t]);
 
     if (refused || !can("KNOWLEDGE_READ")) {
-        return (
-            <div className="text-center py-5 text-muted">
-                <i className="bi bi-lock fs-1 d-block mb-3" aria-hidden="true"></i>
-                <p>{t("Your role in this project does not include the wiki and documents.")}</p>
-            </div>
-        );
+        return <NoAccess>{t("Your role in this project does not include the wiki and documents.")}</NoAccess>;
     }
 
     const create = async (event) => {
@@ -98,15 +111,24 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
             setAdding(null);
             await loadPages();
             await open(created.id);
-            setDraft({ title: created.title, content: "" });
+            setDraft({ projectId, title: created.title, content: "", baseRevision: created.revision });
         } catch (e) { toast.error(e.message); }
+    };
+
+    const type = (change) => {
+        const text = { ...draft, ...pageTexts.get(page.id), ...change };
+        pageTexts.set(page.id, text);
+        setDraft(text);
     };
 
     const save = async () => {
         try {
-            const saved = await librepm.wikiUpdate(projectId, page.id, { title: draft.title, content: draft.content, baseRevision: page.revision });
-            setPage(saved);
-            setDraft(null);
+            pageTexts.set(page.id, draft);
+            const saved = await pageTexts.save(page.id);
+            if (saved && asked.current === saved.id) {
+                setPage(saved);
+                setDraft(pageTexts.get(saved.id) ?? null);
+            }
             setConflict(false);
             await loadPages();
             toast.success(t("Page saved"));
@@ -117,11 +139,12 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
     };
 
     const remove = async () => {
-        const ok = await modal.confirm({ title: t("Delete this page?"), danger: true, confirmLabel: t("Delete"),
+        const ok = await modal.confirm({ title: t("Delete this page?"), name: page.title, danger: true, confirmLabel: t("Delete"),
             message: t("Its versions are deleted too; its subpages move up one level.") });
         if (!ok) return;
         try {
             await librepm.wikiDelete(projectId, page.id);
+            pageTexts.drop(page.id);
             await open(null);
             await loadPages();
         } catch (e) { toast.error(e.message); }
@@ -220,7 +243,7 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
                     <header className="wiki-page-head">
                         {draft ? (
                             <input className="form-control wiki-title-input" id="wiki-page-title" aria-label={t("Title")} value={draft.title}
-                                maxLength={255} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} />
+                                maxLength={255} onChange={(e) => type({ title: e.target.value })} />
                         ) : (
                             <h2 className="wiki-page-title" id="wiki-page-title">{page.title}</h2>
                         )}
@@ -235,13 +258,13 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
                                     <button type="button" className="btn btn-sm btn-primary" onClick={save} disabled={!draft.title.trim()}>
                                         <i className="bi bi-check-lg me-1" aria-hidden="true"></i>{t("Save")}
                                     </button>
-                                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { setDraft(null); setConflict(false); }}>{t("Cancel")}</button>
-                                    <MentionPicker projectId={projectId} onPick={(mention) => setDraft((d) => ({ ...d, content: appendMention(d.content, mention) }))} />
+                                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { pageTexts.drop(page.id); setDraft(null); setConflict(false); }}>{t("Cancel")}</button>
+                                    <MentionPicker projectId={projectId} onPick={(mention) => type({ content: appendMention(draft.content, mention) })} />
                                 </>
                             ) : (
                                 <>
                                     {canWrite && (
-                                        <button type="button" className="btn btn-sm btn-primary" onClick={() => setDraft({ title: page.title, content: page.content || "" })}>
+                                        <button type="button" className="btn btn-sm btn-primary" onClick={() => setDraft({ projectId, title: page.title, content: page.content || "", baseRevision: page.revision })}>
                                             <i className="bi bi-pencil me-1" aria-hidden="true"></i>{t("Edit")}
                                         </button>
                                     )}
@@ -268,7 +291,7 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
                     {conflict && (
                         <div className="alert alert-warning wiki-conflict" role="alert">
                             <p className="mb-2">{t("Someone saved this page while you were writing. Your text is still here: copy what you need, then reload the page.")}</p>
-                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => open(page.id)}>
+                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { pageTexts.drop(page.id); open(page.id); }}>
                                 <i className="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>{t("Reload the page")}
                             </button>
                         </div>
@@ -324,8 +347,8 @@ export default function WikiView({ projectId, can, theme, openId = null }) {
 
                     {draft ? (
                         <div className="wiki-editor" data-color-mode={theme === "dark" ? "dark" : "light"}>
-                            <MDEditor defaultTabEnable commands={markdownCommands} extraCommands={markdownExtraCommands} value={draft.content}
-                                onChange={(value) => setDraft((d) => ({ ...d, content: value ?? "" }))} preview="edit" height={360}
+                            <MDEditor defaultTabEnable {...markdownToolbar} value={draft.content}
+                                onChange={(value) => type({ content: value ?? "" })} preview="edit" height={360}
                                 visibleDragbar={false} textareaProps={{ "aria-label": t("Page text") }} previewOptions={SAFE_MARKDOWN} />
                             <h3 className="mtg-group-title">{t("Preview")}</h3>
                         </div>

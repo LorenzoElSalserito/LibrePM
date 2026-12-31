@@ -49,6 +49,8 @@ Pod tabelą zespołu sekcja **Role i uprawnienia** pokazuje, co może robić rol
 
 Osoby z rolą **Obserwator** widzą zadania, ale nie polecenia, które je zmieniają: w Plannerze i na tablicy Kanban brakuje przycisku nowego zadania, przeciągania i menu akcji, a komunikat przypomina, że dostęp jest tylko do odczytu.
 
+Jeśli Twoja rola nie obejmuje jakiegoś obszaru projektu (na przykład Finansów lub Grantów), strona o tym informuje. Jeśli Twoja rola nie pozwala otworzyć projektu, informuje o tym jego karta na stronie **Projekty**.
+
 ---
 
 ## Dodawanie członków zespołu

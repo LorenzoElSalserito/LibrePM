@@ -10,6 +10,7 @@ import SplitView from "./SplitView.jsx";
 import TaskDetailPanel from "./TaskDetailPanel.jsx";
 import ViewControls from "./ViewControls.jsx";
 import WorkItemTable from "./WorkItemTable.jsx";
+import { orEmpty } from "../../utils/load-failed.js";
 
 const unique = (values) => [...new Set(values)];
 
@@ -36,7 +37,7 @@ export default function WorkItemsView({ tasks, project, user, readOnly, onReload
         setSelectedId(null);
         librepm.savedViewsListByProject(project.id)
             .then((list) => { if (alive) setSavedViews((list || []).filter((saved) => saved.viewType === "TABLE" && saved.userId === user.id)); })
-            .catch(() => { if (alive) setSavedViews([]); });
+            .catch((error) => { orEmpty()(error); if (alive) setSavedViews([]); });
         librepm.projectMembersList(project.id)
             .then((members) => {
                 if (!alive) return;
@@ -44,7 +45,7 @@ export default function WorkItemsView({ tasks, project, user, readOnly, onReload
                 for (const member of members || []) if (member.user) byId[member.user.id] = member.user.displayName || member.user.username;
                 setNames(byId);
             })
-            .catch(() => { if (alive) setNames({ [user.id]: user.displayName || user.username }); });
+            .catch((error) => { orEmpty()(error); if (alive) setNames({ [user.id]: user.displayName || user.username }); });
         return () => { alive = false; };
     }, [project.id, user]);
 
@@ -81,7 +82,7 @@ export default function WorkItemsView({ tasks, project, user, readOnly, onReload
 
     const deleteView = async (id) => {
         const saved = savedViews.find((item) => item.id === id);
-        const confirmed = await modal.confirm({ title: t("Delete view"), message: t("Delete the view «{{name}}»?", { name: saved?.name ?? "" }) });
+        const confirmed = await modal.confirm({ title: t("Delete view"), message: t("Delete the view «{{name}}»?", { name: saved?.name ?? "" }), danger: true, confirmLabel: t("Delete view") });
         if (!confirmed) return;
         try {
             await librepm.savedViewsDelete(id);

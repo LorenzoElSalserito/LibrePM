@@ -48,7 +48,7 @@ export default function Submissions({ projectId, callId, canWrite, eligible, onS
     };
 
     const withdraw = async (s) => {
-        const ok = await modal.confirm({ title: t("Withdraw this submission?"), message: t("A withdrawn submission stays on record and can no longer change."),
+        const ok = await modal.confirm({ title: t("Withdraw this submission?"), name: s.notes, message: t("A withdrawn submission stays on record and can no longer change."),
             danger: true, confirmLabel: t("Withdraw") });
         if (!ok) return;
         try {
@@ -57,7 +57,7 @@ export default function Submissions({ projectId, callId, canWrite, eligible, onS
     };
 
     const remove = async (s) => {
-        const ok = await modal.confirm({ title: t("Delete this draft?"), message: s.notes || "", danger: true, confirmLabel: t("Delete") });
+        const ok = await modal.confirm({ title: t("Delete this draft?"), name: s.notes, danger: true, confirmLabel: t("Delete") });
         if (!ok) return;
         try {
             await librepm.grantSubmissionDelete(projectId, callId, s.id);

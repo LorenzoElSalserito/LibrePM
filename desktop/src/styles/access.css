@@ -47,3 +47,10 @@
   body.jl-printing-permissions .jl-perm-actions, body.jl-printing-permissions .jl-perm-pick { display: none; }
   body.jl-printing-permissions .jl-perm-table-wrap { overflow: visible; }
 }
+
+/* Settings › Local API: the permissions of a token side by side where there is room; the assistants on more rows where
+   there is not, with the lines between them drawn by the gaps. */
+.local-api-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); column-gap: var(--space-4); }
+.local-api-assistants { flex-wrap: wrap; gap: var(--border-width); background: var(--control-border); }
+.local-api-assistants .btn { flex: 1 0 auto; justify-content: center; }
+.local-api-assistants .btn + .btn { border-inline-start: 0; }

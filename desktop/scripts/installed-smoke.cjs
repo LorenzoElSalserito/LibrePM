@@ -1,5 +1,5 @@
-// Installs the finished Windows or macOS package as a person would, starts it and checks that it works:
-// own Java runtime, backend, first profile from the interface, clean stop and, on Windows, uninstall.
+// Installs the finished package (deb, exe or dmg) as a person would, starts it and checks that it works:
+// own Java runtime, backend, first profile from the interface, the server for AI assistants, clean stop, uninstall.
 //
 //   node scripts/installed-smoke.cjs                 the package of this system in dist-electron
 //   node scripts/installed-smoke.cjs <executable>    an app already unpacked (any system)
@@ -39,6 +39,39 @@ function uninstallCommand(text) {
   const [, file, rest] = /^"([^"]+)"\s*(.*)$/.exec(String(text).trim()) || [];
   if (!file) throw new Error(`Unexpected uninstall command: ${text}`);
   return { file, args: rest.split(/\s+/).filter(Boolean) };
+}
+
+/** Starts the server for AI assistants as the app tells an assistant to, asks it for the projects and lets it end by itself. Gives the names of its tools. */
+async function askAssistantServer({ command, args, env }) {
+  const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
+  const answers = [];
+  let text = "";
+  child.stdout.on("data", (chunk) => {
+    const lines = (text += chunk).split("\n");
+    text = lines.pop();
+    answers.push(...lines.map((line) => JSON.parse(line)));
+  });
+  const exited = new Promise((resolve, reject) => child.once("error", reject).once("exit", (code, signal) => resolve(code ?? signal)));
+  const _meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} };
+  const ask = async (id, method, params) => {
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params: { ...params, _meta } }) + "\n");
+    const { result, error } = await until(`Assistants' server, ${method}`, () => {
+      if (child.exitCode !== null) throw new Error(`The assistants' server stopped by itself: ${child.exitCode}`);
+      return answers.find((answer) => answer.id === id);
+    }, 60000);
+    if (error || result.isError) throw new Error(`Assistants' server, ${method}: ${JSON.stringify(error || result)}`);
+    return result;
+  };
+  try {
+    const { tools } = await ask(1, "tools/list");
+    await ask(2, "tools/call", { name: "list_projects", arguments: {} });
+    child.stdin.end();
+    const code = await Promise.race([exited, sleep(15000)]);
+    if (code !== 0) throw new Error(`The assistants' server closed with ${code ?? "nothing after 15 s"}`);
+    return tools.map(({ name }) => name);
+  } finally {
+    child.kill();
+  }
 }
 
 /** The environment of a computer without Java: only the system's own folders, no JAVA_HOME. */
@@ -86,6 +119,18 @@ function installOnMac() {
   };
 }
 
+function installOnLinux() {
+  run("sudo", ["apt-get", "install", "-y", path.join(OUTPUT, `librepm_v${version}.deb`)]);
+  return {
+    executable: fs.realpathSync("/usr/bin/librepm"),
+    async remove() {
+      run("sudo", ["apt-get", "purge", "-y", "librepm"]);
+      const left = ["/usr/bin/librepm", "/etc/apparmor.d/librepm", "/opt/LibrePM"].filter((file) => fs.existsSync(file));
+      if (left.length) throw new Error(`Left behind by the removal: ${left.join(", ")}`);
+    }
+  };
+}
+
 function resourcesOf(executable) {
   const folder = path.dirname(executable);
   return process.platform === "darwin" ? path.join(folder, "..", "Resources") : path.join(folder, "resources");
@@ -109,6 +154,22 @@ function freePort() {
 
 async function answers(url) {
   try { return (await fetch(url, { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; }
+}
+
+/** The person allows the assistants, creates a token and gives an assistant the start command the app shows. */
+async function checkAssistantServer(page, api, userId) {
+  const send = async (method, route, body) => {
+    const response = await fetch(`${api}${route}`, { method, headers: { "Content-Type": "application/json", "X-User-Id": userId }, body: JSON.stringify(body) });
+    if (!response.ok) throw new Error(`${method} ${route}: ${response.status} ${await response.text()}`);
+    return response.json();
+  };
+  await send("PUT", "/local-api", { enabled: true, acknowledged: true });
+  const { secret } = await send("POST", "/local-api/tokens", { name: "Installed Smoke", scopes: ["projects:read"], expiresInDays: 7 });
+  const launch = await page.evaluate(() => globalThis.librepm.mcpLaunch());
+  if (!launch) throw new Error("The app does not say how an assistant starts its server");
+  const tools = await askAssistantServer({ ...launch, env: { ...launch.env, LIBREPM_TOKEN: secret } });
+  if (tools.join() !== "whoami,list_projects,get_project") throw new Error(`Unexpected tools for assistants: ${tools.join(", ")}`);
+  return tools;
 }
 
 async function checkApp(executable) {
@@ -161,7 +222,9 @@ async function checkApp(executable) {
     if (await workspace.isVisible()) await workspace.click();
     await dashboard.waitFor({ timeout: 60000 });
     const users = await (await fetch(`${api}/users`)).json();
-    if (!users.some((user) => user.displayName === "Installed Smoke")) throw new Error("The profile created in the window is not in the database");
+    const user = users.find(({ displayName }) => displayName === "Installed Smoke");
+    if (!user) throw new Error("The profile created in the window is not in the database");
+    const assistants = await checkAssistantServer(page, api, user.id);
     if (problems.length) throw new Error(`Errors in the window: ${problems.join("; ")}`);
     await page.screenshot({ path: path.join(EVIDENCE, "window.png") });
 
@@ -171,7 +234,7 @@ async function checkApp(executable) {
     await until("App stop", () => app.exitCode !== null || app.signalCode !== null, 30000);
     if (app.exitCode !== 0) throw new Error(`The app closed with ${app.exitCode ?? app.signalCode}`);
     await until("Backend stop", () => !alive(backend.pid), 30000);
-    return { java, backendStoppedWithApp: true };
+    return { java, assistants, backendStoppedWithApp: true };
   } catch (error) {
     await page?.screenshot({ path: path.join(EVIDENCE, "failure.png") }).catch(() => {});
     throw error;
@@ -185,7 +248,7 @@ async function checkApp(executable) {
 async function main(executable) {
   fs.rmSync(EVIDENCE, { recursive: true, force: true });
   fs.mkdirSync(EVIDENCE, { recursive: true });
-  const install = { win32: installOnWindows, darwin: installOnMac }[process.platform];
+  const install = { linux: installOnLinux, win32: installOnWindows, darwin: installOnMac }[process.platform];
   if (!executable && !install) throw new Error("On this system pass the executable of an unpacked app");
   const installed = executable ? { executable: path.resolve(executable), async remove() {} } : install();
   console.log(`Installed: ${installed.executable}`);
@@ -202,7 +265,7 @@ function annotation(error, log = "") {
   return `::error title=Installed package::${text.replaceAll("%", "%25").replaceAll("\r", "").replaceAll("\n", "%0A")}`;
 }
 
-module.exports = { annotation, uninstallCommand, withoutJava };
+module.exports = { annotation, askAssistantServer, uninstallCommand, withoutJava };
 
 if (require.main === module) {
   // Only a finished check is a success: Node also ends, with 0, when a promise is left waiting for nothing.

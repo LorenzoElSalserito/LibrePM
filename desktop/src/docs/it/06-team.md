@@ -49,6 +49,8 @@ Sotto la tabella del team, la sezione **Ruoli e permessi** mostra cosa può fare
 
 Chi ha il ruolo **Visualizzatore** vede le attività ma non i comandi per cambiarle: nel Planner e nel Kanban mancano il pulsante per una nuova attività, il trascinamento e il menu delle azioni, e un avviso ricorda che l'accesso è in sola lettura.
 
+Se il tuo ruolo non comprende un'area del progetto (per esempio Finanza o Bandi), la pagina te lo dice. Se il tuo ruolo non ti permette di aprire un progetto, la pagina **Progetti** te lo dice sulla sua scheda.
+
 ---
 
 ## Aggiungere membri al team

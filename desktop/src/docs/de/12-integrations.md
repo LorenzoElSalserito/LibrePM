@@ -19,13 +19,13 @@ Die Karte **„Externer Kalender (iCal)“** ist dieselbe wie in den **Einstellu
 
 ## Ausgehende Webhooks
 
-In der Karte **Ausgehende Webhooks** wählst du ein Programm, das erfahren soll, was in deinen Projekten geschieht: einen Team-Chat, eine Tabelle, ein Skript. Für jedes Ziel gibst du einen Namen, die Adresse und die Ereignisse an: Projekt angelegt, Aufgabe erstellt, Aufgabe erledigt, Liefergegenstand abgeschlossen, Förderbericht eingereicht. Gesendet werden nur Ereignisse der Projekte, die dein Profil lesen kann.
+In der Karte **Ausgehende Webhooks** wählen Sie ein Programm, das erfahren soll, was in Ihren Projekten geschieht: einen Team-Chat, eine Tabelle, ein Skript. Für jedes Ziel geben Sie einen Namen, die Adresse und die Ereignisse an: Projekt angelegt, Aufgabe erstellt, Aufgabe erledigt, Liefergegenstand abgeschlossen, Förderbericht eingereicht. Gesendet werden nur Ereignisse der Projekte, die Ihr Profil lesen kann.
 
-*   Öffentliche Adressen müssen `https://` verwenden. Eine Adresse auf diesem Computer oder im privaten Netzwerk wird nur angenommen, wenn du **Diesen Computer und das private Netzwerk erlauben** ankreuzt.
-*   Wenn du das Ziel hinzufügst, zeigt LibrePM das **Signaturgeheimnis** **nur ein einziges Mal**: Kopiere es in das empfangende Programm.
+*   Öffentliche Adressen müssen `https://` verwenden. Eine Adresse auf diesem Computer oder im privaten Netzwerk wird nur angenommen, wenn Sie **Diesen Computer und das private Netzwerk erlauben** ankreuzen.
+*   Wenn Sie das Ziel hinzufügen, zeigt LibrePM das **Signaturgeheimnis** **nur ein einziges Mal**: Kopieren Sie es in das empfangende Programm.
 *   Jede Anfrage trägt den Header `X-LibrePM-Signature`: `sha256=` gefolgt vom HMAC-SHA256, berechnet mit dem Geheimnis, aus dem Wert von `X-LibrePM-Timestamp`, einem Punkt und dem Inhalt der Anfrage. Das Programm berechnet die Signatur nach und verwirft Anfragen, die nicht übereinstimmen. Der Header `X-LibrePM-Event` nennt das Ereignis.
 *   Übertragen werden nur Code, Name und Status des Projekts und der Aufgabe, nie Beschreibungen, Personen oder Beträge.
-*   **Test senden** prüft das Ziel sofort. Unter **Letzte Zustellungen** siehst du das Ergebnis jeder Zustellung: Eine fehlgeschlagene wird von selbst wiederholt, mit einer Wartezeit von einer Minute bis zu sechs Stunden, und endet nach zehn Versuchen. **Jetzt erneut versuchen** sendet sie sofort noch einmal.
+*   **Test senden** prüft das Ziel sofort. Unter **Letzte Zustellungen** sehen Sie das Ergebnis jeder Zustellung: Eine fehlgeschlagene wird von selbst wiederholt, mit einer Wartezeit von einer Minute bis zu sechs Stunden, und endet nach zehn Versuchen. **Jetzt erneut versuchen** sendet sie sofort noch einmal.
 
 ---
 

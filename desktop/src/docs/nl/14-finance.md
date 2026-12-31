@@ -44,7 +44,7 @@ Boven de posten vatten vier bedragen het geselecteerde budget samen:
 *   **Beschikbaar**: gepland min uitgegeven min vastgelegd. Onder nul wordt het rood.
 
 ### Waarschuwingsdrempel
-Onder de samenvatting bepaalt **Waarschuwingsdrempel (%)** wanneer de verantwoordelijke van het project gewaarschuwd wordt: 80% tenzij u een ander geheel getal van 1 tot 100 kiest. Wanneer de op het budget geboekte kosten dat deel van het plan bereiken, en opnieuw bij 100%, krijgt de projecteigenaar een melding met de reden **U bent verantwoordelijk**, één keer per drempel; dalen de uitgaven weer, dan staat de waarschuwing opnieuw klaar. De drempel kan worden gewijzigd op elk budget dat niet is vervangen, blijft behouden bij revisies en gaat mee met de export. Alleen rollen die het budget mogen wijzigen kunnen hem bewaren; de melding kan worden uitgezet in de meldingsvoorkeuren.
+Onder de samenvatting bepaalt **Waarschuwingsdrempel (%)** wanneer de verantwoordelijke van het project gewaarschuwd wordt: 80% tenzij je een ander geheel getal van 1 tot 100 kiest. Wanneer de op het budget geboekte kosten dat deel van het plan bereiken, en opnieuw bij 100%, krijgt de projecteigenaar een melding met de reden **Je bent verantwoordelijk**, één keer per drempel; dalen de uitgaven weer, dan staat de waarschuwing opnieuw klaar. De drempel kan worden gewijzigd op elk budget dat niet is vervangen, blijft behouden bij revisies en gaat mee met de export. Alleen rollen die het budget mogen wijzigen kunnen hem bewaren; de melding kan worden uitgezet in de meldingsvoorkeuren.
 
 ### Begrotingsposten
 Klik in een concept op **"Post toevoegen"** om een rij "Nieuwe begrotingspost" in de categorie **Overig** toe te voegen. Je bewerkt de cellen rechtstreeks:

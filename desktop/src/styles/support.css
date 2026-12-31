@@ -19,7 +19,7 @@ body:has(.modal.show, .modal-container, [aria-modal="true"]) .support-popup {
     display: none;
 }
 .support-popup-brand { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; font-size: 1.1875rem; font-weight: 700; }
-.support-popup-kicker { display: block; font-size: 0.75rem; font-weight: 500; color: var(--jl-text-secondary); }
+.support-popup-kicker { display: block; font-size: var(--font-size-xs); font-weight: 500; color: var(--jl-text-secondary); }
 .support-popup-close { margin-left: auto; align-self: flex-start; border: 0; background: transparent; color: var(--jl-text-secondary); padding: 0.5rem; border-radius: var(--radius-md); }
 .support-popup h2 { font-size: clamp(1.5rem, 4vw, 1.8125rem); line-height: 1.2; letter-spacing: -.025em; font-weight: 700; margin-bottom: 0.75rem; }
 .support-popup p { color: var(--jl-text-secondary); line-height: 1.6; margin-bottom: 1.25rem; }
@@ -28,15 +28,15 @@ body:has(.modal.show, .modal-container, [aria-modal="true"]) .support-popup {
 .support-tier-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--jl-text-primary); }
 .support-tier-heading strong { font-size: 1.4375rem; font-weight: 700; }
 .support-tier-suggested { border: 2px solid var(--jl-primary); padding: calc(var(--space-4) - 1px); background: color-mix(in srgb, var(--jl-primary) 7%, transparent); }
-.support-tier-badge { border-radius: var(--radius-lg); padding: 0.1875rem 0.4375rem; background: var(--jl-primary); color: var(--text-on-brand); font-size: 0.625rem; font-weight: 700; }
+.support-tier-badge { border-radius: var(--radius-lg); padding: 0.1875rem 0.4375rem; background: var(--jl-primary); color: var(--text-on-brand); font-size: var(--font-size-xs); font-weight: 700; }
 .support-tier:hover { border-color: var(--jl-accent); background: color-mix(in srgb, var(--jl-accent) 9%, transparent); color: var(--jl-text-primary); }
 .support-other { display: flex; align-items: center; justify-content: center; gap: var(--space-3); margin-top: 0.75rem; padding: var(--space-3); border: 1px solid var(--jl-border-color); border-radius: var(--radius-md); font-weight: 600; color: var(--jl-text-primary); text-decoration: none; }
 .support-other:hover { background: color-mix(in srgb, var(--jl-accent) 9%, transparent); }
-.support-popup .support-popup-note { margin: 1rem 0 0.75rem; font-size: 0.75rem; text-align: center; }
+.support-popup .support-popup-note { margin: 1rem 0 0.75rem; font-size: var(--font-size-xs); text-align: center; }
 .support-continue { display: block; width: 100%; padding: 0.5rem; color: var(--jl-text-secondary); border: 0; border-radius: var(--radius-md); background: transparent; font-size: 0.8125rem; }
 .support-continue:hover, .support-popup-close:hover { background: color-mix(in srgb, var(--jl-text-secondary) 10%, transparent); }
 .support-popup :focus-visible { outline: 3px solid var(--jl-accent); outline-offset: 3px; }
-.jl-support-trigger { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; border: 1px solid #ffffff40; background: #ffffff0a; color: #e8f4ff; border-radius: var(--radius-md); padding: var(--space-2); margin: var(--space-2) 0; font-size: 0.75rem; font-weight: 600; }
+.jl-support-trigger { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; border: 1px solid #ffffff40; background: #ffffff0a; color: #e8f4ff; border-radius: var(--radius-md); padding: var(--space-2); margin: var(--space-2) 0; font-size: var(--font-size-xs); font-weight: 600; }
 .jl-support-trigger:hover { background: #ffffff20; }
 @media (max-width: 400px) {
     .support-popup { padding: 1.25rem; }

@@ -82,7 +82,7 @@ Jedes OKR kann mehrere Schlüsselergebnisse haben:
 
 ### Löschen
 *   Klicken Sie auf das **Papierkorbsymbol** neben einem OKR, um es zu löschen (mit Bestätigung).
-*   Klicken Sie auf das Symbol **ⓧ** neben einem Schlüsselergebnis, um es zu entfernen (ohne Bestätigung).
+*   Klicken Sie auf das Symbol **ⓧ** neben einem Schlüsselergebnis, um es nach einer Rückfrage zu entfernen.
 
 ---
 

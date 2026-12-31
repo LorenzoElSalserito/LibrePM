@@ -3,6 +3,7 @@ import { librepm } from "@api/librepm.js";
 import { toast } from "react-toastify";
 import { useTranslation } from 'react-i18next';
 import { localeTag, labelled } from "../utils/format.js";
+import { loadFailed } from "../utils/load-failed.js";
 
 export default function ProjectNotesWidget({ projectId, onNavigateToNotes, showProjectSelector, projects, onProjectChange }) {
     const { t } = useTranslation();
@@ -21,6 +22,7 @@ export default function ProjectNotesWidget({ projectId, onNavigateToNotes, showP
                 setNotes(list || []);
             } catch (e) {
                 console.error("[ProjectNotes] Could not load the project notes:", e);
+                loadFailed();
             } finally {
                 setLoading(false);
             }

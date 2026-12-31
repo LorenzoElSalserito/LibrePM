@@ -91,7 +91,7 @@ export default function WorkflowSettings() {
                 </table>
             </div>
             <div className="d-flex flex-wrap gap-2">
-                <button type="button" className="btn btn-sm btn-primary" disabled={saving || !changed} onClick={() => save([...chosen])}>
+                <button type="button" className="btn btn-sm btn-outline-primary" disabled={saving || !changed} onClick={() => save([...chosen])}>
                     {t("Save workflow")}
                 </button>
                 <button type="button" className="btn btn-sm btn-outline-secondary" disabled={saving || saved.size === 0} onClick={() => save([])}>

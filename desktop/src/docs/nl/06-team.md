@@ -49,6 +49,8 @@ Onder de teamtabel toont de sectie **Rollen en rechten** wat een projectrol, een
 
 Wie de rol **Lezer** heeft, ziet de taken maar niet de opdrachten die ze wijzigen: in de Planner en op het Kanban-bord ontbreken de knop voor een nieuwe taak, het slepen en het actiemenu, en een melding zegt dat de toegang alleen-lezen is.
 
+Als je rol een onderdeel van het project niet omvat (bijvoorbeeld Financiën of Subsidies), zegt de pagina dat. Als je een project met je rol niet kunt openen, staat dat op zijn kaart op de pagina **Projecten**.
+
 ---
 
 ## Teamleden toevoegen

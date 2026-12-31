@@ -19,7 +19,7 @@ public interface TimeEntryRepository extends JpaRepository<TimeEntry, String> {
     @Query("SELECT te FROM TimeEntry te WHERE te.user.id = :userId AND te.deletedAt IS NULL ORDER BY te.entryDate DESC")
     List<TimeEntry> findActiveByUserId(@Param("userId") String userId);
 
-    @Query("SELECT te FROM TimeEntry te WHERE te.task.project.id = :projectId AND te.deletedAt IS NULL ORDER BY te.entryDate DESC")
+    @Query("SELECT te FROM TimeEntry te JOIN FETCH te.task t WHERE t.project.id = :projectId AND te.deletedAt IS NULL ORDER BY te.entryDate DESC")
     List<TimeEntry> findByProjectId(@Param("projectId") String projectId);
 
     @Query("SELECT COALESCE(SUM(te.durationMinutes), 0) FROM TimeEntry te WHERE te.task.id = :taskId AND te.deletedAt IS NULL")

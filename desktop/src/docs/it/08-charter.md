@@ -82,7 +82,7 @@ Ogni OKR può avere più Key Result:
 
 ### Eliminare
 *   Clicca l'**icona cestino** accanto a un OKR per eliminarlo (con conferma).
-*   Clicca l'icona **ⓧ** accanto a un Key Result per rimuoverlo (senza conferma).
+*   Clicca l'icona **ⓧ** accanto a un Key Result per rimuoverlo, dopo una conferma.
 
 ---
 

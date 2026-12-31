@@ -51,7 +51,7 @@ test('every offered language changes the page language, the labels, the dates an
 
         await page.locator('[data-page="guides"]').click();
         await expect(page.locator('#manual-language')).toHaveValue(code);
-        await expect(page.locator('.lp-manual-article h1').first()).toContainText(new RegExp(`${CHAPTER_WORD[code]} 1\\u00a0?:`));
+        await expect(page.locator('.lp-manual-article h2').first()).toContainText(new RegExp(`${CHAPTER_WORD[code]} 1\\u00a0?:`));
     }
 });
 

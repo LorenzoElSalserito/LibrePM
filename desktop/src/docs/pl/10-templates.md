@@ -10,7 +10,7 @@ Kliknij **„Galeria”** na pasku bocznym (tytuł strony to **„Galeria szablo
 
 ### Filtry
 Nad siatką znajdziesz dwie listy rozwijane i licznik:
-*   **„Wszystkie kategorie”**: filtrowanie według kategorii (np. PLANNING, PROJECT MANAGEMENT, NONPROFIT, GRANTS...).
+*   **„Wszystkie kategorie”**: filtrowanie według kategorii (np. Planowanie, Zarządzanie projektami, Non-profit, Granty...).
 *   **„Każda złożoność”**: filtrowanie według złożoności: **Prosta**, **Umiarkowana** lub **Zaawansowana**.
 *   Liczba szablonów spełniających kryteria filtrów (np. „11 szablonów”).
 

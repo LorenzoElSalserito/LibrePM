@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
+import { orEmpty } from "../../utils/load-failed.js";
 
 const PROJECT_ROLES = ["OWNER", "ADMIN", "EDITOR", "VIEWER"];
 
@@ -34,7 +35,7 @@ export default function NoteAudience({ note, editable, onChanged }) {
 
     useEffect(() => {
         if (!open || catalog.length) return;
-        librepm.rolesList().then((list) => setCatalog(list || [])).catch(() => setCatalog([]));
+        librepm.rolesList().then((list) => setCatalog(list || [])).catch((error) => setCatalog(orEmpty([])(error)));
     }, [open, catalog.length]);
 
     const projectRoles = { OWNER: t("Owner"), ADMIN: t("Admin"), EDITOR: t("Editor"), VIEWER: t("Viewer") };

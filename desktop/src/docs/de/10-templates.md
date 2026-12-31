@@ -10,7 +10,7 @@ Klicken Sie in der Seitenleiste auf **„Galerie“** (der Seitentitel lautet **
 
 ### Filter
 Über dem Raster finden Sie zwei Dropdown-Listen und einen Zähler:
-*   **„Alle Kategorien“**: Filtert nach Kategorie (z. B. PLANNING, PROJECT MANAGEMENT, NONPROFIT, GRANTS ...).
+*   **„Alle Kategorien“**: Filtert nach Kategorie (z. B. Planung, Projektmanagement, Gemeinnützig, Förderaufrufe ...).
 *   **„Alle Komplexitätsstufen“**: Filtert nach Komplexität: **Einfach**, **Mittel** oder **Fortgeschritten**.
 *   Die Anzahl der Vorlagen, die den Filtern entsprechen (z. B. „11 Vorlagen“).
 

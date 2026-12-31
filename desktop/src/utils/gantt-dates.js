@@ -23,6 +23,19 @@ export function draggedDates(saved, start, end) {
     };
 }
 
+/** Days asked for at once: the server gives at most 1100. */
+const RANGE_DAYS = 1000;
+const DAY_MS = 86400000;
+
+/** The days between two dates (YYYY-MM-DD, both included) in ranges the server accepts. */
+export function dayRanges(from, to) {
+    const [first, last] = [from, to].map((day) => Date.parse(`${day}T00:00:00Z`) / DAY_MS);
+    const ranges = [];
+    for (let day = first; day <= last; day += RANGE_DAYS + 1)
+        ranges.push([day, Math.min(day + RANGE_DAYS, last)].map((value) => new Date(value * DAY_MS).toISOString().slice(0, 10)));
+    return ranges;
+}
+
 /** Approved start and finish of each task in a baseline, by task id. */
 export function baselineDates(baseline) {
     return new Map((baseline?.taskSnapshots || [])

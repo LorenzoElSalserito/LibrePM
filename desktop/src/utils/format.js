@@ -7,6 +7,24 @@ export function localeTag(language = i18n.resolvedLanguage || i18n.language) {
     return LANGUAGES.find((item) => item.code === code).locale;
 }
 
+/** The twelve months in words, January first. */
+export function monthNames(locale = localeTag()) {
+    return Array.from({ length: 12 }, (_, index) =>
+        new Date(Date.UTC(2026, index, 1)).toLocaleDateString(locale, { month: "long", timeZone: "UTC" }));
+}
+
+/** A number with one decimal, as the reader's language writes it. */
+export function oneDecimal(value) {
+    return Number(value).toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+/** The size of a file; "—" when it is not known. */
+export function fileSize(bytes) {
+    if (bytes == null) return "—";
+    if (bytes < 1024) return `${bytes} B`;
+    return bytes < 1024 * 1024 ? `${oneDecimal(bytes / 1024)} KB` : `${oneDecimal(bytes / 1024 / 1024)} MB`;
+}
+
 /** A day written as YYYY-MM-DD, as the reader's locale writes dates; empty when there is none. */
 export function dayLabel(value) {
     return value ? new Date(`${value}T00:00:00`).toLocaleDateString(localeTag()) : "";

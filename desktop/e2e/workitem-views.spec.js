@@ -72,7 +72,7 @@ test('late milestones, saved as a private view, come back after a restart', asyn
 
     // Deleting asks first, then the view is gone.
     await page.getByRole('button', { name: 'Elimina vista' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Conferma' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Elimina vista' }).click();
     await expect(page.getByLabel('Vista salvata').locator('option')).toHaveCount(1);
     expect(await (await request.get(`${api}/users/${user.id}/views`, { headers: { 'X-User-Id': user.id } })).json()).toEqual([]);
 });

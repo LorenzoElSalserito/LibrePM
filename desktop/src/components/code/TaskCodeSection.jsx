@@ -61,7 +61,7 @@ export default function TaskCodeSection({ projectId, taskId, done, canComplete, 
                     <i className="bi bi-check2-circle" aria-hidden="true"></i>
                     <p className="m-0">{t("code.mergedQuestion", { request: linkLabel(t, merged) })}</p>
                     {canComplete && (
-                        <button type="button" className="btn btn-sm btn-success" onClick={onComplete}>{t("code.markDone")}</button>
+                        <button type="button" className="btn btn-sm btn-outline-primary" onClick={onComplete}>{t("code.markDone")}</button>
                     )}
                 </div>
             )}

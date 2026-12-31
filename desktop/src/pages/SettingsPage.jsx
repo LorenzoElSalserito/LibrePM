@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { librepm } from "@api/librepm.js";
 import { SWITCHABLE_MODULES } from "../utils/permissions.js";
 import { toast } from "react-toastify";
@@ -19,16 +19,19 @@ import { AVAILABLE_LANGUAGES, languageCode } from "../languages.js";
 import CalendarFeedCard from "../components/CalendarFeedCard.jsx";
 import WorkflowSettings from "../components/agile/WorkflowSettings.jsx";
 import { labelled } from "../utils/format.js";
+import { orEmpty } from "../utils/load-failed.js";
 
-function PasswordInput({ id, placeholder, width }) {
+function PasswordInput({ id, label, placeholder, width, autoComplete }) {
     const { t } = useTranslation();
     const [visible, setVisible] = useState(false);
-    return (
+    return (<>
+        {label && <label className="form-label" htmlFor={id}>{label}</label>}
         <div className="input-group input-group-sm" style={width ? { width } : undefined}>
             <input
                 type={visible ? "text" : "password"}
                 className="form-control"
                 placeholder={placeholder}
+                autoComplete={autoComplete}
                 id={id}
             />
             <button
@@ -38,10 +41,10 @@ function PasswordInput({ id, placeholder, width }) {
                 title={visible ? t("Hide password") : t("Show password")}
                 aria-label={visible ? t("Hide password") : t("Show password")}
             >
-                <i className={`bi ${visible ? "bi-eye-slash" : "bi-eye"}`}></i>
+                <i className={`bi ${visible ? "bi-eye-slash" : "bi-eye"}`} aria-hidden="true"></i>
             </button>
         </div>
-    );
+    </>);
 }
 
 /** Modules a user can switch off; the pages they hide are listed in the hint. */
@@ -82,6 +85,7 @@ export default function SettingsPage({ shell }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [hasChanges, setHasChanges] = useState(false);
+    const [readFailed, setReadFailed] = useState(false);
 
     // Workspace Profiles
     const [wsProfiles, setWsProfiles] = useState([]);
@@ -103,39 +107,36 @@ export default function SettingsPage({ shell }) {
         };
     }, [shell, t]);
 
-    useEffect(() => {
-        async function loadSettings() {
-            try {
-                setLoading(true);
-                const data = await librepm.settingsGet();
-                if (data) {
-                    setSettings(prev => ({
-                        ...prev,
-                        ...data,
-                        backupIntervalDays: data.backupIntervalDays || 7,
-                    }));
-
-                    if (data.language) {
-                        i18n.changeLanguage(data.language);
-                    }
-
-                }
-                // Load workspace profiles
-                try {
-                    const profiles = await librepm.workspaceProfilesList();
-                    setWsProfiles(profiles || []);
-                } catch (wpErr) {
-                    console.warn("[SettingsPage] Could not load workspace profiles:", wpErr.message);
-                }
-            } catch (e) {
-                console.error("[SettingsPage] Could not load the settings:", e);
-            } finally {
-                setLoading(false);
+    const loadSettings = useCallback(async () => {
+        try {
+            setLoading(true);
+            setReadFailed(false);
+            const data = await librepm.settingsGet();
+            if (data) {
+                setSettings(prev => ({
+                    ...prev,
+                    ...data,
+                    // The language on screen: the one chosen on this computer, which the server may not know.
+                    language: prev.language,
+                    backupIntervalDays: data.backupIntervalDays || 7,
+                }));
             }
+            // Load workspace profiles
+            try {
+                const profiles = await librepm.workspaceProfilesList();
+                setWsProfiles(profiles || []);
+            } catch (wpErr) {
+                console.warn("[SettingsPage] Could not load workspace profiles:", wpErr.message);
+                orEmpty()(wpErr);
+            }
+        } catch (e) {
+            console.error("[SettingsPage] Could not load the settings:", e);
+            setReadFailed(true);
+        } finally {
+            setLoading(false);
         }
-        loadSettings();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+    useEffect(() => { loadSettings(); }, [loadSettings]);
 
     // ========================================
     // Handlers
@@ -156,6 +157,7 @@ export default function SettingsPage({ shell }) {
 
     const applyThemePreview = (theme) => {
         document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-color-mode', theme === 'dark' ? 'dark' : 'light');
         document.body.setAttribute('data-theme', theme);
 
         if (theme === 'dark') {
@@ -173,6 +175,7 @@ export default function SettingsPage({ shell }) {
         try {
             setSaving(true);
             await librepm.settingsUpdate(settings);
+            librepm.setLocalPreferences({ language: settings.language });
             setHasChanges(false);
 
             if (shell?.setTheme) {
@@ -189,7 +192,7 @@ export default function SettingsPage({ shell }) {
     };
 
     const handleReset = async () => {
-        const confirmed = await modal.confirm({ title: t("Are you sure you want to restore default settings?") });
+        const confirmed = await modal.confirm({ title: t("Are you sure you want to restore default settings?"), confirmLabel: t("Restore") });
         if (!confirmed) {
             return;
         }
@@ -205,6 +208,7 @@ export default function SettingsPage({ shell }) {
             applyThemePreview(defaults.theme || "dark");
             if (defaults.language) {
                 i18n.changeLanguage(defaults.language);
+                librepm.setLocalPreferences({ language: defaults.language });
             }
             toast.success(t("Settings restored"));
         } catch (e) {
@@ -247,6 +251,7 @@ export default function SettingsPage({ shell }) {
     return (
         <div className="settings-page container-fluid py-3" style={{ maxWidth: "50rem" }} aria-busy={loading}>
             {loading && <div className="visually-hidden" role="status">{t("Loading...")}</div>}
+            {readFailed && <div className="alert alert-danger" role="alert">{t("Error loading data")}<button type="button" className="btn btn-sm btn-outline-danger ms-3" onClick={loadSettings}>{t("Retry")}</button></div>}
             <fieldset disabled={loading}>
                 {/* The page title is the header's h1: here only the page's own actions. */}
                 <div className="d-flex justify-content-end align-items-center mb-4">
@@ -260,9 +265,10 @@ export default function SettingsPage({ shell }) {
                         </button>
 
                         <button
-                            className={`btn btn-sm ${hasChanges ? "btn-success" : "btn-outline-secondary"}`}
+                            className={`btn btn-sm ${hasChanges ? "btn-primary" : "btn-outline-secondary"}`}
                             onClick={handleSave}
-                            disabled={!hasChanges || saving}
+                            // The page shows the defaults when the settings are not read: saving would put them in place of the real ones.
+                            disabled={!hasChanges || saving || readFailed}
                         >
                             {saving ? (
                                 <span className="spinner-border spinner-border-sm me-1"></span>
@@ -277,8 +283,7 @@ export default function SettingsPage({ shell }) {
                 {/* Appearance */}
                 <div className="card mb-4">
                     <div className="card-header">
-                        <i className="bi bi-palette me-2"></i>
-                        {t("Appearance")}
+                        <h2><i className="bi bi-palette me-2" aria-hidden="true"></i>{t("Appearance")}</h2>
                     </div>
                     <div className="card-body">
                         <div className="row mb-3">
@@ -338,8 +343,7 @@ export default function SettingsPage({ shell }) {
                 {/* Workspace Profile */}
                 <div className="card mb-4">
                     <div className="card-header">
-                        <i className="bi bi-layout-sidebar me-2"></i>
-                        {t("Workspace Profile")}
+                        <h2><i className="bi bi-layout-sidebar me-2" aria-hidden="true"></i>{t("Workspace Profile")}</h2>
                     </div>
                     <div className="card-body">
                         <p className="small text-muted mb-3">
@@ -414,34 +418,33 @@ export default function SettingsPage({ shell }) {
                 {/* Security */}
                 <div className="card mb-4">
                     <div className="card-header">
-                        <i className="bi bi-shield-lock me-2"></i>
-                        {t("Security")}
+                        <h2><i className="bi bi-shield-lock me-2" aria-hidden="true"></i>{t("Security")}</h2>
                     </div>
                     <div className="card-body">
-                        <h6 className="mb-3">{t("Change Password")}</h6>
+                        <h3 className="h6 mb-3">{t("Change Password")}</h3>
                         <div className="row g-2 mb-3">
                             <div className="col-md-4">
                                 <PasswordInput
                                     id="sec-old-pw"
-                                    placeholder={t("Current Password")}
+                                    label={t("Current Password")} autoComplete="current-password"
                                 />
                             </div>
                             <div className="col-md-4">
                                 <PasswordInput
                                     id="sec-new-pw"
-                                    placeholder={t("New Password")}
+                                    label={t("New Password")} autoComplete="new-password"
                                 />
                             </div>
                             <div className="col-md-4">
                                 <PasswordInput
                                     id="sec-confirm-pw"
-                                    placeholder={t("Confirm Password")}
+                                    label={t("Confirm Password")} autoComplete="new-password"
                                 />
                             </div>
                         </div>
                         <div className="d-flex gap-2">
                             <button
-                                className="btn btn-primary btn-sm"
+                                type="button" className="btn btn-outline-primary btn-sm"
                                 onClick={async () => {
                                     const oldPw = document.getElementById('sec-old-pw').value;
                                     const newPw = document.getElementById('sec-new-pw').value;
@@ -483,8 +486,7 @@ export default function SettingsPage({ shell }) {
                 {/* Workflow: status changes allowed per task type */}
                 <div className="card mb-4">
                     <div className="card-header">
-                        <i className="bi bi-diagram-3 me-2" aria-hidden="true"></i>
-                        {t("Workflow")}
+                        <h2><i className="bi bi-diagram-3 me-2" aria-hidden="true"></i>{t("Workflow")}</h2>
                     </div>
                     <div className="card-body">
                         <WorkflowSettings />
@@ -505,8 +507,7 @@ export default function SettingsPage({ shell }) {
                 {/* Backup */}
                 <div className="card mb-4">
                     <div className="card-header">
-                        <i className="bi bi-cloud-download me-2"></i>
-                        {t("Backup and Synchronization")}
+                        <h2><i className="bi bi-cloud-download me-2" aria-hidden="true"></i>{t("Backup and Synchronization")}</h2>
                     </div>
                     <div className="card-body">
                         <div className="form-check form-switch mb-3">
@@ -525,7 +526,7 @@ export default function SettingsPage({ shell }) {
                         <TransferStatus busy={transfer.busy} />
 
                         <section aria-labelledby="full-backup-title" data-testid="full-backup">
-                            <h6 className="mb-1" id="full-backup-title"><i className="bi bi-archive me-2" aria-hidden="true"></i>{t("Full backup (database and attachments)")}</h6>
+                            <h3 className="h6 mb-1" id="full-backup-title"><i className="bi bi-archive me-2" aria-hidden="true"></i>{t("Full backup (database and attachments)")}</h3>
                             <p className="small text-muted mb-2">
                                 {t("One .zip with the database, every attachment and the fingerprint of each file. Restoring checks every file before touching anything; the current data and attachments are kept aside.")}
                             </p>
@@ -552,7 +553,7 @@ export default function SettingsPage({ shell }) {
                         </section>
 
                         <hr />
-                        <h6 className="mb-1"><i className="bi bi-database me-2" aria-hidden="true"></i>{t("Database file (.db)")}</h6>
+                        <h3 className="h6 mb-1"><i className="bi bi-database me-2" aria-hidden="true"></i>{t("Database file (.db)")}</h3>
                         <p className="small text-muted mb-2">
                             {t("Full copy of the local database, including every profile. Restoring replaces all current data; a backup of the current database is kept.")}
                         </p>
@@ -584,7 +585,7 @@ export default function SettingsPage({ shell }) {
                         </div>
 
                         <hr />
-                        <h6 className="mb-1"><i className="bi bi-shield-lock me-2" aria-hidden="true"></i>{t("Encrypted backup")}</h6>
+                        <h3 className="h6 mb-1"><i className="bi bi-shield-lock me-2" aria-hidden="true"></i>{t("Encrypted backup")}</h3>
                         <p className="small text-muted mb-2">
                             {t("The export will be encrypted with AES-256-GCM. Keep the passphrase safe.")}{" "}
                             {t("To restore it, enter the same passphrase and choose Import encrypted backup.")}
@@ -625,8 +626,7 @@ export default function SettingsPage({ shell }) {
                 {/* Notification Preferences */}
                 <div className="card mb-4">
                     <div className="card-header">
-                        <i className="bi bi-bell me-2"></i>
-                        {t("Notification Preferences")}
+                        <h2><i className="bi bi-bell me-2" aria-hidden="true"></i>{t("Notification Preferences")}</h2>
                     </div>
                     <div className="card-body">
                         <NotificationPreferencesPanel />
@@ -636,8 +636,7 @@ export default function SettingsPage({ shell }) {
                 {/* Diagnostics */}
                 <div className="card mb-4">
                     <div className="card-header">
-                        <i className="bi bi-clipboard2-pulse me-2"></i>
-                        {t("Diagnostics")}
+                        <h2><i className="bi bi-clipboard2-pulse me-2" aria-hidden="true"></i>{t("Diagnostics")}</h2>
                     </div>
                     <div className="card-body">
                         <p className="card-text small text-muted">
@@ -665,15 +664,14 @@ export default function SettingsPage({ shell }) {
                 {/* Bug Report */}
                 <div className="card mb-4">
                     <div className="card-header">
-                        <i className="bi bi-bug me-2"></i>
-                        {t("Bug Report")}
+                        <h2><i className="bi bi-bug me-2" aria-hidden="true"></i>{t("Bug Report")}</h2>
                     </div>
                     <div className="card-body">
                         <p className="card-text small text-muted">
                             {t("Found a bug? Help us improve LibrePM by reporting it!")}
                         </p>
-                        <button className="btn btn-warning" onClick={handleBugReport}>
-                            <i className="bi bi-envelope me-2"></i>
+                        <button type="button" className="btn btn-outline-secondary" onClick={handleBugReport}>
+                            <i className="bi bi-envelope me-2" aria-hidden="true"></i>
                             {t("Report a Bug")}
                         </button>
                     </div>
@@ -682,10 +680,7 @@ export default function SettingsPage({ shell }) {
                 {/* Info */}
                 <div className="card mb-4">
                     <div className="card-header d-flex align-items-center justify-content-between gap-2">
-                        <div>
-                            <i className="bi bi-info-circle me-2"></i>
-                            {t("Information")}
-                        </div>
+                        <h2><i className="bi bi-info-circle me-2" aria-hidden="true"></i>{t("Information")}</h2>
                         <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
                             v{__APP_VERSION__}
                         </span>
@@ -734,7 +729,7 @@ export default function SettingsPage({ shell }) {
                 {/* Your Data / Privacy */}
                 <div className="card">
                     <div className="card-header">
-                        <h6 className="mb-0"><i className="bi bi-shield-lock me-2"></i>{t("Your Data")}</h6>
+                        <h2><i className="bi bi-shield-lock me-2" aria-hidden="true"></i>{t("Your Data")}</h2>
                     </div>
                     <div className="card-body">
                         <p className="text-muted small mb-3">{t("Manage your personal data and privacy preferences.")}</p>
@@ -750,7 +745,12 @@ export default function SettingsPage({ shell }) {
                             </button>
                             <button className="btn btn-outline-warning btn-sm"
                                 onClick={async () => {
-                                    if (!window.confirm(t("Are you sure you want to request data deletion? This action cannot be undone."))) return;
+                                    const confirmed = await modal.confirm({
+                                        title: t("Request Data Deletion"),
+                                        message: t("Are you sure you want to request data deletion? This action cannot be undone."),
+                                        danger: true, confirmLabel: t("Request Data Deletion"),
+                                    });
+                                    if (!confirmed) return;
                                     try {
                                         await librepm.complianceDsrCreate({ userId: currentUser?.id, requestType: 'DELETE', description: 'User data deletion request' });
                                         toast.success(t("Deletion request submitted"));

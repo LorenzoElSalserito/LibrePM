@@ -14,6 +14,7 @@ import TopHeader from "./TopHeader.jsx";
 import PageActions from "./PageActions.jsx";
 import ProfileMenu from "./ProfileMenu.jsx";
 import CommandPalette from "../components/CommandPalette.jsx";
+import NoAccess from "../components/NoAccess.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import WorkspaceStatus from "../components/WorkspaceStatus.jsx";
 import PortalModal from "../components/PortalModal.jsx";
@@ -104,6 +105,20 @@ function AboutLibrePMModal({ onClose, t }) {
     );
 }
 
+/** The project to start from: one the person's role reads, if there is one. */
+const firstToOpen = (projects) => projects.find((project) => project.readable !== false) ?? projects[0] ?? null;
+
+/** In place of a page made of the current project's content, for a role that does not read the project. */
+function ClosedPage({ shell, title }) {
+    const { t } = useTranslation();
+    useEffect(() => {
+        shell.setTitle(title);
+        shell.setHeaderActions(null);
+        shell.setRightPanel(null);
+    }, [shell, title]);
+    return <NoAccess>{t("Your role in this project does not include this page.")}</NoAccess>;
+}
+
 function NoProjectsNotice({ t, onClose, onOpenProjects }) {
     return <PortalModal labelledBy="no-projects-title" onClick={onClose} className="modal-dialog-centered">
         <section>
@@ -125,7 +140,7 @@ function NoProjectsNotice({ t, onClose, onOpenProjects }) {
 import { WorkflowProvider } from "../context/WorkflowContext.jsx";
 import { labelled } from "../utils/format.js";
 
-const NARROW_PANEL = "(max-width: 768px)";
+const NARROW_PANEL = "(max-width: 1023.98px)";
 
 /** Rail layout by window width (suite §Shell 2.1): drawer below 600 px, icons below 1024 px. */
 function useRailLayout() {
@@ -165,7 +180,7 @@ function useRailLayout() {
  * @updated 0.10.0 - Added Integrations Page
  */
 export default function AppShell({ initialUser, onLogout }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const modal = useModal();
 
     // ========================================
@@ -187,26 +202,28 @@ export default function AppShell({ initialUser, onLogout }) {
     // State - Pages and Navigation
     // ========================================
 
+    // `project`: "reads" for a page made of the current project's content, closed to a role that does not read the
+    // project; "asks" for one that asks the role about its own area. The others work without a current project.
     const PAGES = useMemo(() => [
         { id: "dashboard", group: "overview", label: t("Dashboard"), icon: "bi-speedometer2", component: Dashboard },
         { id: "inbox", group: "overview", label: t("Inbox"), icon: "bi-inbox", component: InboxPage },
         { id: "menu", group: "projects", label: t("Projects"), icon: "bi-folder2-open", component: MenuPage },
-        { id: "charter", group: "projects", label: t("Charter"), icon: "bi-file-earmark-text", component: ChartPage },
+        { id: "charter", group: "projects", label: t("Charter"), icon: "bi-file-earmark-text", component: ChartPage, project: "reads" },
         { id: "templates", group: "projects", label: t("Gallery"), icon: "bi-grid-3x3-gap", component: TemplatesPage },
-        { id: "planner", group: "planning", label: t("Planner"), icon: "bi-card-checklist", component: PlannerPage },
-        { id: "gantt", group: "planning", label: t("Gantt"), icon: "bi-bar-chart-steps", component: GanttPage, module: "planning" },
-        { id: "kanban", group: "planning", label: t("Kanban"), icon: "bi-kanban", component: KanbanPage },
-        { id: "calendar", group: "planning", label: t("Calendar"), icon: "bi-calendar3", component: CalendarPage },
+        { id: "planner", group: "planning", label: t("Planner"), icon: "bi-card-checklist", component: PlannerPage, project: "reads" },
+        { id: "gantt", group: "planning", label: t("Gantt"), icon: "bi-bar-chart-steps", component: GanttPage, project: "reads", module: "planning" },
+        { id: "kanban", group: "planning", label: t("Kanban"), icon: "bi-kanban", component: KanbanPage, project: "reads" },
+        { id: "calendar", group: "planning", label: t("Calendar"), icon: "bi-calendar3", component: CalendarPage, project: "asks" },
         { id: "resources", group: "planning", label: t("Resources"), icon: "bi-person-workspace", component: ResourcePage, module: "planning" },
-        { id: "time-tracking", group: "planning", label: t("Time Tracking"), icon: "bi-clock", component: TimeTrackingPage },
-        { id: "messages", group: "collaboration", label: t("Messages"), icon: "bi-chat-dots", component: MessagesPage },
-        { id: "notes", group: "collaboration", label: t("Notes"), icon: "bi-journal-text", component: NotesPage },
+        { id: "time-tracking", group: "planning", label: t("Time Tracking"), icon: "bi-clock", component: TimeTrackingPage, project: "reads" },
+        { id: "messages", group: "collaboration", label: t("Messages"), icon: "bi-chat-dots", component: MessagesPage, project: "asks" },
+        { id: "notes", group: "collaboration", label: t("Notes"), icon: "bi-journal-text", component: NotesPage, project: "asks" },
         { id: "team", group: "collaboration", label: t("Team"), icon: "bi-people", component: TeamPage },
         { id: "connections", group: "collaboration", label: t("Contacts"), icon: "bi-person-lines-fill", component: ConnectionsPage },
-        { id: "finance", group: "governance", label: t("Finance"), icon: "bi-calculator", component: FinancePage, module: "finance" },
-        { id: "grants", group: "governance", label: t("Grants"), icon: "bi-megaphone", component: GrantsPage, module: "grants" },
-        { id: "stakeholders", group: "governance", label: t("Stakeholders"), icon: "bi-diagram-3", component: StakeholderPage },
-        { id: "change-control", group: "governance", label: t("Change Control"), icon: "bi-signpost-split", component: ChangeControlPage },
+        { id: "finance", group: "governance", label: t("Finance"), icon: "bi-calculator", component: FinancePage, project: "asks", module: "finance" },
+        { id: "grants", group: "governance", label: t("Grants"), icon: "bi-megaphone", component: GrantsPage, project: "asks", module: "grants" },
+        { id: "stakeholders", group: "governance", label: t("Stakeholders"), icon: "bi-diagram-3", component: StakeholderPage, project: "asks" },
+        { id: "change-control", group: "governance", label: t("Change Control"), icon: "bi-signpost-split", component: ChangeControlPage, project: "reads" },
         { id: "portfolio", group: "governance", label: t("Portfolio"), icon: "bi-collection", component: PortfolioPage, module: "portfolio" },
         { id: "analytics", group: "governance", label: t("Analytics"), icon: "bi-graph-up", component: AnalyticsPage },
         { id: "integrations", group: "tools", label: t("Integrations"), icon: "bi-plug", component: IntegrationsPage },
@@ -242,8 +259,8 @@ export default function AppShell({ initialUser, onLogout }) {
     const [title, setTitle] = useState(activePage?.label || "Loading...");
     const [headerActions, setHeaderActions] = useState(null);
     const [rightPanel, setRightPanel] = useState(null);
-    // At 768 px and below the right panel floats over the page: it starts closed there, closes when the window narrows
-    // to that width and opens again when it widens, unless the person closed it.
+    // Below 1024 px, where the rail becomes icons, the right panel floats over the page: it starts closed there, closes
+    // when the window narrows to that width and opens again when it widens, unless the person closed it.
     const [rightPanelOpen, setRightPanelOpen] = useState(() => !window.matchMedia(NARROW_PANEL).matches);
     const rightPanelOpenNow = useRef(rightPanelOpen);
     rightPanelOpenNow.current = rightPanelOpen;
@@ -353,7 +370,8 @@ export default function AppShell({ initialUser, onLogout }) {
                     if (onLogout) {
                         const confirmed = await modal.confirm({
                             title: t("Change Profile"),
-                            message: t("Change profile? You will return to the selection screen.")
+                            message: t("Change profile? You will return to the selection screen."),
+                            confirmLabel: t("Change Profile"),
                         });
                         if (confirmed) {
                             onLogout();
@@ -370,7 +388,8 @@ export default function AppShell({ initialUser, onLogout }) {
                     if (onLogout) {
                         const confirmed = await modal.confirm({
                             title: t("Exit"),
-                            message: t("Exit? Autologin will be disabled.")
+                            message: t("Exit? Autologin will be disabled."),
+                            confirmLabel: t("Exit"),
                         });
                         if (confirmed) {
                             onLogout();
@@ -417,16 +436,18 @@ export default function AppShell({ initialUser, onLogout }) {
     }, [onLogout, rightPanelOpen, setRightPanelByPerson]);
 
     // ========================================
-    // Effect - Load theme from settings
+    // Effect - Load theme and language from settings
     // ========================================
 
     useEffect(() => {
-        async function loadTheme() {
+        async function loadPreferences() {
             try {
                 const settings = await librepm.settingsGet();
                 if (settings?.theme) {
                     setCurrentTheme(settings.theme);
                 }
+                // Until a language is chosen on this computer, the one saved for the person counts.
+                if (settings?.language && !librepm.hasLocalLanguage()) await i18n.changeLanguage(settings.language);
             } catch (e) {
                 console.warn("[AppShell] Could not load the theme, using the default:", e.message);
                 setCurrentTheme("dark");
@@ -434,9 +455,9 @@ export default function AppShell({ initialUser, onLogout }) {
         }
 
         if (currentUser) {
-            loadTheme();
+            loadPreferences();
         }
-    }, [currentUser]);
+    }, [currentUser, i18n]);
 
     useDueReminders(currentUser?.id);
     const timer = useRunningTimer(currentUser?.id);
@@ -452,6 +473,8 @@ export default function AppShell({ initialUser, onLogout }) {
 
     useEffect(() => {
         document.documentElement.setAttribute('data-theme', currentTheme);
+        // Read by the Markdown editor and its previews, in pages and in dialogs.
+        document.documentElement.setAttribute('data-color-mode', currentTheme === 'dark' ? 'dark' : 'light');
         document.body.setAttribute('data-theme', currentTheme);
 
         if (currentTheme === 'dark') {
@@ -471,13 +494,14 @@ export default function AppShell({ initialUser, onLogout }) {
                 setLoading(true);
                 setError(null);
 
-                const projectsList = await librepm.projectsList();
+                const projectsList = await librepm.projectsList({ unreadable: true });
                 setProjects(projectsList);
                 setShowNoProjectsNotice(projectsList.length === 0);
 
                 if (projectsList.length > 0) {
-                    setCurrentProject(projectsList[0]);
-                    librepm.setCurrentProject(projectsList[0].id);
+                    const first = firstToOpen(projectsList);
+                    setCurrentProject(first);
+                    librepm.setCurrentProject(first.id);
                 }
 
                 // The user's modules; if they cannot be read every page stays, as for a user who never chose.
@@ -533,14 +557,14 @@ export default function AppShell({ initialUser, onLogout }) {
     }, []);
 
     const refreshProjectsFn = useCallback(async () => {
-        const projectsList = await librepm.projectsList();
+        const projectsList = await librepm.projectsList({ unreadable: true });
         setProjects(projectsList);
         return projectsList;
     }, []);
 
     const createProjectFn = useCallback(async (name, description, options) => {
         const newProject = await librepm.projectsCreate(name, description, options);
-        const projectsList = await librepm.projectsList();
+        const projectsList = await librepm.projectsList({ unreadable: true });
         setProjects(projectsList);
         setCurrentProject(newProject);
         librepm.setCurrentProject(newProject.id);
@@ -549,11 +573,11 @@ export default function AppShell({ initialUser, onLogout }) {
 
     const deleteProjectFn = useCallback(async (projectId) => {
         await librepm.projectsDelete(projectId);
-        const remaining = await librepm.projectsList();
+        const remaining = await librepm.projectsList({ unreadable: true });
         setProjects(remaining);
         setCurrentProject(prev => {
             if (prev?.id === projectId) {
-                const newCurrent = remaining.length > 0 ? remaining[0] : null;
+                const newCurrent = firstToOpen(remaining);
                 librepm.setCurrentProject(newCurrent?.id);
                 return newCurrent;
             }
@@ -561,6 +585,8 @@ export default function AppShell({ initialUser, onLogout }) {
         });
     }, []);
 
+    // What a page that reads the project offers; the others name every project the person belongs to.
+    const readableProjects = useMemo(() => projects.filter((project) => project.readable !== false), [projects]);
     const shell = useMemo(() => ({
         // UI Controls (stable via ref wrappers)
         setTitle: (...args) => setTitleRef.current(...args),
@@ -579,6 +605,7 @@ export default function AppShell({ initialUser, onLogout }) {
         currentUser,
         currentProject,
         projects,
+        readableProjects,
 
         // Workspace profile
         workspaceModules,
@@ -594,14 +621,18 @@ export default function AppShell({ initialUser, onLogout }) {
 
         // The person's running timer (one at a time, stopped through its dialog)
         timer,
-    }), [timer, currentUser, currentProject, projects, currentTheme, onLogout, navContext, navAction, workspaceModules,
+    }), [timer, currentUser, currentProject, projects, readableProjects, currentTheme, onLogout, navContext, navAction, workspaceModules,
          navigateFn, clearNavActionFn, setCurrentProjectFn, refreshProjectsFn, createProjectFn, deleteProjectFn]);
+
+    // With a role that does not read the current project, only the pages that ask about their own area get it.
+    const closed = currentProject?.readable === false;
+    const readingShell = useMemo(() => (closed ? { ...shell, currentProject: null } : shell), [shell, closed]);
 
     // Suite deep links: the main process keeps the validated link until this signed-in shell takes it, so the
     // sign-in always comes first. Opening only navigates; access is checked by the API as for any other page.
     const openDeepLink = useCallback(async (link) => {
         if (link.type === "project") {
-            const project = projects.find((item) => item.id === link.id);
+            const project = projects.find((item) => item.id === link.id && item.readable !== false);
             if (!project) { toast.warning(t("This link points to something you cannot open here.")); return; }
             setCurrentProjectFn(project);
             navigateFn("dashboard");
@@ -712,6 +743,7 @@ export default function AppShell({ initialUser, onLogout }) {
     // ========================================
 
     const PageComponent = activePage.component;
+    const pageShell = activePage.project === "asks" ? shell : readingShell;
 
     const panelToggleBtn = (
         <button
@@ -734,7 +766,7 @@ export default function AppShell({ initialUser, onLogout }) {
                 <div className="jl-shell">
                     <a className="jl-skip-link" href="#main-content">{t("navigation.skip")}</a>
                     {/* Command Palette */}
-                    <CommandPalette shell={shell} pages={filteredPages} />
+                    <CommandPalette shell={readingShell} pages={filteredPages} />
                     {timer.stopping && timer.session && (
                         <TimerStopDialog session={timer.session} onFinish={timer.finish} onCancel={timer.cancelStop} />
                     )}
@@ -804,7 +836,8 @@ export default function AppShell({ initialUser, onLogout }) {
                                 {headerActions && <div className="jl-page-toolbar"><PageActions>{headerActions}</PageActions></div>}
                                 <PageErrorBoundary key={activePage.id}>
                                     <Suspense fallback={<div className="p-5 text-center" role="status"><span className="spinner-border text-primary" /><span className="visually-hidden">{t("Loading page")}</span></div>}>
-                                        {["team", "connections", "stakeholders"].includes(activePage.id) ? <PrivacyGate key={currentUser.id} userId={currentUser.id}><PageComponent shell={shell} /></PrivacyGate> : <PageComponent shell={shell} />}
+                                        {closed && activePage.project === "reads" ? <ClosedPage shell={shell} title={activePage.label} />
+                                            : ["team", "connections", "stakeholders"].includes(activePage.id) ? <PrivacyGate key={currentUser.id} userId={currentUser.id}><PageComponent shell={pageShell} /></PrivacyGate> : <PageComponent shell={pageShell} />}
                                     </Suspense>
                                 </PageErrorBoundary>
                             </div>

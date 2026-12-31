@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
+import { useModal } from "../hooks/useModal.js";
 import { relationLabel } from "../utils/task-activity.js";
 
 /**
@@ -11,6 +12,8 @@ import { relationLabel } from "../utils/task-activity.js";
 export default function TaskRelationsPanel({ projectId, taskId, disabled = false, onChange }) {
     const { t } = useTranslation();
     const ids = useId();
+    const modal = useModal();
+    const heading = useRef(null);
     const [relations, setRelations] = useState([]);
     const [candidates, setCandidates] = useState([]);
     const [type, setType] = useState("RELATES");
@@ -46,6 +49,9 @@ export default function TaskRelationsPanel({ projectId, taskId, disabled = false
     };
 
     const remove = async (relation) => {
+        const ok = await modal.confirm({ title: t("Remove this relation?"), name: relation.taskTitle,
+            message: t("Both tasks stay: only their link is removed."), danger: true, confirmLabel: t("Remove") });
+        if (!ok) return;
         setBusy(true);
         try {
             await librepm.taskRelationsDelete(projectId, taskId, relation.id);
@@ -56,11 +62,13 @@ export default function TaskRelationsPanel({ projectId, taskId, disabled = false
         } finally {
             setBusy(false);
         }
+        // Its button is gone: the keyboard goes on from the list.
+        heading.current?.focus();
     };
 
     return (
         <section className="mb-3" aria-labelledby={`${ids}-title`}>
-            <h3 id={`${ids}-title`} className="form-label fw-bold fs-6">{t("Relations")}</h3>
+            <h3 id={`${ids}-title`} ref={heading} tabIndex={-1} className="form-label fw-bold fs-6">{t("Relations")}</h3>
             {relations.length === 0 ? (
                 <p className="text-muted small mb-2">{t("No relations yet")}</p>
             ) : (

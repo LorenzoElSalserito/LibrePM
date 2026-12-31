@@ -38,7 +38,7 @@ The Windows and macOS packages are not digitally signed yet, so the first time y
 
 - **Windows**: in **Windows protected your PC**, select **More info**, then **Run anyway**.
 - **macOS**: drag LibrePM into **Applications** and open it. When macOS says it cannot verify the developer, close the message, open **System Settings › Privacy & Security**, select **Open Anyway** next to the message about LibrePM and confirm with your password. The `.dmg` is for Macs with Apple silicon (M1 or later); Intel Macs are not supported. If macOS says the app is damaged, run `xattr -cr /Applications/LibrePM.app` in Terminal and open it again.
-- **Linux**: make the AppImage executable (`chmod +x librepm_v<version>.AppImage`), or install the package with `sudo apt install ./librepm_v<version>.deb`, `sudo dnf install ./librepm_v<version>.rpm` or `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm`.
+- **Linux**: make the AppImage executable (`chmod +x librepm_v<version>.AppImage`), or install the package with `sudo apt install ./librepm_v<version>.deb`, `sudo dnf install ./librepm_v<version>.rpm` or `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm`. The `.rpm` downloaded here is not signed, and Fedora 45 and later refuse it: on those systems install LibrePM from the [signed package repository](https://lorenzoelsalserito.github.io/AppRelease/), which also delivers the updates of the `.deb` and `.rpm`.
 
 You only need to do this once. To update, install the new version over the existing one: your data and settings are kept.
 
@@ -72,9 +72,14 @@ Release artifacts use the `librepm_vX.Y.Z` naming scheme. `desktop/package.json`
 is the version source of truth; the release pipeline synchronizes Gradle,
 `package-lock.json`, changelog metadata, and Debian package metadata.
 
-On Linux the `rpm` target needs `rpmbuild` (`apt-get install rpm`). Distributions
-shipping rpm 4.20 or newer (Debian 13, Fedora 41+) are incompatible with the fpm
-version bundled in electron-builder, so a system fpm >= 1.15 must be used:
+The packages include a Java runtime taken from the JDK in use. On Linux it must be a
+portable build, such as Eclipse Temurin 21: the JDK of a distribution needs the
+libraries of that distribution, and the build stops when it finds one.
+
+On Linux the build checks the finished packages and needs `rpm`, `cpio`, `lintian`,
+`appstream` and `desktop-file-utils`. Distributions shipping rpm 4.20 or newer
+(Debian 13, Fedora 41+) are incompatible with the fpm version bundled in
+electron-builder, so a system fpm >= 1.15 must be used:
 
 ```bash
 USE_SYSTEM_FPM=true npm run dist        # with fpm >= 1.15 available in PATH

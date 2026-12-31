@@ -42,7 +42,7 @@ El panel **Precisión de las estimaciones** compara el esfuerzo estimado de las 
 *   Con **Todos los proyectos**, el gráfico muestra la desviación media (%) por proyecto (hasta 5 proyectos).
 *   Con un **proyecto concreto**, el gráfico muestra las 5 tareas más subestimadas, comparando los minutos estimados y los reales.
 
-Solo se cuentan las tareas con esfuerzo estimado, en proyectos de los que eres **propietario**. Si no hay datos, leerás «No hay datos de estimaciones disponibles.»
+Solo se cuentan las tareas con esfuerzo estimado y horas registradas, en los proyectos que puedes ver. Si no hay datos, leerás «No hay datos de estimaciones disponibles.»
 
 ---
 
@@ -52,7 +52,7 @@ El panel **Desviación del esfuerzo** muestra, para cada tarea estimada del proy
 *    rojo: más del +20%.
 *    amarillo: de 0 a +20%.
 *    verde: al menos un 10% por debajo de la estimación.
-*   gris: en el objetivo.
+*   gris: en el objetivo, o **Sin horas** si la tarea aún no tiene tiempo registrado.
 
 Si el proyecto no tiene tareas estimadas, leerás «Aún no hay tareas estimadas». Este panel requiere un proyecto seleccionado.
 

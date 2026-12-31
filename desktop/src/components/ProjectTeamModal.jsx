@@ -5,6 +5,7 @@ import PortalModal from "./PortalModal.jsx";
 import { useTranslation } from 'react-i18next';
 import { useModal } from "../hooks/useModal.js";
 import { labelled } from "../utils/format.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 export default function ProjectTeamModal({ project, onClose }) {
     const { t } = useTranslation();
@@ -59,6 +60,7 @@ export default function ProjectTeamModal({ project, onClose }) {
                 setSearchResults(results.filter(u => !memberIds.has(u.id)));
             } catch (e) {
                 console.error("Search error:", e);
+                orEmpty()(e);
             } finally {
                 setIsSearching(false);
             }
@@ -90,10 +92,9 @@ export default function ProjectTeamModal({ project, onClose }) {
         }
     };
 
-    const handleRemoveMember = async (userId) => {
+    const handleRemoveMember = async ({ id: userId, displayName, username }) => {
         const confirmed = await modal.confirm({
-            title: t("Are you sure you want to delete"),
-            message: t("This action is irreversible."),
+            title: `${t("Remove")} ${displayName || username}?`, danger: true, confirmLabel: t("Remove"),
         });
         if (!confirmed) return;
         try {
@@ -136,15 +137,15 @@ export default function ProjectTeamModal({ project, onClose }) {
                                         <div className="fw-bold d-flex align-items-center gap-2">
                                             {m.user.displayName || m.user.username}
                                             {m.user.ghost ? (
-                                                <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style={{fontSize: '0.75rem'}}>{t("LOCAL")}</span>
+                                                <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style={{fontSize: 'var(--font-size-xs)'}}>{t("LOCAL")}</span>
                                             ) : (
-                                                <span className="badge bg-primary-subtle text-primary border border-primary-subtle" style={{fontSize: '0.75rem'}}>{t("LIBREPM")}</span>
+                                                <span className="badge bg-primary-subtle text-primary border border-primary-subtle" style={{fontSize: 'var(--font-size-xs)'}}>{t("LIBREPM")}</span>
                                             )}
                                         </div>
                                         <small className="text-muted">{m.role}</small>
                                     </div>
                                     {m.role !== "OWNER" && (
-                                        <button aria-label={t("Remove")} title={t("Remove")} className="btn btn-sm btn-outline-danger" onClick={() => handleRemoveMember(m.user.id)}>
+                                        <button aria-label={t("Remove")} title={t("Remove")} className="btn btn-sm btn-outline-danger" onClick={() => handleRemoveMember(m.user)}>
                                             <i className="bi bi-trash"></i>
                                         </button>
                                     )}

@@ -2,14 +2,19 @@
 
 .jl-wi { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; height: 100%; }
 
-/* Mode switch in the page actions: two buttons, the current one pressed. */
-.jl-mode-switch { display: inline-flex; border: var(--border-width) solid var(--control-border); border-radius: var(--radius-md); overflow: hidden; }
+/* A choice in one row: buttons for the view, the current one pressed, or radio options for a value of a form. */
+.jl-mode-switch { position: relative; display: inline-flex; border: var(--border-width) solid var(--control-border); border-radius: var(--radius-md); overflow: hidden; }
 .jl-mode-switch .btn { border: 0; border-radius: 0; min-height: 2rem; display: inline-flex; align-items: center; gap: var(--space-1);
   background: var(--card-bg); color: var(--text-color); }
 .jl-mode-switch .btn:hover { background: var(--surface-muted); color: var(--text-color); }
-.jl-mode-switch .btn:focus-visible { outline: var(--focus-width) solid var(--primary-color); outline-offset: calc(-1 * var(--focus-width)); }
-.jl-mode-switch .btn[aria-pressed="true"], .jl-mode-switch .btn[aria-pressed="true"]:hover { background: var(--brand-primary); color: var(--text-on-brand); }
-.jl-mode-switch .btn + .btn { border-inline-start: var(--border-width) solid var(--control-border); }
+.jl-mode-switch .btn:focus-visible, .jl-mode-switch .btn-check:focus-visible + .btn { outline: var(--focus-width) solid var(--primary-color); outline-offset: calc(-1 * var(--focus-width)); }
+/* On the filled segment the ring takes the colour of its text: the primary one would disappear into it. */
+.jl-mode-switch .btn[aria-pressed="true"]:focus-visible, .jl-mode-switch .btn-check:checked:focus-visible + .btn { outline-color: var(--text-on-brand); outline-offset: calc(-2 * var(--focus-width)); }
+.jl-mode-switch .btn[aria-pressed="true"], .jl-mode-switch .btn[aria-pressed="true"]:hover,
+.jl-mode-switch .btn-check:checked + .btn, .jl-mode-switch .btn-check:checked + .btn:hover { background: var(--brand-primary); color: var(--text-on-brand); }
+.jl-mode-switch.is-full { display: flex; }
+.jl-mode-switch.is-full .btn { flex: 1 1 0; justify-content: center; }
+.jl-mode-switch .btn ~ .btn { border-inline-start: var(--border-width) solid var(--control-border); }
 
 /* Controls */
 .jl-wi-controls { display: flex; flex-direction: column; gap: var(--space-2); }

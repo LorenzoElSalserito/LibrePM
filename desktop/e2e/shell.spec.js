@@ -135,15 +135,15 @@ test('manual reads as a document: chapter index, progress and previous/next chap
     await signIn(page, request);
     await page.locator('[data-page="guides"]').click();
     const content = page.getByTestId('guide-content');
-    await expect(content.getByRole('heading', { level: 1 })).toHaveText(/^Capitolo 1:/);
+    await expect(content.getByRole('heading', { level: 2 })).toHaveText(/^Capitolo 1:/);
     await expect(page.getByText('Capitolo 1 di 21')).toBeVisible();
     const pager = page.getByRole('navigation', { name: 'Capitoli' });
     await expect(pager.getByRole('button', { name: /Capitolo precedente/ })).toHaveCount(0);
     await pager.getByRole('button', { name: /Capitolo successivo/ }).click();
-    await expect(content.getByRole('heading', { level: 1 })).toHaveText(/^Capitolo 2:/);
+    await expect(content.getByRole('heading', { level: 2 })).toHaveText(/^Capitolo 2:/);
     await expect(page.getByLabel('Capitolo della guida')).toHaveValue('02-progetti');
     await pager.getByRole('button', { name: /Capitolo precedente/ }).click();
-    await expect(content.getByRole('heading', { level: 1 })).toHaveText(/^Capitolo 1:/);
+    await expect(content.getByRole('heading', { level: 2 })).toHaveText(/^Capitolo 1:/);
     const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(results.violations.map(v => v.id)).toEqual([]);
 });
@@ -505,7 +505,7 @@ test('density: compact by default, comfortable on request, for tables and the Ga
     expect(Math.round((await bar.boundingBox()).height)).toBeGreaterThan(compactBar);
 });
 
-test('Gantt date headings shown in English inside the Italian interface say so (WCAG 3.1.2)', async ({ page, request }) => {
+test('Gantt date headings are in Italian inside the Italian interface, so none is marked as another language (WCAG 3.1.2)', async ({ page, request }) => {
     const user = await signIn(page, request);
     const headers = { 'X-User-Id': user.id };
     const projects = await (await request.get(`${api}/users/${user.id}/projects`, { headers })).json();
@@ -517,6 +517,7 @@ test('Gantt date headings shown in English inside the Italian interface say so (
     await expect(page.locator('.gantt .bar').first()).toBeVisible();
     const headings = page.locator('.gantt .upper-text, .gantt .lower-text');
     expect(await headings.count()).toBeGreaterThan(0);
-    expect(await headings.evaluateAll(nodes => nodes.every(node => node.getAttribute('lang') === 'en'))).toBe(true);
+    await expect(headings.filter({ hasText: 'ottobre' }).first()).toBeVisible();
+    expect(await headings.evaluateAll(nodes => nodes.some(node => node.hasAttribute('lang')))).toBe(false);
     await expect(page.locator('.gantt .bar-label').first()).not.toHaveAttribute('lang', /./);
 });

@@ -23,7 +23,7 @@ Wystarczy to zrobić raz; po aktualizacji ostrzeżenie może pojawić się jeszc
 **Linux**
 - AppImage: nadaj plikowi prawo do wykonywania (`chmod +x librepm_v<version>.AppImage`) i otwórz go.
 - Debian i Ubuntu: `sudo apt install ./librepm_v<version>.deb`.
-- Fedora: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (pakiet nie jest podpisany, więc bez tej opcji zypper zatrzymuje się i zadaje pytanie).
+- Fedora do wersji 44: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (pakiet nie jest podpisany, więc bez tej opcji zypper zatrzymuje się i zadaje pytanie). Od Fedory 45 system odrzuca niepodpisany pakiet: zainstaluj LibrePM z [podpisanego repozytorium](https://lorenzoelsalserito.github.io/AppRelease/), które dostarcza też aktualizacje.
 
 **Aktualizacja.** Zainstaluj nową wersję na istniejącej: Twoje dane i ustawienia zostaną zachowane.
 
@@ -148,7 +148,7 @@ Główny obszar wyświetla wybraną stronę, na przykład karty projektów lub l
 ### 4. Prawy panel (po prawej stronie)
 **Wesprzyj LibrePM** pozostaje na górze prawego panelu i otwiera wewnętrzne okno wsparcia. Informacje kontekstowe przewijają się pod przyciskiem, nie zasłaniając go. Gdy panel jest ukryty, polecenie pozostaje dostępne na dole lewego paska bocznego.
 
-Po prawej stronie ekranu znajduje się **panel informacyjny**, który dostosowuje się do otwartej strony. Może pokazywać szczegóły wybranego elementu, statystyki i wskazówki. Gdy strona z niego nie korzysta, wyświetla wersję LibrePM, **Aktywny projekt** i zalogowanego użytkownika.
+Po prawej stronie ekranu znajduje się **panel informacyjny**, który dostosowuje się do otwartej strony. Może pokazywać szczegóły wybranego elementu, statystyki i wskazówki. Na dole podaje, czy baza danych, usługa i sieć są dostępne. W wąskim oknie jest początkowo zamknięty i otwiera się nad stroną.
 
 Możesz go w każdej chwili pokazać lub ukryć przyciskiem **„Panel”** na górnym pasku albo zamknąć klawiszem **Esc**.
 

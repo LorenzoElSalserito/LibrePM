@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
+import { useModal } from "../hooks/useModal.js";
 import { useProjectPermissions } from "../hooks/useProjectPermissions.js";
 import { DAY_MINUTES, LINK_TYPES, lagDays } from "../utils/gantt-dates.js";
 import { labelled } from "../utils/format.js";
@@ -13,6 +14,8 @@ import { labelled } from "../utils/format.js";
 export default function TaskPredecessorsPanel({ projectId, taskId, onChange }) {
     const { t } = useTranslation();
     const ids = useId();
+    const modal = useModal();
+    const heading = useRef(null);
     const can = useProjectPermissions(projectId, librepm.getCurrentUser());
     const canLink = can("DEPENDENCY_WRITE");
     const [links, setLinks] = useState([]);
@@ -54,6 +57,9 @@ export default function TaskPredecessorsPanel({ projectId, taskId, onChange }) {
     };
 
     const remove = async (link) => {
+        const ok = await modal.confirm({ title: t("Remove this predecessor?"), name: link.predecessorTitle,
+            message: t("Both tasks stay: only their link is removed."), danger: true, confirmLabel: t("Remove") });
+        if (!ok) return;
         setBusy(true);
         try {
             await librepm.dependenciesDelete(projectId, link.id);
@@ -64,11 +70,13 @@ export default function TaskPredecessorsPanel({ projectId, taskId, onChange }) {
         } finally {
             setBusy(false);
         }
+        // Its button is gone: the keyboard goes on from the list.
+        heading.current?.focus();
     };
 
     return (
         <section className="mb-3" aria-labelledby={`${ids}-title`} data-testid="task-predecessors">
-            <h3 id={`${ids}-title`} className="form-label fw-bold fs-6">{t("Predecessors")}</h3>
+            <h3 id={`${ids}-title`} ref={heading} tabIndex={-1} className="form-label fw-bold fs-6">{t("Predecessors")}</h3>
             {links.length === 0 ? (
                 <p className="text-muted small mb-2">{t("No predecessors yet")}</p>
             ) : (

@@ -10,7 +10,7 @@ Cliquez sur **« Galerie »** dans la barre latérale (le titre de la page est
 
 ### Filtres
 Au-dessus de la grille se trouvent deux listes déroulantes et un compteur :
-*   **« Toutes les catégories »** : filtre par catégorie (par exemple PLANNING, PROJECT MANAGEMENT, NONPROFIT, GRANTS...).
+*   **« Toutes les catégories »** : filtre par catégorie (par exemple Planification, Gestion de projet, Sans but lucratif, Subventions...).
 *   **« Toutes les complexités »** : filtre par complexité : **Simple**, **Modérée** ou **Avancée**.
 *   Le nombre de modèles correspondant aux filtres (par exemple « 11 modèles »).
 

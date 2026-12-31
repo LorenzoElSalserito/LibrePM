@@ -23,7 +23,7 @@ Once is enough; after an update the warning may appear one more time. On macOS 1
 **Linux**
 - AppImage: make the file executable (`chmod +x librepm_v<version>.AppImage`) and open it.
 - Debian and Ubuntu: `sudo apt install ./librepm_v<version>.deb`.
-- Fedora: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (the package is not signed, so without the option zypper stops to ask).
+- Fedora up to 44: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (the package is not signed, so without the option zypper stops to ask). From Fedora 45 the system refuses an unsigned package: install LibrePM from the [signed repository](https://lorenzoelsalserito.github.io/AppRelease/), which also brings the updates.
 
 **Updating.** Install the new version over the existing one: your data and settings are kept.
 
@@ -148,7 +148,7 @@ The main area displays the selected page, such as project cards or the Planner l
 ### 4. The Right Panel (Right Side)
 **Support LibrePM** stays at the top of the right panel and opens the internal support window. Context information scrolls below the button without covering it. When the panel is hidden, the command remains available at the bottom of the left sidebar.
 
-On the right side of the screen there's an **information panel** that adapts to the page you're on. It can show details about the selected item, statistics and tips. When the page doesn't use it, it shows the LibrePM version, the **Active Project** and the user you signed in with.
+On the right side of the screen there's an **information panel** that adapts to the page you're on. It can show details about the selected item, statistics and tips. At the bottom it says whether the database, the service and the network are available. In a narrow window it starts closed and opens over the page.
 
 You can show or hide it at any time with the **"Panel"** button in the top bar, or close it with **Esc**.
 

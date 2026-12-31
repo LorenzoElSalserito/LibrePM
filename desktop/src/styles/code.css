@@ -11,7 +11,6 @@
   border-radius: var(--radius-md); background: var(--surface-muted); }
 .code-form .form-text { margin: var(--space-1) 0 0; }
 .code-form-kinds { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-.code-form-kinds .btn-group { flex-wrap: wrap; }
 .code-form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .code-secret { display: grid; gap: var(--space-2); padding: var(--space-3); border: var(--border-width) solid var(--warning-color);

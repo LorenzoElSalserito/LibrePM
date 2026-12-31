@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { librepm } from "../api/librepm.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 // Phase state: tone, icon and words together (never colour alone).
 const PHASE = {
@@ -24,7 +25,7 @@ export default function DossierHeader({ project }) {
         if (!project?.id) return undefined;
         librepm.phasesList(project.id)
             .then((list) => { if (active) setPhases([...list].sort((a, b) => a.sortOrder - b.sortOrder)); })
-            .catch(() => { if (active) setPhases([]); });
+            .catch((error) => { orEmpty()(error); if (active) setPhases([]); });
         return () => { active = false; };
     }, [project?.id]);
 

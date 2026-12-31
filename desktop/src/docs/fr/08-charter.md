@@ -82,7 +82,7 @@ Chaque OKR peut avoir plusieurs résultats clés :
 
 ### Supprimer
 *   Cliquez sur l’**icône de corbeille** à côté d’un OKR pour le supprimer (avec confirmation).
-*   Cliquez sur l’icône **ⓧ** à côté d’un résultat clé pour le retirer (sans confirmation).
+*   Cliquez sur l’icône **ⓧ** à côté d’un résultat clé pour le retirer, après confirmation.
 
 ---
 

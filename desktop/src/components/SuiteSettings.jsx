@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
+import { useModal } from "../hooks/useModal.js";
 import { localeTag } from "../utils/format.js";
 import SuiteAdoption from "./SuiteAdoption.jsx";
 import SuiteLanSettings from "./SuiteLanSettings.jsx";
@@ -38,6 +39,8 @@ export default function SuiteSettings() {
     const [busy, setBusy] = useState(null);
     const [message, setMessage] = useState(null);
 
+    const modal = useModal();
+    const heading = useRef(null);
     const load = useCallback(() => librepm.suiteStatus().then(setStatus).catch(() => setStatus(false)), []);
     useEffect(() => { librepm.suiteLan().then(setLan).catch(() => setLan(null)); }, []);
 
@@ -88,11 +91,19 @@ export default function SuiteSettings() {
             await load();
         });
     };
-    const unpair = () => run("unpair", async () => {
-        await librepm.suiteUnpair(status.peer.id);
-        setMessage({ ok: true, text: t("The pairing has ended. References already received stay readable.") });
-        await load();
-    });
+    const unpair = async () => {
+        const { id: peerId, label } = status.peer;
+        const ok = await modal.confirm({ title: t("Unpair {{name}}?", { name: label }),
+            message: t("The two apps stop exchanging references. Each keeps its own data; pairing again takes a new code."), danger: true, confirmLabel: t("Unpair") });
+        if (!ok) return;
+        await run("unpair", async () => {
+            await librepm.suiteUnpair(peerId);
+            setMessage({ ok: true, text: t("The pairing has ended. References already received stay readable.") });
+            await load();
+        });
+        // Its button is gone, or was off while the server answered: the keyboard goes on from the top of the card.
+        heading.current?.focus();
+    };
     const retry = (eventId) => run(`retry-${eventId}`, async () => {
         const result = await librepm.suiteRetryEvent(eventId);
         setStatus((s) => ({ ...s, outbox: result.outbox }));
@@ -102,7 +113,7 @@ export default function SuiteSettings() {
 
     return (
         <div className="card mb-4" data-testid="suite-settings">
-            <div className="card-header"><i className="bi bi-link-45deg me-2" aria-hidden="true"></i>{t("Suite with AssociaGo")}</div>
+            <div className="card-header"><h2 ref={heading} tabIndex={-1}><i className="bi bi-link-45deg me-2" aria-hidden="true"></i>{t("Suite with AssociaGo")}</h2></div>
             <div className="card-body suite-settings">
                 <p className="text-body-secondary small">{t("Pair LibrePM with AssociaGo on this computer: each app can look up and link the other's records by register code, name and state. People, amounts and personal data do not travel.")}</p>
                 {status === false && <p className="text-danger small" role="alert">{t("The suite settings could not be read.")}</p>}
@@ -190,7 +201,7 @@ export default function SuiteSettings() {
                                     )}
                                 </div>
                             )}
-                            <button type="submit" className="btn btn-primary btn-sm mt-2" disabled={busy !== null || !status.secretsAvailable || form.code.trim().length !== 8 || !confirmed}>
+                            <button type="submit" className="btn btn-outline-primary btn-sm mt-2" disabled={busy !== null || !status.secretsAvailable || form.code.trim().length !== 8 || !confirmed}>
                                 {busy === "pair" ? t("Pairing…") : t("Pair")}
                             </button>
                         </form>

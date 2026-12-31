@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 /** Project detail › Info: the records of AssociaGo linked to this project by the adoption. Nothing when there are none. */
 export default function ProjectSuiteLinks({ projectId }) {
@@ -10,7 +11,7 @@ export default function ProjectSuiteLinks({ projectId }) {
 
     useEffect(() => {
         let live = true;
-        librepm.projectSuiteLinks(projectId).then((loaded) => { if (live) setLinks(loaded); }).catch(() => { if (live) setLinks([]); });
+        librepm.projectSuiteLinks(projectId).then((loaded) => { if (live) setLinks(loaded); }).catch(orEmpty());
         return () => { live = false; };
     }, [projectId]);
 

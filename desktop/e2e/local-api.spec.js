@@ -130,9 +130,17 @@ test('the local API turns on only after the warning, and a read token reads but 
         await expect(card.getByTestId('local-api-created')).toHaveCount(0);
         await expect(card.locator(`text=${secret}`)).toHaveCount(0);
 
+        // Asked first: with «Annulla» the token still works.
         await card.getByRole('button', { name: 'Revoca Script del calendario' }).click();
+        const question = page.getByRole('dialog', { name: 'Revocare questo token?' });
+        await expect(question).toContainText('Script del calendario');
+        await question.getByRole('button', { name: 'Annulla' }).click();
+        expect((await request.get(`${local}/projects`, { headers })).status()).toBe(200);
+        await card.getByRole('button', { name: 'Revoca Script del calendario' }).click();
+        await question.getByRole('button', { name: 'Revoca', exact: true }).click();
         await expect(card.getByRole('status')).toContainText('Token «Script del calendario» revocato');
         await expect(card).toContainText('Ancora nessun token.');
+        await expect(card.getByRole('heading', { name: 'I tuoi token personali' })).toBeFocused();
         expect((await request.get(`${local}/projects`, { headers })).status()).toBe(401);
     } finally {
         await turnOff(request, owner.id);

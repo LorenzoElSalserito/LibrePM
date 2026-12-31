@@ -14,6 +14,10 @@ import org.springframework.stereotype.Component;
 public class ProjectMapper {
 
     public ProjectResponse toResponse(Project p) {
+        return toResponse(p, true);
+    }
+
+    public ProjectResponse toResponse(Project p, boolean readable) {
         int tasksCount = p.getTasks() != null && Hibernate.isInitialized(p.getTasks()) ? p.getTasks().size() : 0;
         return new ProjectResponse(
                 p.getId(),
@@ -41,7 +45,8 @@ public class ProjectMapper {
                 p.getStatus() != null ? p.getStatus().name() : null,
                 p.getLifecycleStage() != null ? p.getLifecycleStage().name() : null,
                 ReferenceNumberListener.projectCode(p.getReferenceYear(), p.getReferenceNumber()),
-                com.lorenzodm.librepm.service.WorkflowService.enabledTypes(p)
+                com.lorenzodm.librepm.service.WorkflowService.enabledTypes(p),
+                readable
         );
     }
 }

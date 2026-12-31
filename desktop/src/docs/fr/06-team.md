@@ -49,6 +49,8 @@ Sous le tableau de l’équipe, la section **Rôles et autorisations** montre ce
 
 Les personnes ayant le rôle **Lecteur** voient les tâches mais pas les commandes qui les modifient : dans le Planner et le Kanban, le bouton de nouvelle tâche, le glisser-déposer et le menu d’actions sont absents, et un avis rappelle que l’accès est en lecture seule.
 
+Si votre rôle n’inclut pas un domaine du projet (par exemple Finances ou Subventions), la page vous le dit. Si votre rôle ne vous permet pas d’ouvrir un projet, sa fiche dans la page **Projets** vous le dit.
+
 ---
 
 ## Ajouter des membres à l’équipe

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
 import StatusChip from "../StatusChip.jsx";
+import { useModal } from "../../hooks/useModal.js";
 import { dayLabel } from "../../utils/format.js";
 import { statusLabel } from "../../utils/status-labels.js";
 
@@ -11,6 +12,8 @@ const personName = (user) => user?.displayName || user?.username || "";
 /** What is to be done after the meeting: each action is a task of the project, for someone and by a day. */
 export default function MeetingActions({ meeting, projectId, canWrite, busy, apply, people }) {
     const { t } = useTranslation();
+    const modal = useModal();
+    const heading = useRef(null);
     const [draft, setDraft] = useState(EMPTY);
     const items = (meeting.sections || []).flatMap((s) => s.items);
     const set = (field) => (event) => setDraft({ ...draft, [field]: event.target.value });
@@ -21,9 +24,18 @@ export default function MeetingActions({ meeting, projectId, canWrite, busy, app
         if (await apply(() => librepm.meetingPartAdd(projectId, meeting.id, "actions", body))) setDraft(EMPTY);
     };
 
+    const remove = async (action) => {
+        const ok = await modal.confirm({ title: t("Remove this action from the meeting?"), name: action.title,
+            message: t("The task stays in the project"), danger: true, confirmLabel: t("Remove") });
+        if (!ok) return;
+        await apply(() => librepm.meetingPartDelete(projectId, meeting.id, "actions", action.id));
+        // Its button is gone: the keyboard goes on from the list.
+        heading.current?.focus();
+    };
+
     return (
         <section className="time-panel" aria-labelledby="meeting-actions-title">
-            <h3 className="time-panel-title" id="meeting-actions-title"><i className="bi bi-list-check" aria-hidden="true"></i>{t("Actions")}</h3>
+            <h3 className="time-panel-title" id="meeting-actions-title" ref={heading} tabIndex={-1}><i className="bi bi-list-check" aria-hidden="true"></i>{t("Actions")}</h3>
             <p className="mtg-hint">{t("Each action is a task of the project: it is followed in the Planner like any other.")}</p>
             {meeting.actions.length === 0 ? <p className="text-muted small">{t("No actions yet")}</p> : (
                 <div className="table-responsive">
@@ -45,7 +57,7 @@ export default function MeetingActions({ meeting, projectId, canWrite, busy, app
                                             <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy}
                                                 aria-label={t("Remove {{name}} from the meeting (the task stays)", { name: a.title })}
                                                 title={t("The task stays in the project")}
-                                                onClick={() => apply(() => librepm.meetingPartDelete(projectId, meeting.id, "actions", a.id))}>
+                                                onClick={() => remove(a)}>
                                                 <i className="bi bi-link-45deg" aria-hidden="true"></i><i className="bi bi-x" aria-hidden="true"></i>
                                             </button>
                                         </td>

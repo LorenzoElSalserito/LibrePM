@@ -10,6 +10,7 @@ import SplashScreen from "@pages/SplashScreen.jsx";
 import i18n from "./i18n";
 import { labelled } from "./utils/format.js";
 import { followRootSize } from "./utils/chart-scale.js";
+import { windowClosing } from "./utils/window-closing.js";
 import { useTranslation } from 'react-i18next';
 
 // Import Chart.js registration
@@ -77,11 +78,15 @@ function ToastClose({ closeToast }) {
     );
 }
 
+/** Signing out reloads the page: like closing the window, it saves first. */
+const signingOut = windowClosing(() => toast.error(i18n.t("startup.signOutNotSaved")));
+
 const toastClose = ({ closeToast }) => <ToastClose closeToast={closeToast} />;
 
 function ApplicationFlow() {
     // After the first paint: the pages load while the person signs in.
     useEffect(() => { preloadPages(); }, []);
+    useEffect(() => window.librepm?.onWindowClosing?.(windowClosing(() => toast.error(i18n.t("startup.closeNotSaved")))), []);
     const { t } = useTranslation();
 
     // ========================================
@@ -225,6 +230,7 @@ function ApplicationFlow() {
      * Implements a "Hard Reload" strategy to ensure clean state.
      */
     const handleLogout = useCallback(async () => {
+        if (!await signingOut()) return;
 
         // 1. Show transition screen
         setAppState(AppState.LOGGING_OUT);

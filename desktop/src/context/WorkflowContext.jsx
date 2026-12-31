@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { librepm } from "@api/librepm.js";
 
 import { WorkflowContext } from "./workflow.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 export function WorkflowProvider({ children }) {
     const [statuses, setStatuses] = useState([]);
@@ -15,13 +16,14 @@ export function WorkflowProvider({ children }) {
                 const [s, p, w] = await Promise.all([
                     librepm.taskStatusesList(),
                     librepm.taskPrioritiesList(),
-                    librepm.workflowTransitionsList().catch(() => []),
+                    librepm.workflowTransitionsList().catch(orEmpty([])),
                 ]);
                 setStatuses(s || []);
                 setPriorities(p || []);
                 setTransitions(Array.isArray(w) ? w : []);
             } catch (e) {
                 console.error("[WorkflowContext] Failed to load statuses/priorities:", e);
+                orEmpty()(e);
             } finally {
                 setLoaded(true);
             }

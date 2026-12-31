@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { useModal } from "../hooks/useModal.js";
 import { localeTag, labelled } from "../utils/format.js";
 import { money } from "../utils/finance.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 /**
  * The dashboard: widgets the person chooses and orders (saved for them in the backend), fed by the metric registry.
@@ -57,7 +58,7 @@ export default function Dashboard({ shell }) {
     const name = useCallback((id) => (id.startsWith(KPI) ? t(`metric.${id.slice(KPI.length)}`) : t(`dashboard.widget.${id}`)), [t]);
 
     // A notification (e.g. a new project file) can ask to show a given project.
-    const navProjectId = shell?.navContext?.projectId;
+    const navContext = shell?.navContext;
     const loadData = useCallback(async () => {
         try {
             setLoading(true);
@@ -83,18 +84,14 @@ export default function Dashboard({ shell }) {
     useEffect(() => {
         librepm.dashboardLayoutGet()
             .then((saved) => { setAvailable(saved.available || []); setLayout(saved.widgets ?? null); })
-            .catch(() => setAvailable([]))
+            .catch((error) => setAvailable(orEmpty([])(error)))
             // The saved layout shows straight away, without the default one first.
             .finally(() => setLayoutLoaded(true));
     }, []);
 
     useEffect(() => {
-        if (navProjectId) setSelectedProjectId(navProjectId);
-    }, [navProjectId]);
-
-    useEffect(() => {
         if (shell?.currentProject?.id) setSelectedProjectId(shell.currentProject.id);
-    }, [shell?.currentProject]);
+    }, [shell?.currentProject, navContext]);
 
     useEffect(() => {
         setProjectMetrics(null);
@@ -102,7 +99,7 @@ export default function Dashboard({ shell }) {
         let current = true;
         librepm.metricsProject(selectedProjectId)
             .then((metrics) => { if (current) setProjectMetrics(byId(metrics)); })
-            .catch(() => { if (current) setProjectMetrics({}); });
+            .catch((error) => { orEmpty()(error); if (current) setProjectMetrics({}); });
         return () => { current = false; };
     }, [selectedProjectId]);
 
@@ -184,7 +181,7 @@ export default function Dashboard({ shell }) {
     };
 
     const handleRestoreProject = async (project) => {
-        const confirmed = await modal.confirm({ title: t("Reopen project") + ` "${project.name}"?` });
+        const confirmed = await modal.confirm({ title: t("Reopen project") + ` "${project.name}"?`, confirmLabel: t("Reopen") });
         if (!confirmed) return;
         try {
             await librepm.projectsSetArchived(project.id, false);

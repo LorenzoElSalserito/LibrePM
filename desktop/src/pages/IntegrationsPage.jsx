@@ -14,6 +14,7 @@ import UserImportCard from "../components/imports/UserImportCard.jsx";
 import ExternalImportCard from "../components/imports/ExternalImportCard.jsx";
 import WikiImportCard from "../components/imports/WikiImportCard.jsx";
 import WorkspacePackageCard from "../components/imports/WorkspacePackageCard.jsx";
+import { loadFailed } from "../utils/load-failed.js";
 
 /**
  * IntegrationsPage - Manage Import/Export and external connections like ICS.
@@ -33,6 +34,7 @@ export default function IntegrationsPage({ shell }) {
             setMappingProfiles(profiles || []);
         } catch (e) {
             console.error("Error loading mapping profiles", e);
+            loadFailed();
         }
     }, []);
 
@@ -60,8 +62,6 @@ export default function IntegrationsPage({ shell }) {
 
     return (
         <div className="container-fluid p-4">
-            <h4 className="mb-4">{t("Integrations & Data")}</h4>
-
             <CalendarFeedCard />
 
             <WebhooksCard />
@@ -71,18 +71,18 @@ export default function IntegrationsPage({ shell }) {
             {/* Import / Export */}
             <div className="card shadow-sm mb-4">
                 <div className="card-header">
-                    <h5 className="mb-0">{t("Import / Export Data")}</h5>
+                    <h2 className="h5 mb-0">{t("Import / Export Data")}</h2>
                 </div>
                 <div className="card-body">
                     <TransferStatus busy={transfer.busy} />
                     <div className="row g-4">
                         <div className="col-md-6">
-                            <h6>{t("Workspace (JSON)")}</h6>
+                            <h3 className="h6">{t("Workspace (JSON)")}</h3>
                             <p className="small text-muted">
                                 {t("All projects of the current profile with tasks, sub-tasks, tags and checklists. Works with both the local and the shared database.")}
                             </p>
                             <div className="d-flex gap-2 flex-wrap">
-                                <button type="button" className="btn btn-primary" onClick={transfer.exportJson}
+                                <button type="button" className="btn btn-outline-primary" onClick={transfer.exportJson}
                                         disabled={!!transfer.busy} data-testid="integrations-export-json">
                                     <TransferLabel active={transfer.busy === 'exportJson'} icon="bi-box-arrow-down">{t("Export JSON")}</TransferLabel>
                                 </button>
@@ -97,7 +97,7 @@ export default function IntegrationsPage({ shell }) {
                             </p>
                         </div>
                         <div className="col-md-6">
-                            <h6>{t("Project tasks (CSV)")}</h6>
+                            <h3 className="h6">{t("Project tasks (CSV)")}</h3>
                             <p className="small text-muted">
                                 {currentProject
                                     ? t("Tasks of the selected project: {{name}}", { name: currentProject.name })
@@ -139,7 +139,7 @@ export default function IntegrationsPage({ shell }) {
             {/* Mapping Profiles */}
             <div className="card shadow-sm">
                 <div className="card-header d-flex justify-content-between align-items-center">
-                    <h5 className="mb-0">{t("Import Mapping Profiles")}</h5>
+                    <h2 className="h5 mb-0">{t("Import Mapping Profiles")}</h2>
                 </div>
                 <div className="card-body">
                     <p className="small text-muted">{t("Saved column mapping profiles for CSV imports.")}</p>
@@ -163,7 +163,7 @@ export default function IntegrationsPage({ shell }) {
                                         <td className="small text-muted">{p.createdAt ? new Date(p.createdAt).toLocaleDateString(localeTag()) : '-'}</td>
                                         <td>
                                             <button aria-label={t("Delete")} title={t("Delete")} className="btn btn-sm btn-outline-danger" onClick={async () => {
-                                                const confirmed = await modal.confirm({ title: t("Delete this mapping profile?") });
+                                                const confirmed = await modal.confirm({ title: t("Delete this mapping profile?"), name: p.name, danger: true, confirmLabel: t("Delete") });
                                                 if (!confirmed) return;
                                                 try {
                                                     await librepm.importMappingProfilesDelete(p.id);

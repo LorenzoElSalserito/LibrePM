@@ -154,6 +154,13 @@ contextBridge.exposeInMainWorld('LPMWindow', {
 // Context Bridge - Main API (librepm)
 // ========================================
 
+let beforeClosing = null;
+ipcRenderer.on("app:closing", () => {
+    // Without anyone to ask there is nothing to save; an error must not close the window on unsaved text.
+    Promise.resolve(beforeClosing ? beforeClosing() : true).catch(() => false)
+        .then((mayClose) => ipcRenderer.send("app:closing-answer", mayClose));
+});
+
 contextBridge.exposeInMainWorld("librepm", {
     // ========================================
     // Interface zoom and suite links
@@ -363,6 +370,12 @@ contextBridge.exposeInMainWorld("librepm", {
     // ========================================
     // App Events (from Main to Renderer)
     // ========================================
+
+    /** Calls `listener` when the window is about to close, which waits for the answer: false keeps it open. */
+    onWindowClosing: (listener) => {
+        beforeClosing = listener;
+        return () => { if (beforeClosing === listener) beforeClosing = null; };
+    },
 
     /**
      * Register callback for events

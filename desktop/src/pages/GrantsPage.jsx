@@ -10,5 +10,5 @@ export default function GrantsPage({ shell }) {
         { key: "obligations", label: "Obligations", icon: "bi-clipboard-check", render: (p) => <ObligationsTab {...p} /> },
         { key: "reporting", label: "Reporting", icon: "bi-calendar-range", render: (p) => <ReportingTab {...p} /> },
     ];
-    return <ProjectTabsPage shell={shell} title="Grants" permission="GRANT_WRITE" tabs={tabs} />;
+    return <ProjectTabsPage shell={shell} title="Grants" reads="GRANT_READ" permission="GRANT_WRITE" tabs={tabs} />;
 }

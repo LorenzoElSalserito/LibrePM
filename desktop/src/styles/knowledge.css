@@ -18,8 +18,9 @@
 .wiki-content .wmde-markdown { background: transparent; color: var(--text-color); font-family: inherit; }
 .wiki-content .wmde-markdown table { display: block; max-inline-size: 100%; overflow-x: auto; }
 .wiki-editor { display: grid; gap: var(--space-2); }
-/* Markdown toolbar buttons of notes and wiki: at least 24 px to hit (WCAG 2.2 target size). */
-.w-md-editor-toolbar li > button { min-inline-size: 24px; min-block-size: 24px; }
+/* Markdown toolbar buttons are as large as every other icon button; they wrap instead of leaving the editor. */
+.w-md-editor-toolbar { flex-wrap: wrap; row-gap: 2px; }
+.w-md-editor-toolbar li > button { min-inline-size: 2rem; min-block-size: 2rem; }
 .wiki-conflict { margin: 0; }
 
 .wiki-history { display: grid; gap: var(--space-3); padding: var(--space-3); border: var(--border-width) solid var(--border-color);
@@ -41,12 +42,17 @@
 .wiki-diff-removed { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); text-decoration: line-through; text-decoration-thickness: 1px; }
 .wiki-diff-same { color: var(--text-color); }
 
-/* Readers of a note. */
-.note-audience { position: relative; }
-.note-audience-panel { position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: 20;
-  display: grid; gap: var(--space-2); inline-size: min(22rem, 80vw); margin: 0; padding: var(--space-3);
-  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md); background: var(--card-bg);
-  box-shadow: var(--shadow-3); }
+/* A note's title and commands: they wrap instead of squeezing the title. */
+.notes-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-color); background: var(--card-bg); }
+.notes-toolbar > * { flex: none; }
+/* The title has a line of its own, above the commands. */
+.notes-toolbar > .notes-toolbar-title { flex: 1 0 100%; order: -1; min-inline-size: 0; }
+
+/* Readers of a note: the panel opens in a line of its own, under the commands. */
+.note-audience { display: contents; }
+.note-audience-panel { flex: 1 0 100%; order: 1; display: grid; gap: var(--space-2); min-inline-size: 0; margin: 0; padding: var(--space-3);
+  border: var(--border-width) solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-muted); }
 .note-audience-legend { float: none; margin: 0; font-size: var(--font-size-sm); font-weight: 600; }
 .note-audience-roles { display: grid; gap: var(--space-1); max-block-size: 12rem; overflow-y: auto; padding-inline-start: var(--space-3); }
 .note-audience-hint { margin: 0; font-size: var(--font-size-xs); color: var(--text-muted); }
@@ -71,3 +77,23 @@
 .vault-origin { display: block; font-size: var(--font-size-xs); font-weight: 400; color: var(--text-muted); }
 .vault-versions-row > td { background: var(--surface-muted); }
 .vault-fingerprint { margin: var(--space-2) 0 0; font-size: var(--font-size-xs); overflow-wrap: anywhere; }
+
+/* Notes: the list beside the note, or above it when the page is narrow (side panels take part of the window). */
+.knowledge-body, .notes-page { min-inline-size: 0; }
+.knowledge-page { container: knowledge / inline-size; }
+.notes-page { display: flex; block-size: 100%; min-block-size: calc(100vh - 9.375rem); --color-canvas-default: var(--card-bg); }
+.notes-page .wmde-markdown-var { --color-canvas-default: var(--card-bg); }
+.notes-sidebar { display: flex; flex: 0 0 20rem; flex-direction: column; min-block-size: 0; background: var(--surface-muted); border-inline-end: var(--border-width) solid var(--border-color); }
+.notes-sidebar .bg-white, .notes-sidebar .bg-light { background: var(--card-bg) !important; color: var(--text-color); }
+.note-card:hover { background: var(--surface-muted); }
+.note-card.border-primary { background: var(--primary-subtle); }
+.revisions-panel { flex: 0 0 17.5rem; overflow: auto; background: var(--surface-muted); border-inline-start: var(--border-width) solid var(--border-color); }
+@container knowledge (max-width: 44rem) {
+  .notes-page { flex-direction: column; }
+  .notes-sidebar { flex: 0 1 auto; max-block-size: 45vh; border-inline-end: 0; border-block-end: var(--border-width) solid var(--border-color); }
+}
+
+/* The toolbar takes the lines it needs, the text takes the rest. */
+.w-md-editor { display: flex; flex-direction: column; }
+.w-md-editor-content { flex: 1 1 auto; block-size: auto !important; min-block-size: 0; }
+.editor-content .w-md-editor { block-size: 100% !important; }

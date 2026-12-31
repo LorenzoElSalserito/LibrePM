@@ -2,11 +2,13 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { librepm } from "@api/librepm.js";
+import NoAccess from "../NoAccess.jsx";
 import StatusChip from "../StatusChip.jsx";
 import { useModal } from "../../hooks/useModal.js";
 import { dayLabel, labelled } from "../../utils/format.js";
 import { copyDocumentToStorage, DOCUMENT_STATUS_TONES, DOCUMENT_STATUSES, DOCUMENT_TYPES, remoteStorageBridge } from "../../utils/documents.js";
 import WatchButton from "../collab/WatchButton.jsx";
+import { orEmpty } from "../../utils/load-failed.js";
 
 const EMPTY = { title: "", docType: "OTHER", status: "DRAFT", versionLabel: "", ownerId: "", dueDate: "", assetId: "", requirementId: "", description: "" };
 
@@ -53,24 +55,19 @@ export default function DocumentsView({ projectId, projectName, can, focusId = n
 
     useEffect(() => { load(); }, [load]);
     useEffect(() => {
-        librepm.projectMembersList(projectId).then((list) => setMembers(list || [])).catch(() => setMembers([]));
-        librepm.attachmentsListForProject(projectId).then((list) => setFiles(list || [])).catch(() => setFiles([]));
+        librepm.projectMembersList(projectId).then((list) => setMembers(list || [])).catch((error) => setMembers(orEmpty([])(error)));
+        librepm.attachmentsListForProject(projectId).then((list) => setFiles(list || [])).catch((error) => setFiles(orEmpty([])(error)));
         // Requirements of the project's grant calls, for those who read grants.
         librepm.grantCallsList(projectId).then(async (calls) => {
             const lists = await Promise.all((calls || []).map((call) => librepm.grantRequirementsList(projectId, call.id)
-                .then((list) => (list || []).map((r) => ({ ...r, callTitle: call.title }))).catch(() => [])));
+                .then((list) => (list || []).map((r) => ({ ...r, callTitle: call.title }))).catch(orEmpty([]))));
             setRequirements(lists.flat());
-        }).catch(() => setRequirements([]));
+        }).catch((error) => setRequirements(orEmpty([])(error)));
         remoteStorageBridge()?.read().then((r) => setStorage(r?.ok ? r.result : null)).catch(() => setStorage(null));
     }, [projectId]);
 
     if (refused || !can("KNOWLEDGE_READ")) {
-        return (
-            <div className="text-center py-5 text-muted">
-                <i className="bi bi-lock fs-1 d-block mb-3" aria-hidden="true"></i>
-                <p>{t("Your role in this project does not include the wiki and documents.")}</p>
-            </div>
-        );
+        return <NoAccess>{t("Your role in this project does not include the wiki and documents.")}</NoAccess>;
     }
 
     const typeLabels = {
@@ -110,7 +107,7 @@ export default function DocumentsView({ projectId, projectName, can, focusId = n
     };
 
     const remove = async (document) => {
-        const ok = await modal.confirm({ title: t("Remove this document from the register?"), danger: true, confirmLabel: t("Remove"),
+        const ok = await modal.confirm({ title: t("Remove this document from the register?"), name: document.title, danger: true, confirmLabel: t("Remove"),
             message: t("The file stays among the project attachments.") });
         if (!ok) return;
         try {

@@ -26,6 +26,7 @@ import java.util.*;
 @Transactional
 public class MeetingService {
 
+    public static final int MAX_ACTION_TITLE = 255;
     /** The most meetings a series makes, and how far ahead it reaches. */
     static final int MAX_OCCURRENCES = 104;
     static final int MAX_YEARS_AHEAD = 2;
@@ -468,7 +469,7 @@ public class MeetingService {
     public MeetingAction addAction(String actor, String projectId, String meetingId, Map<String, Object> body) {
         Meeting meeting = meeting(projectId, meetingId);
         String agendaItemId = itemId(body.get("agendaItemId"), projectId, meetingId);
-        String title = RequestValues.limited(RequestValues.text(body.get("title"), "title"), "title", 255);
+        String title = RequestValues.limited(RequestValues.text(body.get("title"), "title"), "title", MAX_ACTION_TITLE);
         String assignee = access.memberId(body.get("assigneeId"), projectId);
         LocalDate deadline = RequestValues.optionalDate(blankToNull(body.get("deadline")));
         Task task = tasks.create(actor, projectId, new CreateTaskRequest(title, null, null, null, deadline, null, null, null, null,

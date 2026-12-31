@@ -210,12 +210,12 @@ Onderaan de pagina biedt de kaart **"Je gegevens"** de opties **"Mijn gegevens e
 
 ## Externe opslag voor documenten
 
-Onder **Instellingen → Externe opslag** stuurt u een kopie van goedgekeurde documenten naar een eigen server of cloud. De documenten blijven ook op deze computer.
+Onder **Instellingen → Externe opslag** stuur je een kopie van goedgekeurde documenten naar een eigen server of cloud. De documenten blijven ook op deze computer.
 *   **WebDAV-server** (Nextcloud, ownCloud, pCloud, Koofr, kDrive, NAS…): adres, gebruiker en een **app-wachtwoord**, aangemaakt in de beveiligingsinstellingen van de server. Voor een Nextcloud stelt LibrePM het juiste adres voor.
-*   **Gesynchroniseerde cloudmap**: een map van de desktop-app van uw cloud. LibrePM schrijft alleen in de map; de cloud-app stuurt de bestanden door.
+*   **Gesynchroniseerde cloudmap**: een map van de desktop-app van je cloud. LibrePM schrijft alleen in de map; de cloud-app stuurt de bestanden door.
 
-**Verbinding testen** controleert of de opslag antwoordt en schrijven toestaat. Zonder https zijn alleen servers in uw eigen netwerk toegestaan. Een server met een eigen certificaat bevestigt u met **Dit certificaat vertrouwen**, na controle van de vingerafdruk; verandert het certificaat, dan stopt het kopiëren met een melding.
-Het wachtwoord blijft in de sleutelhanger van het systeem en bereikt nooit de rest van de app. Kopieën komen in `Suite/LibrePM/<project>/documents/<jaar>/`, elk met een `.sha256`-bestand om ze te controleren. Met **Elk document kopiëren zodra het is goedgekeurd** start de kopie vanzelf; anders gebruikt u de wolkknop in het documentenregister. Een mislukte kopie houdt het werk nooit op: de laatste uitkomst blijft hier zichtbaar.
+**Verbinding testen** controleert of de opslag antwoordt en schrijven toestaat. Zonder https zijn alleen servers in je eigen netwerk toegestaan. Een server met een eigen certificaat bevestig je met **Dit certificaat vertrouwen**, na controle van de vingerafdruk; verandert het certificaat, dan stopt het kopiëren met een melding.
+Het wachtwoord blijft in de sleutelhanger van het systeem en bereikt nooit de rest van de app. Kopieën komen in `Suite/LibrePM/<project>/documents/<jaar>/`, elk met een `.sha256`-bestand om ze te controleren. Met **Elk document kopiëren zodra het is goedgekeurd** start de kopie vanzelf; anders gebruik je de wolkknop in het documentenregister. Een mislukte kopie houdt het werk nooit op: de laatste uitkomst blijft hier zichtbaar.
 
 ## Suite met AssociaGo
 
@@ -232,15 +232,25 @@ AssociaGo ziet alleen de projecten die het profiel dat koppelde kan lezen. Als j
 ## Lokale API
 
 In **Instellingen → Lokale API** laat je andere programma's op deze computer, zoals een script of een assistent, je gegevens lezen en wijzigen met een persoonlijk token. De lokale API blijft uit tot een profiel hem inschakelt: eerst verschijnt een waarschuwing die je leest en bevestigt met **Ik begrijp het**. LibrePM antwoordt alleen programma's op deze computer; programma's op andere computers worden altijd geweigerd.
-*   **Persoonlijke tokens**: kies in **Nieuw token** een naam, de rechten (projecten lezen, taken lezen, taken maken en wijzigen, metingen en rapporten lezen) en de geldigheid, van 7 tot 365 dagen. Het token wordt maar één keer getoond: kopieer het meteen, want LibrePM bewaart er alleen een vingerafdruk van.
+*   **Persoonlijke tokens**: kies in **Nieuw token** een naam, de rechten, per onderdeel (projecten, taken, metingen en rapporten, vergaderingen, wiki, documentenregister, iteraties en versies, geregistreerde tijd, deadlines van oproepen) en de geldigheid, van 7 tot 365 dagen. Het token wordt maar één keer getoond: kopieer het meteen, want LibrePM bewaart er alleen een vingerafdruk van.
 *   **Rechten**: een token handelt als je profiel, in de projecten die je kunt openen en met de rechten die je daar hebt. Een token om alleen te lezen wijzigt niets en geen enkel token gaat verder dan de rechten van het profiel.
 *   **Grenzen**: elk token doet hoogstens 120 verzoeken per minuut, daarna moet het programma wachten; elk profiel houdt tot 20 tokens.
 *   **Adres**: de poort verandert bij elke start van LibrePM. Een programma leest de huidige in het bestand `config/backend.port` in de gegevensmap van LibrePM (`.librepm` in je persoonlijke map); de configuratie voor AI-assistenten doet dat zelf.
-*   **Intrekken**: **Intrekken** stopt een token meteen; een verlopen token werkt vanzelf niet meer. Als je een profiel verwijdert, verdwijnen ook de tokens ervan.
+*   **Intrekken**: **Intrekken** vraagt om bevestiging en stopt het token meteen; een verlopen token werkt vanzelf niet meer. Als je een profiel verwijdert, verdwijnen ook de tokens ervan.
 
-Zolang de API aan staat, toont de kaart het adres en dat van de beschrijving van de routes in OpenAPI-formaat (`openapi.json`), die een programma met zijn token leest. Schakel je hem uit, dan wordt geen enkel token aanvaard tot je hem weer inschakelt.
+Zolang de API aan staat, toont de kaart het adres en dat van de beschrijving van de routes in OpenAPI-formaat (`openapi.json`, en `openapi-areas.json` voor vergaderingen, wiki, documenten, iteraties, tijd en subsidies), die een programma met zijn token leest. Schakel je hem uit, dan wordt geen enkel token aanvaard tot je hem weer inschakelt.
 
-**AI-assistenten (MCP)**: zolang de API aan staat, toont de kaart de configuratie die je kopieert naar een AI-assistent op deze computer die MCP ondersteunt. De assistent start LibrePM als MCP-server met een van je tokens en ziet alleen de hulpmiddelen die de rechten van het token toestaan: met een token om alleen te lezen kan hij bijvoorbeeld geen taken maken of wijzigen. LibrePM start de assistent en de server nooit uit zichzelf; als je het token intrekt, verliest de assistent meteen de toegang.
+**AI-assistenten (MCP)**: zolang de API aan staat, toont de kaart de configuratie die je kopieert naar een AI-assistent op deze computer die MCP ondersteunt. De assistent start LibrePM als MCP-server met een van je tokens en ziet alleen de hulpmiddelen die de rechten van het token toestaan: met een token om alleen te lezen kan hij bijvoorbeeld geen taken maken of wijzigen. LibrePM start de assistent en de server nooit uit zichzelf; als je het token intrekt, verliest de assistent meteen de toegang. Wat een assistent leest, wordt verzonden naar het bedrijf dat hem beheert. Geef hem alleen de rechten die hij nodig heeft.
+
+Om een assistent te verbinden, maak je een token, kies je de assistent in de kaart, druk je op **Kopiëren** en plak je de configuratie waar de kaart het aangeeft. Open LibrePM vóór de assistent en laat het open zolang je hem gebruikt: is de assistent eerder gestart, start hem dan opnieuw. Bij de AppImage bevat de configuratie het pad van het bestand: geef het nieuwe bestand na een update de naam en de plaats van het oude, of vervang het pad in de configuratie van de assistent. Wil je een al toegevoegde configuratie wijzigen, bijvoorbeeld met een nieuw token, vervang dan de oude in plaats van er nog een toe te voegen; voer bij Claude Code eerst `claude mcp remove --scope user librepm` uit. Om een project te vinden heeft de assistent ook het recht **Projecten lezen** nodig. Een voorbeeld voor elk:
+
+*   **Claude Desktop**: plak de configuratie in het bestand dat opent via **Settings → Developer → Edit Config**, start Claude Desktop opnieuw en vraag: “Welke deadlines van oproepen vallen in de komende twee maanden?” Recht: **Deadlines van oproepen lezen**.
+*   **Claude Code**: voer de opdracht uit in een terminal en vraag dan: “Lees de wikipagina met de installatiestappen en voeg toe wat er vandaag is veranderd.” Rechten: **De wiki lezen** en **Nieuwe versies van wikipagina’s schrijven**; de eerdere versies van de pagina blijven bewaard.
+*   **Codex**: voeg de regels toe aan het einde van `~/.codex/config.toml` en vraag dan: “Hoe ver is de actieve iteratie en hoeveel uur heb ik deze week geregistreerd?” Rechten: **Iteraties en versies lezen** en **Geregistreerde tijd lezen**.
+*   **Gemini CLI**: voeg de configuratie toe aan `~/.gemini/settings.json` en vraag dan: “Vat de notulen van de laatste vergadering samen en voeg voor elk open punt een actie toe.” Rechten: **Vergaderingen lezen** en **Acties aan vergaderingen toevoegen**; elke actie wordt een taak van het project, aan niemand toegewezen.
+*   **Andere assistenten**: voeg de configuratie toe aan hun MCP-bestand en vraag dan: “Welke documenten zijn nog in beoordeling?” Recht: **Het documentenregister lezen**.
+
+LibrePM vertelt de assistent niet wie aan een vergadering deelneemt, wie verantwoordelijk is voor een document of wie tijd heeft geregistreerd: van de tijd ziet de assistent de totalen en je eigen registraties. Namen die in teksten staan, bijvoorbeeld in notulen, leest hij wel.
 
 ## Plug-ins
 

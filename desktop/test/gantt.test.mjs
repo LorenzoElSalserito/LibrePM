@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { baselineDates, draggedDates, lagDays } from "../src/utils/gantt-dates.js";
+import { baselineDates, dayRanges, draggedDates, lagDays } from "../src/utils/gantt-dates.js";
 import { exportFileName, pdfWithImage } from "../src/utils/chart-export.js";
 
 test("a moved bar keeps the times of day the task had", () => {
@@ -56,4 +56,16 @@ test("export file names carry the project and the date, without characters a fil
     const day = new Date(2027, 2, 5);
     assert.equal(exportFileName("Città / Nuova: sede", "gantt", "png", day), "citta-nuova-sede-gantt-2027-03-05.png");
     assert.equal(exportFileName("", "gantt", "pdf", day), "librepm-gantt-2027-03-05.pdf");
+});
+
+test("a long chart asks for its days off in ranges the server accepts, none missing and none twice", () => {
+    assert.deepEqual(dayRanges("2026-11-15", "2026-12-31"), [["2026-11-15", "2026-12-31"]]);
+    const ranges = dayRanges("2026-11-15", "2032-04-12");
+    assert.equal(ranges[0][0], "2026-11-15");
+    assert.equal(ranges.at(-1)[1], "2032-04-12");
+    const day = (value) => Date.parse(value) / 86400000;
+    ranges.forEach(([first, last], index) => {
+        assert.ok(day(last) - day(first) <= 1100);
+        if (index) assert.equal(day(first), day(ranges[index - 1][1]) + 1);
+    });
 });

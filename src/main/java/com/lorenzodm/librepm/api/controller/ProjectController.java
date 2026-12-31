@@ -5,6 +5,7 @@ import com.lorenzodm.librepm.api.dto.request.UpdateProjectRequest;
 import com.lorenzodm.librepm.api.dto.response.ProjectResponse;
 import com.lorenzodm.librepm.api.mapper.ProjectMapper;
 import com.lorenzodm.librepm.core.entity.Project;
+import com.lorenzodm.librepm.service.PermissionChecker;
 import com.lorenzodm.librepm.service.ProjectService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -19,10 +20,12 @@ public class ProjectController {
 
     private final ProjectService projectService;
     private final ProjectMapper projectMapper;
+    private final PermissionChecker permissions;
 
-    public ProjectController(ProjectService projectService, ProjectMapper projectMapper) {
+    public ProjectController(ProjectService projectService, ProjectMapper projectMapper, PermissionChecker permissions) {
         this.projectService = projectService;
         this.projectMapper = projectMapper;
+        this.permissions = permissions;
     }
 
     @PostMapping
@@ -45,7 +48,7 @@ public class ProjectController {
             @RequestParam(required = false) String search
     ) {
         List<ProjectResponse> out = projectService.listOwned(userId, archived, favorite, search).stream()
-                .map(projectMapper::toResponse)
+                .map(project -> projectMapper.toResponse(project, permissions.hasPermission(userId, project.getId(), "PROJECT_READ")))
                 .toList();
         return ResponseEntity.ok(out);
     }

@@ -4,7 +4,7 @@ Die Seite **Portfolio** fasst Projekte zu **Programmen** zusammen und bietet Zug
 
 Anders als Finanzen, Förderaufrufe und Änderungssteuerung **hängt diese Seite nicht vom aktiven Projekt ab**: Sie arbeitet projektübergreifend über alle Ihre Projekte.
 
-> **Achtung:** Auf dieser Seite wirken die Schaltflächen zum Löschen **sofort und ohne Rückfrage**.
+> **Hinweis:** Bevor ein Programm oder ein Meilenstein gelöscht oder ein Projekt aus einem Programm entfernt wird, fragt LibrePM nach.
 
 ---
 
@@ -40,10 +40,9 @@ Unter der Kopfzeile finden Sie drei Karten:
 Die Karte **Projekte** listet die Projekte auf, die zum Programm gehören.
 
 *   Um eines hinzuzufügen, verwenden Sie die Dropdown-Liste **„Projekt hinzufügen...“** im Kartenkopf und wählen das Projekt: Es wird sofort hinzugefügt. Die Dropdown-Liste zeigt nur Projekte, die noch nicht enthalten sind, und verschwindet, sobald Sie alle hinzugefügt haben.
+*   Um ein Projekt zu entfernen, klicken Sie auf das **X** in seiner Karte und bestätigen Sie: Das Projekt bleibt erhalten, es verlässt nur das Programm.
 *   Dasselbe Projekt kann mehreren Programmen angehören.
 *   Ist das Programm leer, sehen Sie *„Keine Projekte in diesem Programm“*.
-
-> **Hinweis:** Derzeit lässt sich ein Projekt über die Oberfläche nicht aus einem Programm entfernen.
 
 ---
 

@@ -6,6 +6,7 @@ import StatusChip from "../StatusChip.jsx";
 import { useModal } from "../../hooks/useModal.js";
 import { useInlineRows } from "../../hooks/useInlineRows.js";
 import { labelled } from "../../utils/format.js";
+import { orEmpty } from "../../utils/load-failed.js";
 
 const TYPES = ["ELIGIBILITY", "DOCUMENT", "BUDGET", "PARTNER", "TECHNICAL"];
 
@@ -40,7 +41,7 @@ export default function Eligibility({ projectId, callId, canWrite, onVerdict }) 
 
     const save = async (id, field, value) => {
         await commit(id, field, value);
-        refresh().catch(() => {});
+        refresh().catch(orEmpty());
     };
 
     const add = async (event) => {
@@ -48,7 +49,7 @@ export default function Eligibility({ projectId, callId, canWrite, onVerdict }) 
         try {
             requirements.add(await librepm.grantRequirementCreate(projectId, callId, { description: draft, requirementType: "ELIGIBILITY" }));
             setDraft("");
-            refresh().catch(() => {});
+            refresh().catch(orEmpty());
         } catch (e) { toast.error(labelled(t("Error"), e.message)); }
     };
 
@@ -58,7 +59,7 @@ export default function Eligibility({ projectId, callId, canWrite, onVerdict }) 
         try {
             await librepm.grantRequirementDelete(projectId, callId, r.id);
             requirements.remove(r.id);
-            refresh().catch(() => {});
+            refresh().catch(orEmpty());
         } catch (e) { toast.error(labelled(t("Error"), e.message)); }
     };
 

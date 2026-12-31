@@ -23,7 +23,7 @@ Basta fazê-lo uma vez; após uma atualização, o aviso pode aparecer mais uma 
 **Linux**
 - AppImage: torne o ficheiro executável (`chmod +x librepm_v<version>.AppImage`) e abra-o.
 - Debian e Ubuntu: `sudo apt install ./librepm_v<version>.deb`.
-- Fedora: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (o pacote não está assinado, pelo que, sem esta opção, o zypper para e pede confirmação).
+- Fedora até à 44: `sudo dnf install ./librepm_v<version>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<version>.rpm` (o pacote não está assinado, pelo que, sem esta opção, o zypper para e pede confirmação). A partir do Fedora 45 o sistema recusa um pacote não assinado: instale o LibrePM a partir do [repositório assinado](https://lorenzoelsalserito.github.io/AppRelease/), que também traz as atualizações.
 
 **Atualização.** Instale a nova versão por cima da existente: os seus dados e definições são mantidos.
 
@@ -148,7 +148,7 @@ A área principal apresenta a página selecionada, como os cartões de projeto o
 ### 4. O painel direito (lado direito)
 **Apoiar o LibrePM** fica no topo do painel direito e abre a janela interna de apoio. As informações de contexto deslizam por baixo do botão sem o tapar. Quando o painel está oculto, o comando continua disponível na parte inferior da barra lateral esquerda.
 
-No lado direito do ecrã existe um **painel de informações** que se adapta à página em que se encontra. Pode mostrar detalhes do item selecionado, estatísticas e sugestões. Quando a página não o utiliza, mostra a versão do LibrePM, o **Projeto ativo** e o utilizador com que iniciou sessão.
+No lado direito do ecrã existe um **painel de informações** que se adapta à página em que se encontra. Pode mostrar detalhes do item selecionado, estatísticas e sugestões. No fundo indica se a base de dados, o serviço e a rede estão disponíveis. Numa janela estreita começa fechado e abre-se por cima da página.
 
 Pode mostrá-lo ou ocultá-lo em qualquer momento com o botão **«Painel»** na barra superior, ou fechá-lo com **Esc**.
 

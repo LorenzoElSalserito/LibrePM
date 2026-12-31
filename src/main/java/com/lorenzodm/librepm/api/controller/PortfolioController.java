@@ -4,6 +4,7 @@ import com.lorenzodm.librepm.api.exception.ResourceNotFoundException;
 import com.lorenzodm.librepm.core.entity.*;
 import com.lorenzodm.librepm.repository.*;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -65,8 +66,12 @@ public class PortfolioController {
         return ResponseEntity.ok(progToMap(progRepo.save(p)));
     }
 
+    /** Its projects stay; their places in it and its milestones go (SQLite runs without foreign keys, MariaDB would refuse). */
     @DeleteMapping("/{progId}")
+    @Transactional
     public ResponseEntity<Void> deleteProgramme(@PathVariable String progId) {
+        memberRepo.deleteByProgrammeId(progId);
+        milestoneRepo.deleteByProgrammeId(progId);
         progRepo.deleteById(progId);
         return ResponseEntity.noContent().build();
     }
@@ -151,6 +156,7 @@ public class PortfolioController {
             projectRepo.findById(m.getProjectId()).ifPresent(proj -> {
                 Map<String, Object> ps = new LinkedHashMap<>();
                 ps.put("id", proj.getId());
+                ps.put("membershipId", m.getId());
                 ps.put("name", proj.getName());
                 ps.put("health", Project.healthFor(taskRepo.countOverdueTasks(proj.getId(), LocalDate.now()), proj.getOverdueWarningThreshold()).name());
                 ps.put("archived", proj.isArchived());
@@ -161,7 +167,7 @@ public class PortfolioController {
 
         Map<String, Object> overview = new LinkedHashMap<>();
         overview.put("programme", progToMap(prog));
-        overview.put("projectCount", members.size());
+        overview.put("projectCount", projectSummaries.size());
         overview.put("projects", projectSummaries);
         overview.put("milestones", milestones.stream().map(this::milestoneToMap).toList());
         overview.put("milestonesCompleted", milestones.stream().filter(ms -> "COMPLETED".equals(ms.getStatus())).count());

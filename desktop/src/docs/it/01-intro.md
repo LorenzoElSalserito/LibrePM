@@ -23,7 +23,7 @@ Basta farlo una volta; dopo un aggiornamento l’avviso può comparire ancora un
 **Linux**
 - AppImage: rendi eseguibile il file (`chmod +x librepm_v<versione>.AppImage`) e aprilo.
 - Debian e Ubuntu: `sudo apt install ./librepm_v<versione>.deb`.
-- Fedora: `sudo dnf install ./librepm_v<versione>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<versione>.rpm` (il pacchetto non è firmato, senza l’opzione zypper si ferma a chiedere).
+- Fedora fino alla 44: `sudo dnf install ./librepm_v<versione>.rpm`; openSUSE: `sudo zypper install --allow-unsigned-rpm ./librepm_v<versione>.rpm` (il pacchetto non è firmato, senza l’opzione zypper si ferma a chiedere). Dalla Fedora 45 il sistema rifiuta un pacchetto non firmato: installa LibrePM dal [repository firmato](https://lorenzoelsalserito.github.io/AppRelease/), che porta anche gli aggiornamenti.
 
 **Aggiornare.** Installa la nuova versione sopra quella esistente: dati e impostazioni restano.
 
@@ -148,7 +148,7 @@ L’area centrale mostra i contenuti della pagina selezionata, per esempio le ca
 ### 4. Il pannello destro (lato destro)
 **Sostieni LibrePM** resta fisso in cima al pannello destro e apre la finestra interna di sostegno. I contenuti informativi scorrono sotto il pulsante, senza coprirlo. Se nascondi il pannello, il comando resta disponibile in fondo alla barra sinistra.
 
-Sul lato destro dello schermo c'è un **pannello informativo** che si adatta alla pagina in cui ti trovi. Può mostrare dettagli sull'elemento selezionato, statistiche e suggerimenti. Quando la pagina non lo usa, mostra la versione di LibrePM, il **Progetto attivo** e l'utente con cui sei entrato.
+Sul lato destro dello schermo c'è un **pannello informativo** che si adatta alla pagina in cui ti trovi. Può mostrare dettagli sull'elemento selezionato, statistiche e suggerimenti. In fondo dice se il database, il servizio e la rete sono disponibili. In una finestra stretta parte chiuso e si apre sopra la pagina.
 
 Puoi mostrarlo o nasconderlo in qualsiasi momento con il pulsante **"Pannello"** nella barra superiore, oppure chiuderlo con **Esc**.
 

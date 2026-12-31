@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { librepm } from "@api/librepm.js";
+import { orEmpty } from "../utils/load-failed.js";
 
 const TARGETS = { PROJECT: "Propose as projects", PERSON: "Propose as people", REFERENCE: "Keep as references" };
 const TYPES = { event: "Events", activity: "Activities", member: "Members", volunteer: "Volunteers", assembly: "Assemblies" };
@@ -28,7 +29,7 @@ export default function SuiteAdoption() {
         setTypes(list);
         setChoices(Object.fromEntries(list.map((row) => [row.type, row.suggested])));
     };
-    useEffect(() => { librepm.suiteAdoption().then((answer) => show(answer.types)).catch(() => setTypes([])); }, []);
+    useEffect(() => { librepm.suiteAdoption().then((answer) => show(answer.types)).catch((error) => setTypes(orEmpty([])(error))); }, []);
 
     const run = async (name, action) => {
         setBusy(name);

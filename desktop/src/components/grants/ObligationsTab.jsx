@@ -6,6 +6,7 @@ import StatusChip from "../StatusChip.jsx";
 import { useModal } from "../../hooks/useModal.js";
 import { useInlineRows } from "../../hooks/useInlineRows.js";
 import { labelled } from "../../utils/format.js";
+import { orEmpty } from "../../utils/load-failed.js";
 
 const OBLIGATION_TYPES = ["CONTRACTUAL", "GRANT", "REGULATORY", "REPORTING"];
 const STATUSES = ["PENDING", "IN_PROGRESS", "COMPLETED"];
@@ -25,7 +26,7 @@ export default function ObligationsTab({ projectId, canWrite }) {
 
     const load = useCallback(async () => {
         try {
-            const [list, members] = await Promise.all([librepm.grantObligationsList(projectId), librepm.projectMembersList(projectId).catch(() => [])]);
+            const [list, members] = await Promise.all([librepm.grantObligationsList(projectId), librepm.projectMembersList(projectId).catch(orEmpty([]))]);
             replace(list);
             setPeople((members || []).map((m) => m.user).filter(Boolean));
         } catch (e) {

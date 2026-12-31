@@ -19,7 +19,7 @@ function AgendaItem({ item, number, section, sections, count, projectId, meeting
     const formId = `agenda-item-${item.id}`;
 
     const remove = async () => {
-        const ok = await modal.confirm({ title: t("Delete this agenda item?"), danger: true, confirmLabel: t("Delete"),
+        const ok = await modal.confirm({ title: t("Delete this agenda item?"), name: item.title, danger: true, confirmLabel: t("Delete"),
             message: t("What was said on it is deleted. Its decisions and actions stay, without the item.") });
         if (ok) apply(() => librepm.meetingPartDelete(projectId, meetingId, "items", item.id));
     };
@@ -130,7 +130,7 @@ export default function MeetingAgenda({ meeting, projectId, canWrite, busy, appl
     let number = 0;
 
     const removeSection = async (section) => {
-        const ok = await modal.confirm({ title: t("Delete this section?"), danger: true, confirmLabel: t("Delete"),
+        const ok = await modal.confirm({ title: t("Delete this section?"), name: section.title, danger: true, confirmLabel: t("Delete"),
             message: t("Its agenda items and what was said on them are deleted. Their decisions and actions stay, without the item.") });
         if (ok) apply(() => librepm.meetingPartDelete(projectId, meeting.id, "sections", section.id));
     };

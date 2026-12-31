@@ -82,7 +82,7 @@ Cada OKR puede tener varios resultados clave:
 
 ### Eliminar
 *   Haz clic en el **icono de papelera** junto a un OKR para eliminarlo (con confirmación).
-*   Haz clic en el icono **ⓧ** junto a un resultado clave para quitarlo (sin confirmación).
+*   Haz clic en el icono **ⓧ** junto a un resultado clave para quitarlo, tras confirmar.
 
 ---
 
