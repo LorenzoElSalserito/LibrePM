@@ -137,10 +137,14 @@ test('predecessors are added from the task detail, with a loop refused', async (
     await dialog.getByRole('button', { name: 'Aggiungi predecessore' }).click();
     await expect(page.getByText('Con questo collegamento le attività si aspetterebbero a vicenda')).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
 
     // Recinzione starts with Scavo, one working day later. Its bar (9:00 to 17:00 of one day) is narrower than its
-    // two resize handles: a double click on them opens the task as on the bar.
-    await page.locator(`.bar-wrapper[data-id="${context.c.id}"] .bar`).dblclick({ force: true });
+    // two resize handles: a double click on them opens the task as on the bar. A forced click does not wait for the
+    // plan, drawn again when the dialog closes.
+    const narrow = page.locator(`.bar-wrapper[data-id="${context.c.id}"] .bar`);
+    await settledBox(narrow);
+    await narrow.dblclick({ force: true });
     dialog = page.getByRole('dialog');
     await expect(dialog.getByLabel('Modalità di pianificazione')).toHaveValue('MANUAL');
     await dialog.getByLabel('Predecessore', { exact: true }).selectOption({ label: 'Scavo' });

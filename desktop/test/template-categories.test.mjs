@@ -18,7 +18,7 @@ test("every category of the templates that come with LibrePM has a name in the e
 
 test("every template that comes with LibrePM has its texts in the eight languages", () => {
     const seeds = fs.readdirSync(new URL(migrations, import.meta.url)).map((file) => read(migrations + file)).join("\n");
-    const inserts = [...seeds.matchAll(/INSERT INTO project_templates[\s\S]*?;\n/g)].join("\n");
+    const inserts = [...seeds.matchAll(/INSERT INTO project_templates[\s\S]*?;\r?\n/g)].join("\n");
     const ids = [...new Set([...inserts.matchAll(/^\s*\(?\s*'(tpl-[a-z-]+)'/gm)].map(([, id]) => id))];
     assert.equal(ids.length, 11);
     for (const language of fs.readdirSync(new URL("../src/locales/", import.meta.url)).filter((name) => /^[a-z]{2}$/.test(name))) {

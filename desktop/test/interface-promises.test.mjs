@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../src/", import.meta.url));
 const sources = readdirSync(root, { recursive: true })
+    .map((file) => file.replaceAll("\\", "/"))
     .filter((file) => /\.jsx?$/.test(file))
     .map((file) => ({ file, text: readFileSync(join(root, file), "utf8") }));
 
